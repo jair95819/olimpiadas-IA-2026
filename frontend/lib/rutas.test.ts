@@ -1,11 +1,15 @@
 // Corre con `npm test` (node --test, sin librerías).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { rutaCategoria, rutaFase, rutaPais } from './rutas.ts'
+import { rutaCategoria, rutaFase, rutaGrupos, rutaPais } from './rutas.ts'
 
 test('país y deporte', () => {
   assert.equal(rutaPais(5), '/paises/5')
   assert.equal(rutaCategoria(1, 'masculino'), '/categoria/1/masculino/partidos')
+})
+
+test('la Fase de Grupos de un deporte', () => {
+  assert.equal(rutaGrupos(2, 'mixto'), '/categoria/2/mixto/grupos')
 })
 
 test('un grupo lleva a la Fase de Grupos de su deporte', () => {

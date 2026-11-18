@@ -73,13 +73,19 @@ function CruceCard({ cruce, final }: { cruce: Cruce; final?: boolean }) {
 // Formato del cartel de llaves del Mundial 26: tablero oscuro con el nombre de la competición, las semifinales en los
 // extremos, el campeón y la final al centro y la copa abajo, saliendo del borde. En celular todo se apila.
 // Un partido único (sin semifinales) es solo el centro: campeón, final y copa.
-// `titulo` es el nombre de la competición; con `href` lleva a la página de ese deporte.
-export function Llaves({ llaves, titulo, href }: { llaves: DatosLlaves; titulo?: string; href?: string }) {
+// `titulo` es el nombre de la competición; con `href` lleva a la página de ese deporte. `hrefGrupos` pone el botón «Ver grupos»
+// (solo si el deporte tiene fase de grupos).
+export function Llaves({ llaves, titulo, href, hrefGrupos }: { llaves: DatosLlaves; titulo?: string; href?: string; hrefGrupos?: string | null }) {
   const [izquierda, derecha] = llaves.semifinales
   const conSemis = !!izquierda && !!derecha
   return (
     <>
       <div className="cartel">
+        {hrefGrupos && (
+          <div className="cartel-acciones">
+            <Link href={hrefGrupos} className="cartel-boton">Ver grupos</Link>
+          </div>
+        )}
         {titulo && (
           <header className="cartel-cabecera">
             <p>Eliminatoria · Olimpiadas 2026</p>

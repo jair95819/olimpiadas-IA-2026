@@ -387,6 +387,12 @@ td.pts { font-weight: 800; color: var(--bosque-700); }
    unen quedan a la mitad de las tres), el campeón en la fila de arriba y la copa en la de abajo. Celular: todo apilado. */
 .lamina:has(.llaves) .grupos { max-width: 760px; margin-inline: auto; }
 .cartel { position: relative; overflow: hidden; padding: clamp(1.25rem, 3vw, 2.25rem) clamp(1rem, 3vw, 2.25rem) 0; border-radius: var(--radio); color: #fff; background: linear-gradient(90deg, var(--lima) 0 34%, var(--hoja) 34% 67%, var(--azul) 67%) top / 100% 6px no-repeat, var(--bosque-950); }
+.cartel-acciones { display: flex; justify-content: flex-end; margin: 0.25rem 0 0.5rem; }
+/* Pantalla ancha: arriba a la derecha del cartel, en la línea del título, sin empujar nada */
+@media (min-width: 900px) { .cartel-acciones { position: absolute; z-index: 1; top: clamp(1.25rem, 3vw, 2.25rem); right: clamp(1rem, 3vw, 2.25rem); margin: 0; } }
+.cartel-boton { display: inline-flex; align-items: center; padding: 0.4rem 1.1rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lima); }
+.cartel-boton:hover { background: var(--lima); color: var(--bosque-950); }
+.acciones-bloque { display: flex; justify-content: center; margin-bottom: 1rem; }
 .cartel-cabecera { margin: 0.5rem 0 1.75rem; }
 .cartel-cabecera p { margin: 0 0 0.3rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lima); }
 .lamina-cuerpo .cartel-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-weight: 400; font-size: clamp(2.2rem, 7vw, 4.6rem); line-height: 0.95; letter-spacing: 0.01em; text-align: left; color: #fff; }

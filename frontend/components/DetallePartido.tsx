@@ -1,16 +1,18 @@
-import { buscarJugador, hayAlineacion, marcasPorJugador, momento, momentoCorto, type Marca } from '@/lib/alineacion'
-import type { AlineacionEquipo, Equipo, Incidencia, Jugador, PartidoDetalle } from '@/lib/api'
-import { INCIDENCIA } from '@/lib/formato'
+import { buscarJugador, hayAlineacion, lineaDeTiempo, marcasPorJugador, momento, momentoCorto, type Marca } from '@/lib/alineacion'
+import type { AlineacionEquipo, Equipo, Incidencia, Jugador, PartidoDetalle, RelojFutbol } from '@/lib/api'
+import { ANULADA, INCIDENCIA, RAZON_ANULACION } from '@/lib/formato'
 import { NombreEquipo } from './Enlaces'
 import { IconoIncidencia } from './IconoIncidencia'
+import { IconoReloj } from './IconoReloj'
 
 // Lo que se ve dentro de un partido de fútbol o de vóley: de un lado las alineaciones de los dos equipos (titulares y
 // suplentes; cada jugador con el ícono y el momento de sus goles, tarjetas y cambios) y del otro las incidencias en orden.
-export function DetallePartido({ partido: p, incidencias }: { partido: PartidoDetalle; incidencias: Incidencia[] }) {
+// En fútbol, `reloj` pone entre las incidencias el inicio y el fin de cada tiempo.
+export function DetallePartido({ partido: p, incidencias, reloj }: { partido: PartidoDetalle; incidencias: Incidencia[]; reloj?: RelojFutbol | null }) {
   return (
     <div className="partido-detalle">
       <Alineaciones partido={p} incidencias={incidencias} />
-      <Incidencias partido={p} incidencias={incidencias} />
+      <Incidencias partido={p} incidencias={incidencias} reloj={reloj} />
     </div>
   )
 }
@@ -92,21 +94,38 @@ function Jugadores({ titulo, jugadores, marcas }: { titulo: string; jugadores: J
   )
 }
 
-function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; incidencias: Incidencia[] }) {
+function Incidencias({ partido: p, incidencias, reloj }: { partido: PartidoDetalle; incidencias: Incidencia[]; reloj?: RelojFutbol | null }) {
+  const filas = lineaDeTiempo(incidencias, reloj)
   return (
     <section>
       <h2>Incidencias</h2>
-      {incidencias.length ? (
+      {filas.length ? (
         <ul className={`lista${p.fase_grupo.deporte === 'voley' ? ' con-set' : ''}`}>
-          {incidencias.map((i, n) => {
+          {filas.map((fila, n) => {
+            if ('hito' in fila) {
+              // El reloj marca el inicio y el fin de cada tiempo
+              return (
+                <li key={n} className="hito">
+                  <span>{fila.hito.texto}</span>
+                  <div className="incidencia-fila">
+                    <span className="incidencia incidencia-hito" aria-hidden="true"><IconoReloj tamano={16} /></span>
+                    <strong>{fila.hito.etiqueta}</strong>
+                  </div>
+                </li>
+              )
+            }
+            const i = fila.incidencia
             const alineacion = p.alineacion[i.equipo]
             const equipo = i.equipo === 'A' ? p.equipo_a : p.equipo_b
             const jugador = buscarJugador(alineacion, i.jugador)
             const entra = buscarJugador(alineacion, i.entra)
             const asistente = buscarJugador(alineacion, i.asistencia)
             const cuando = momento(i)
+            const anulada = 'anulada' in i && i.anulada
+            const anula = 'anula' in i ? i.anula : undefined
+            const razon = 'razon' in i && i.razon ? RAZON_ANULACION[i.razon] : undefined
             return (
-              <li key={n}>
+              <li key={n} className={anulada ? 'anulada' : undefined}>
                 <span>
                   {cuando.principal}
                   {cuando.detalle && <small>{cuando.detalle}</small>}
@@ -114,8 +133,10 @@ function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; inc
                 <div className="incidencia-fila">
                   <IconoIncidencia tipo={i.tipo} />
                   <div>
-                    <strong>{INCIDENCIA[i.tipo]}</strong>
+                    <strong>{i.tipo === 'ANULACION' && anula ? ANULADA[anula] : INCIDENCIA[i.tipo]}</strong>
+                    {anulada && <span className="sello-anulada">Anulada</span>}
                     <span className="suave"> · {jugador && i.tipo !== 'CAMBIO' ? `${jugador.nombre} · ` : ''}<NombreEquipo equipo={equipo} /></span>
+                    {razon && <div className="suave razon">{razon}</div>}
                     {i.tipo === 'GOL' && asistente && <div className="suave asistencia">Asistencia: {asistente.nombre}</div>}
                     {i.tipo === 'CAMBIO' && (
                       <div className="cambio">

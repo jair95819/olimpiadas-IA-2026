@@ -25,7 +25,7 @@ export interface EquipoDetalle extends Equipo { jugadores: JugadorDePlantel[] }
 
 export type Lado = 'A' | 'B'
 export type TipoIncidencia =
-  | 'GOL' | 'AUTOGOL' | 'PENAL' | 'AMARILLA' | 'ROJA' | 'CAMBIO' // fútbol
+  | 'GOL' | 'AUTOGOL' | 'PENAL' | 'PENAL_SANCIONADO' | 'AMARILLA' | 'ROJA' | 'CAMBIO' | 'ANULACION' // fútbol
   | 'EXPULSION' | 'DESCALIFICACION' | 'TIEMPO' // vóley (además de AMARILLA, ROJA y CAMBIO)
 interface IncidenciaComun {
   equipo: Lado
@@ -37,11 +37,32 @@ interface IncidenciaComun {
   /** Solo en un GOL de fútbol: id de quien dio el pase (de la alineación de ese equipo). */
   asistencia?: number
 }
-export interface IncidenciaFutbol extends IncidenciaComun { minuto: number }
+/** En fútbol: `minuto` (0 a 30, dos tiempos de 15) y, si cayó en tiempo adicional, `adicional` (15+2': minuto 15, adicional 2). */
+export interface IncidenciaFutbol extends IncidenciaComun {
+  minuto: number
+  adicional?: number
+  /** La incidencia se anuló (no cuenta en el marcador ni en las estadísticas); sigue en la lista, tachada. */
+  anulada?: true
+  /** Solo en una ANULACION: el tipo de incidencia que anula; `razon` es opcional. */
+  anula?: Exclude<TipoIncidencia, 'ANULACION'>
+  razon?: RazonAnulacion
+}
+export type RazonAnulacion = 'FALTA_PREVIA' | 'MANO' | 'FUERA_DE_JUEGO' | 'VAR'
 /** En vóley el «cuándo» es el set y el marcador de ese set en ese momento. */
 export interface IncidenciaVoley extends IncidenciaComun { set: number; puntos_a: number; puntos_b: number }
 export type Incidencia = IncidenciaFutbol | IncidenciaVoley
-export interface DetalleFutbol { goles_a: number; goles_b: number; incidencias: IncidenciaFutbol[] }
+/** Las marcas del reloj de un partido de fútbol (hora ISO con zona, o null si aún no ocurre); ver `lib/reloj.ts`.
+ * `adicional_*` son los minutos que anunció el árbitro. */
+export interface RelojFutbol {
+  inicio_1t: string | null
+  fin_1t: string | null
+  inicio_2t: string | null
+  fin: string | null
+  adicional_1t: number
+  adicional_2t: number
+}
+/** `reloj` falta en los partidos que aún no empiezan y en los anteriores al reloj. */
+export interface DetalleFutbol { goles_a: number; goles_b: number; incidencias: IncidenciaFutbol[]; reloj?: RelojFutbol }
 export interface DetalleVoley {
   set_actual: number
   sets_a: number

@@ -2,8 +2,8 @@ import type { TipoIncidencia } from '@/lib/api'
 import { INCIDENCIA } from '@/lib/formato'
 import { IconoDeporte } from './IconoDeporte'
 
-// El ícono de una incidencia: balón para los goles (rojo si es autogol), tarjetas, cronómetro para el tiempo muerto
-// y flechas para los cambios. Con `papel`, un cambio se dibuja desde un jugador: flecha verde si entra, roja si sale.
+// El ícono de una incidencia: balón para los goles (rojo si es autogol), tarjetas, el arco para el penal, un círculo tachado
+// para las anulaciones, cronómetro para el tiempo muerto y flechas para los cambios. Con `papel`, un cambio se dibuja desde un jugador: flecha verde si entra, roja si sale.
 // El color sale de los tokens vía `.incidencia-<tipo>` en globals.css.
 export function IconoIncidencia({ tipo, papel, tamano = 16 }: { tipo: TipoIncidencia; papel?: 'sale' | 'entra'; tamano?: number }) {
   const titulo = papel === 'entra' ? 'Entra' : papel === 'sale' ? 'Sale' : INCIDENCIA[tipo]
@@ -33,6 +33,20 @@ function dibujo(tipo: TipoIncidencia, papel: 'sale' | 'entra' | undefined, taman
         <svg {...base}>
           <rect className="carta-amarilla" x="2.5" y="4" width="8.5" height="16" rx="1.8" />
           <rect className="carta-roja" x="13" y="4" width="8.5" height="16" rx="1.8" />
+        </svg>
+      )
+    case 'PENAL_SANCIONADO': // el arco y el punto de penal
+      return (
+        <svg {...base} {...trazo} strokeWidth={2.2}>
+          <path d="M3 15V6.5h18V15" />
+          <circle cx="12" cy="19" r="2" fill="currentColor" stroke="none" />
+        </svg>
+      )
+    case 'ANULACION': // círculo tachado
+      return (
+        <svg {...base} {...trazo}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M6 6l12 12" />
         </svg>
       )
     case 'TIEMPO':

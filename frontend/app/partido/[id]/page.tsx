@@ -10,10 +10,12 @@ import { IconoReloj } from '@/components/IconoReloj'
 import { IconoSede } from '@/components/IconoSede'
 import { Lado } from '@/components/Lado'
 import { Marcador } from '@/components/Marcador'
+import { RelojPartido } from '@/components/RelojPartido'
 import { api, type DetalleFutbol, type DetalleVoley, type Partido, type PartidoDetalle } from '@/lib/api'
 import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { rutaFase } from '@/lib/rutas'
 import { rachaDe } from '@/lib/forma'
+import { relojDe, relojEnVivo } from '@/lib/reloj'
 import { esWalkover } from '@/lib/marcador'
 
 export default async function PartidoPagina({ params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +28,9 @@ export default async function PartidoPagina({ params }: { params: Promise<{ id: 
   const categoria = await api.partidos({ disciplina: fase.disciplina, genero: fase.genero })
   const forma = (equipo: Partido['equipo_a']) => (equipo ? <Forma racha={rachaDe(equipo.id, categoria, { antesDe: p.fecha_hora })} /> : undefined)
   const nombre = (lado: 'A' | 'B') => <NombreEquipo equipo={lado === 'A' ? p.equipo_a : p.equipo_b} />
+  // El reloj de un partido de fútbol en vivo; con la hora del servidor, para que corra bien aunque el equipo tenga la hora mal.
+  const reloj = relojEnVivo(p)
+  const ahora = Date.now()
 
   return (
     <>
@@ -45,6 +50,7 @@ export default async function PartidoPagina({ params }: { params: Promise<{ id: 
           <IconoSede tamano={18} />
           {p.sede || 'Sede por definir'}
         </p>
+        {reloj && <RelojPartido reloj={reloj} ahora={ahora} />}
         <div className="partido-equipos">
           <Lado equipo={p.equipo_a} gana={!!p.equipo_a && p.ganador === p.equipo_a.id} forma={forma(p.equipo_a)} enlace />
           <Marcador partido={p} />
@@ -79,7 +85,7 @@ function Resultado({ partido: p, nombre }: { partido: PartidoDetalle; nombre: (l
       return (
         <>
           {penales && <div className="aviso"><strong>Definido por penales: gana {p.ganador === p.equipo_a?.id ? nombre('A') : nombre('B')}.</strong></div>}
-          <DetallePartido partido={p} incidencias={f.incidencias} />
+          <DetallePartido partido={p} incidencias={f.incidencias} reloj={relojDe(p)} />
         </>
       )
     }

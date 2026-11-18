@@ -15,8 +15,9 @@ import { api, type DetalleFutbol, type DetalleVoley, type Partido, type PartidoD
 import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { rutaFase } from '@/lib/rutas'
 import { rachaDe } from '@/lib/forma'
-import { relojDe, relojEnVivo } from '@/lib/reloj'
 import { esWalkover } from '@/lib/marcador'
+import { relojDe, relojEnVivo } from '@/lib/reloj'
+import { tablaDeSets } from '@/lib/sets'
 
 export default async function PartidoPagina({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -93,7 +94,7 @@ function Resultado({ partido: p, nombre }: { partido: PartidoDetalle; nombre: (l
       const v = d as DetalleVoley
       return (
         <>
-          <Parciales filas={v.parciales.map((x) => [x.set, x.puntos_a, x.puntos_b])} nombre={nombre} />
+          <PuntosPorSet partido={p} detalle={v} nombre={nombre} />
           <DetallePartido partido={p} incidencias={v.incidencias} />
         </>
       )
@@ -101,23 +102,42 @@ function Resultado({ partido: p, nombre }: { partido: PartidoDetalle; nombre: (l
   }
 }
 
-function Parciales({ filas, nombre }: { filas: [number, number, number][]; nombre: (lado: 'A' | 'B') => ReactNode }) {
-  if (!filas.length) return <p className="vacio">Aún no hay puntos registrados.</p>
+// Puntos por set: encabezado (Equipo, 1er, 2do y 3er set) y una fila por equipo con su bandera; cada set es una casilla.
+const NOMBRE_DEL_SET = ['1er', '2do', '3er']
+
+function PuntosPorSet({ partido: p, detalle, nombre }: { partido: PartidoDetalle; detalle: DetalleVoley; nombre: (lado: 'A' | 'B') => ReactNode }) {
+  const sets = tablaDeSets(detalle, p.estado)
+  const fila = (lado: 'A' | 'B') => {
+    const equipo = lado === 'A' ? p.equipo_a : p.equipo_b
+    return (
+      <tr>
+        <th scope="row">
+          {equipo?.pais.bandera_url && <img src={equipo.pais.bandera_url} alt="" />}
+          {nombre(lado)}
+        </th>
+        {sets.map((f) => {
+          const puntos = lado === 'A' ? f.a : f.b
+          const clases = [f.ganador === lado ? 'gana' : '', f.actual ? 'actual' : '', puntos === null ? 'vacio' : ''].filter(Boolean).join(' ')
+          return <td key={f.set} className={clases || undefined}><span>{puntos ?? '–'}</span></td>
+        })}
+      </tr>
+    )
+  }
   return (
     <>
       <h2>Puntos por set</h2>
-      <div className="tabla-scroll">
-        <table>
-          <thead>
-            <tr><th>Set</th><th>{nombre('A')}</th><th>{nombre('B')}</th></tr>
-          </thead>
-          <tbody>
-            {filas.map(([etiqueta, a, b]) => (
-              <tr key={etiqueta}><td>{etiqueta}</td><td>{a}</td><td>{b}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <table className="tabla-sets">
+        <thead>
+          <tr>
+            <th scope="col">Equipo</th>
+            {sets.map((f) => <th key={f.set} scope="col" className={f.actual ? 'actual' : undefined}>{NOMBRE_DEL_SET[f.set - 1]} set</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {fila('A')}
+          {fila('B')}
+        </tbody>
+      </table>
     </>
   )
 }

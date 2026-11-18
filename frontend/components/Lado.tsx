@@ -1,9 +1,18 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Equipo } from '@/lib/api'
+import { rutaPais } from '@/lib/rutas'
 
 // Sin equipo todavía (una semifinal o final ya programada) el lado dice «Por definir».
-// `forma` es lo que va debajo del equipo (su rendimiento reciente).
-export function Lado({ equipo, derecha, gana, forma }: { equipo: Equipo | null; derecha?: boolean; gana?: boolean; forma?: ReactNode }) {
+// `forma` es lo que va debajo del equipo (su rendimiento reciente). `enlace`: todo el lado lleva a la página del país; en la
+// tarjeta de un partido no se usa, porque la tarjeta entera ya es un enlace.
+export function Lado({ equipo, derecha, gana, forma, enlace }: {
+  equipo: Equipo | null
+  derecha?: boolean
+  gana?: boolean
+  forma?: ReactNode
+  enlace?: boolean
+}) {
   const clase = `lado${derecha ? ' derecha' : ''}${gana ? ' gana' : ''}${equipo ? '' : ' pendiente'}`
   if (!equipo) {
     return (
@@ -15,14 +24,17 @@ export function Lado({ equipo, derecha, gana, forma }: { equipo: Equipo | null; 
       </div>
     )
   }
-  return (
-    <div className={clase}>
+  const contenido = (
+    <>
       {equipo.pais.bandera_url && <img src={equipo.pais.bandera_url} alt="" />}
       <div>
         <span className="nombre">{equipo.pais.nombre}</span>
         <span className="ciclo">{equipo.ciclo.nombre}</span>
         {forma}
       </div>
-    </div>
+    </>
   )
+  return enlace
+    ? <Link href={rutaPais(equipo.pais.id)} className={`${clase} con-enlace`}>{contenido}</Link>
+    : <div className={clase}>{contenido}</div>
 }

@@ -3,8 +3,8 @@ import { Llaves } from './Llaves'
 import { PartidoCard } from './PartidoCard'
 
 // Llaves (o la final, si es un partido único) si la competición las tiene; si no, los partidos de sus fases de eliminatoria.
-export function BloqueEliminatoria({ datos, titulo }: { datos: Eliminatoria; titulo?: string }) {
-  if (datos.llaves) return <Llaves llaves={datos.llaves} titulo={titulo} />
+export function BloqueEliminatoria({ datos, titulo, href }: { datos: Eliminatoria; titulo?: string; href?: string }) {
+  if (datos.llaves) return <Llaves llaves={datos.llaves} titulo={titulo} href={href} />
   if (datos.otras.length) {
     return (
       <div className="grupos">

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { AutoRefresh } from '@/components/AutoRefresh'
+import { NombreDeporte } from '@/components/Enlaces'
 import { Forma } from '@/components/Forma'
 import { PestanasEquipo } from '@/components/PestanasEquipo'
 import { ResultadosEquipo } from '@/components/ResultadosEquipo'
@@ -64,7 +65,7 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
             ]
             return (
               <section key={e.id} className="grupo">
-                <h2>{disciplina?.nombre} {GENERO[e.genero].toLowerCase()}</h2>
+                <h2><NombreDeporte disciplina={e.disciplina} genero={e.genero}>{disciplina?.nombre} {GENERO[e.genero].toLowerCase()}</NombreDeporte></h2>
                 <p className="forma-linea">Últimos partidos <Forma racha={rachaDe(e.id, partidos)} /></p>
                 <PestanasEquipo
                   paneles={paneles}

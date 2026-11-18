@@ -1,5 +1,7 @@
+import Link from 'next/link'
 import type { FilaEstadistica } from '@/lib/api'
 import type { TipoEstadistica } from '@/lib/estadisticas'
+import { rutaPais } from '@/lib/rutas'
 
 // Una tabla de jugadores con el mismo estilo que las posiciones: puesto, jugador, país y el total en lima.
 export function TablaEstadistica({ filas, tipo }: { filas: FilaEstadistica[]; tipo: TipoEstadistica }) {
@@ -26,8 +28,11 @@ export function TablaEstadistica({ filas, tipo }: { filas: FilaEstadistica[]; ti
               </td>
               <td className="izq">
                 <div className="celda-equipo">
-                  {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
-                  <span>{f.equipo.pais.nombre} <small>· {f.equipo.ciclo.nombre}</small></span>
+                  <Link href={rutaPais(f.equipo.pais.id)} className="celda-pais">
+                    {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
+                    <span>{f.equipo.pais.nombre}</span>
+                  </Link>
+                  <small>· {f.equipo.ciclo.nombre}</small>
                 </div>
               </td>
               <td className="pts">{f.total}</td>

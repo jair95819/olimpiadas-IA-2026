@@ -1,4 +1,6 @@
 import type { Deporte, Fila, FilaFutbol, FilaVoley } from '@/lib/api'
+import { rutaPais } from '@/lib/rutas'
+import Link from 'next/link'
 
 type Columnas = [clave: string, titulo: string][]
 
@@ -39,8 +41,11 @@ export function TablaPosiciones({ filas, deporte, destacar }: { filas: FilaTabla
                 <td>{f.posicion}{f.empate_pendiente && '*'}</td>
                 <td className="izq">
                   <div className="celda-equipo">
-                    {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
-                    <span>{f.equipo.pais.nombre} <small>· {f.equipo.ciclo.nombre}</small></span>
+                    <Link href={rutaPais(f.equipo.pais.id)} className="celda-pais">
+                      {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
+                      <span>{f.equipo.pais.nombre}</span>
+                    </Link>
+                    <small>· {f.equipo.ciclo.nombre}</small>
                   </div>
                 </td>
                 {columnas.map(([k]) => <td key={k} className={clase(k)}>{valor(f, k)}</td>)}

@@ -1,6 +1,7 @@
 import { buscarJugador, hayAlineacion, marcasPorJugador, momento, momentoCorto, type Marca } from '@/lib/alineacion'
 import type { AlineacionEquipo, Equipo, Incidencia, Jugador, PartidoDetalle } from '@/lib/api'
 import { INCIDENCIA } from '@/lib/formato'
+import { NombreEquipo } from './Enlaces'
 import { IconoIncidencia } from './IconoIncidencia'
 
 // Lo que se ve dentro de un partido de fútbol o de vóley: de un lado las alineaciones de los dos equipos (titulares y
@@ -53,7 +54,7 @@ function EquipoAlineado({ equipo, alineacion, marcas }: {
 }) {
   return (
     <div className="alineacion">
-      <h3>{equipo?.pais.nombre ?? 'Por definir'}</h3>
+      <h3><NombreEquipo equipo={equipo} /></h3>
       {hayAlineacion(alineacion) ? (
         <>
           <Jugadores titulo="Titulares" jugadores={alineacion.titulares} marcas={marcas} />
@@ -99,7 +100,7 @@ function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; inc
         <ul className={`lista${p.fase_grupo.deporte === 'voley' ? ' con-set' : ''}`}>
           {incidencias.map((i, n) => {
             const alineacion = p.alineacion[i.equipo]
-            const pais = (i.equipo === 'A' ? p.equipo_a : p.equipo_b)?.pais.nombre ?? 'Por definir'
+            const equipo = i.equipo === 'A' ? p.equipo_a : p.equipo_b
             const jugador = buscarJugador(alineacion, i.jugador)
             const entra = buscarJugador(alineacion, i.entra)
             const asistente = buscarJugador(alineacion, i.asistencia)
@@ -114,7 +115,7 @@ function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; inc
                   <IconoIncidencia tipo={i.tipo} />
                   <div>
                     <strong>{INCIDENCIA[i.tipo]}</strong>
-                    <span className="suave"> · {jugador && i.tipo !== 'CAMBIO' ? `${jugador.nombre} · ` : ''}{pais}</span>
+                    <span className="suave"> · {jugador && i.tipo !== 'CAMBIO' ? `${jugador.nombre} · ` : ''}<NombreEquipo equipo={equipo} /></span>
                     {i.tipo === 'GOL' && asistente && <div className="suave asistencia">Asistencia: {asistente.nombre}</div>}
                     {i.tipo === 'CAMBIO' && (
                       <div className="cambio">

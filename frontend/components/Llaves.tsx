@@ -3,6 +3,7 @@ import type { Equipo, Partido } from '@/lib/api'
 import { fechaHora } from '@/lib/formato'
 import type { Casilla, Cruce, Llaves as DatosLlaves } from '@/lib/llaves'
 import { resumen } from '@/lib/marcador'
+import { NombrePais } from './Enlaces'
 import { PartidoCard } from './PartidoCard'
 
 // Lo que se muestra a la derecha del equipo: goles o sets, o W.O. si ganó por walkover.
@@ -24,7 +25,8 @@ function Ficha({ equipo, tamano }: { equipo: Equipo | null; tamano?: 'grande' | 
   )
 }
 
-function Fila({ casilla, partido }: { casilla: Casilla; partido: Partido | null }) {
+// `enlaces`: el nombre del país lleva a su página; no cuando el cruce entero ya es el enlace a su partido.
+function Fila({ casilla, partido, enlaces }: { casilla: Casilla; partido: Partido | null; enlaces: boolean }) {
   const { equipo, etiqueta } = casilla
   const puntos = equipo ? puntosDe(partido, equipo.id) : null
   const gana = !!equipo && !!partido?.ganador && partido.ganador === equipo.id
@@ -35,7 +37,7 @@ function Fila({ casilla, partido }: { casilla: Casilla; partido: Partido | null 
       <Ficha equipo={equipo} />
       {equipo ? (
         <span className="cruce-nombre">
-          {equipo.pais.nombre}
+          {enlaces ? <NombrePais pais={equipo.pais} /> : equipo.pais.nombre}
           <small>{[etiqueta, equipo.ciclo.nombre].filter(Boolean).join(' · ')}</small>
         </span>
       ) : (
@@ -59,8 +61,8 @@ function CruceCard({ cruce, final }: { cruce: Cruce; final?: boolean }) {
   const contenido = (
     <>
       <div className="cruce-cabecera"><span>{cruce.titulo}</span><Estado cruce={cruce} /></div>
-      <Fila casilla={cruce.a} partido={cruce.partido} />
-      <Fila casilla={cruce.b} partido={cruce.partido} />
+      <Fila casilla={cruce.a} partido={cruce.partido} enlaces={!cruce.partido} />
+      <Fila casilla={cruce.b} partido={cruce.partido} enlaces={!cruce.partido} />
     </>
   )
   return cruce.partido
@@ -71,7 +73,8 @@ function CruceCard({ cruce, final }: { cruce: Cruce; final?: boolean }) {
 // Formato del cartel de llaves del Mundial 26: tablero oscuro con el nombre de la competición, las semifinales en los
 // extremos, el campeón y la final al centro y la copa abajo, saliendo del borde. En celular todo se apila.
 // Un partido único (sin semifinales) es solo el centro: campeón, final y copa.
-export function Llaves({ llaves, titulo }: { llaves: DatosLlaves; titulo?: string }) {
+// `titulo` es el nombre de la competición; con `href` lleva a la página de ese deporte.
+export function Llaves({ llaves, titulo, href }: { llaves: DatosLlaves; titulo?: string; href?: string }) {
   const [izquierda, derecha] = llaves.semifinales
   const conSemis = !!izquierda && !!derecha
   return (
@@ -80,7 +83,7 @@ export function Llaves({ llaves, titulo }: { llaves: DatosLlaves; titulo?: strin
         {titulo && (
           <header className="cartel-cabecera">
             <p>Eliminatoria · Olimpiadas 2026</p>
-            <h2>{titulo}</h2>
+            <h2>{href ? <Link href={href} className="enlace-texto">{titulo}</Link> : titulo}</h2>
           </header>
         )}
         <div className={`llaves${conSemis ? '' : ' solo'}`}>
@@ -89,7 +92,7 @@ export function Llaves({ llaves, titulo }: { llaves: DatosLlaves; titulo?: strin
           <div className="llaves-campeon">
             <span className="campeon-titulo">Campeón</span>
             <Ficha equipo={llaves.campeon} tamano="campeon" />
-            {llaves.campeon && <span className="campeon-nombre">{llaves.campeon.pais.nombre}</span>}
+            {llaves.campeon && <span className="campeon-nombre"><NombrePais pais={llaves.campeon.pais} /></span>}
           </div>
           <div className="llaves-final"><CruceCard cruce={llaves.final} final /></div>
           {conSemis && <div className="llaves-linea llaves-linea-der" aria-hidden="true" />}

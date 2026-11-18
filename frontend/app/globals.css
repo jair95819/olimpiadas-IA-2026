@@ -13,6 +13,8 @@
   --azul: #3c7470;       /* banda azulada del póster */
   --lima: #dae423;       /* «i» y «a» del logo */
   --lima-titulo: #b6ce20; /* «INGENIERÍA» del póster */
+  --amarilla: #f2c200;    /* tarjeta amarilla */
+  --roja: #d62828;        /* tarjeta roja y autogol */
 
   --fondo: #dcef9c;
   --superficie: #ffffff;
@@ -141,7 +143,7 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 .grupo .enlaces { justify-content: center; margin-bottom: 0.75rem; }
 .grupo .lista { background: transparent; border: 0; border-radius: 0; }
 .grupo .lista li { padding-inline: 0.5rem; border-bottom-color: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 600; }
-.grupo .lista li span:first-child { color: var(--lima); }
+.grupo .lista li > span:first-child { color: var(--lima); }
 
 /* Partido */
 .partido { display: block; border: 2px solid var(--linea); border-radius: var(--radio); padding: 0.9rem 1.1rem; background: var(--superficie); color: var(--tinta); }
@@ -191,8 +193,45 @@ td.pts { font-weight: 800; color: var(--bosque-700); }
 .lista { list-style: none; padding: 0; margin: 0; background: var(--superficie); border: 2px solid var(--linea); border-radius: var(--radio-chico); }
 .lista li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--linea); }
 .lista li:last-child { border-bottom: 0; }
-.lista li span:first-child { font-family: var(--fuente-titulo); color: var(--bosque-700); }
+.lista li > span:first-child { font-family: var(--fuente-titulo); color: var(--bosque-700); }
 .vacio { color: var(--tinta-suave); padding: 0.5rem 0; }
+
+/* Dentro de un partido de fútbol: alineaciones a un lado, incidencias al otro */
+.partido-detalle { display: grid; gap: 0 1.5rem; align-items: start; }
+@media (min-width: 1000px) { .partido-detalle { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+/* Apilado, lo que cambia en vivo (incidencias) va antes que las listas largas de jugadores */
+@media (max-width: 999px) { .partido-detalle > section:last-child { order: -1; } }
+.partido-detalle > section > h2 { margin-top: 1.75rem; }
+.alineaciones { display: grid; gap: 1rem; }
+@media (min-width: 560px) { .alineaciones { grid-template-columns: 1fr 1fr; } }
+.alineacion { overflow: hidden; background: var(--superficie); border: 2px solid var(--linea); border-radius: var(--radio-chico); }
+.alineacion h3 { margin: 0; padding: 0.6rem 1rem; font-size: 1.1rem; background: var(--bosque-950); color: var(--lima); }
+.alineacion h4 { margin: 0; padding: 0.35rem 1rem; font-family: var(--fuente-texto); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; color: var(--tinta-suave); background: var(--linea); }
+.alineacion .vacio { padding-inline: 1rem; }
+.jugadores { list-style: none; margin: 0; padding: 0; }
+.jugadores li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.45rem 1rem; border-bottom: 1px solid var(--linea); }
+.jugadores li:last-child { border-bottom: 0; }
+.dorsal { font-family: var(--fuente-titulo); color: var(--bosque-700); text-align: right; }
+.jugador-nombre { font-weight: 600; overflow-wrap: anywhere; }
+.sucesos { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.1rem 0.5rem; }
+.suceso { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.75rem; font-weight: 700; color: var(--tinta-suave); white-space: nowrap; }
+.incidencia { display: inline-flex; flex-shrink: 0; }
+.incidencia-gol, .incidencia-penal { color: var(--bosque-950); }
+.incidencia-autogol, .incidencia-roja { color: var(--roja); }
+.incidencia-amarilla { color: var(--amarilla); }
+.incidencia-amarilla svg rect, .incidencia-roja svg rect, .carta-amarilla, .carta-roja { stroke: rgba(0, 0, 0, 0.3); }
+.carta-amarilla { fill: var(--amarilla); }
+.carta-roja { fill: var(--roja); }
+.incidencia-cambio { color: var(--tinta-suave); }
+.incidencia-sale { color: var(--roja); }
+.incidencia-entra { color: var(--bosque-600); }
+.incidencia-tiempo { color: var(--azul); }
+.incidencia-fila { display: flex; align-items: center; gap: 0.5rem; }
+.cambio { display: flex; flex-wrap: wrap; gap: 0 0.9rem; font-size: 0.85rem; }
+.cambio span { display: inline-flex; align-items: center; gap: 0.25rem; }
+/* En vóley el «cuándo» es «Set 2» y, debajo, el marcador de ese set */
+.lista.con-set li { grid-template-columns: 4.5rem 1fr; }
+.lista li > span:first-child small { display: block; font-family: var(--fuente-texto); font-size: 0.72rem; font-weight: 700; color: var(--tinta-suave); }
 
 @media (max-width: 560px) {
   .partido { padding-inline: 0.8rem; }

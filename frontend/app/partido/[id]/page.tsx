@@ -1,18 +1,11 @@
 import { notFound } from 'next/navigation'
 import { AutoRefresh } from '@/components/AutoRefresh'
+import { DetallePartido } from '@/components/DetallePartido'
 import { Lado } from '@/components/Lado'
 import { Marcador } from '@/components/Marcador'
-import { api, type DetalleFutbol, type DetalleVoley, type Incidencia, type Partido } from '@/lib/api'
+import { api, type DetalleFutbol, type DetalleVoley, type Partido, type PartidoDetalle } from '@/lib/api'
 import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { esWalkover } from '@/lib/marcador'
-
-const TIPO_INCIDENCIA: Record<Incidencia['tipo'], string> = {
-  GOL: 'Gol',
-  AUTOGOL: 'Autogol',
-  PENAL: 'Gol de penal',
-  AMARILLA: 'Tarjeta amarilla',
-  ROJA: 'Tarjeta roja',
-}
 
 export default async function PartidoPagina({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -44,7 +37,7 @@ export default async function PartidoPagina({ params }: { params: Promise<{ id: 
   )
 }
 
-function Resultado({ partido: p, nombre }: { partido: Partido; nombre: (lado: 'A' | 'B') => string }) {
+function Resultado({ partido: p, nombre }: { partido: PartidoDetalle; nombre: (lado: 'A' | 'B') => string }) {
   const d = p.detalle
 
   if (esWalkover(d)) {
@@ -63,25 +56,18 @@ function Resultado({ partido: p, nombre }: { partido: Partido; nombre: (lado: 'A
       return (
         <>
           {penales && <div className="aviso"><strong>Definido por penales: gana {p.ganador === p.equipo_a.id ? nombre('A') : nombre('B')}.</strong></div>}
-          <h2>Incidencias</h2>
-          {f.incidencias.length ? (
-            <ul className="lista">
-              {f.incidencias.map((i, n) => (
-                <li key={n}>
-                  <span>{i.minuto}&apos;</span>
-                  <span>{TIPO_INCIDENCIA[i.tipo]} · {i.jugador ? `${i.jugador} · ` : ''}{nombre(i.equipo)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="vacio">Sin incidencias registradas.</p>
-          )}
+          <DetallePartido partido={p} incidencias={f.incidencias} />
         </>
       )
     }
     case 'voley': {
       const v = d as DetalleVoley
-      return <Parciales filas={v.parciales.map((x) => [x.set, x.puntos_a, x.puntos_b])} partido={p} />
+      return (
+        <>
+          <Parciales filas={v.parciales.map((x) => [x.set, x.puntos_a, x.puntos_b])} partido={p} />
+          <DetallePartido partido={p} incidencias={v.incidencias} />
+        </>
+      )
     }
   }
 }

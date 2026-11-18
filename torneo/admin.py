@@ -7,6 +7,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 
+from .alineacion import AlineacionForm
 from .marcador import Marcador
 from .models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
 
@@ -60,8 +61,8 @@ class FaseGrupoAdmin(admin.ModelAdmin):
 
 @admin.register(Partido)
 class PartidoAdmin(admin.ModelAdmin):
-    fields = ('fase_grupo', 'equipo_a', 'equipo_b', 'fecha_hora', 'estado', 'ganador', 'marcador', 'detalle_json')
-    readonly_fields = ('ganador', 'marcador', 'detalle_json')  # se editan en la pantalla de marcador
+    fields = ('fase_grupo', 'equipo_a', 'equipo_b', 'fecha_hora', 'estado', 'ganador', 'alineacion', 'marcador', 'detalle_json')
+    readonly_fields = ('ganador', 'alineacion', 'marcador', 'detalle_json')  # se editan en sus propias pantallas
     list_display = ('__str__', 'fecha_hora', 'estado', 'ganador', 'marcador')
     list_filter = ('estado', 'fase_grupo__disciplina', 'fase_grupo__genero', 'fase_grupo')
     date_hierarchy = 'fecha_hora'
@@ -72,6 +73,12 @@ class PartidoAdmin(admin.ModelAdmin):
         if not obj or not obj.pk:
             return '— (guarda el partido primero)'
         return format_html('<a href="{}">Registrar marcador</a>', reverse('admin:torneo_partido_marcador', args=[obj.pk]))
+
+    @admin.display(description='Alineación')
+    def alineacion(self, obj):
+        if not obj or not obj.pk:
+            return '— (guarda el partido primero)'
+        return format_html('<a href="{}">Registrar alineación</a>', reverse('admin:torneo_partido_alineacion', args=[obj.pk]))
 
     @admin.display(description='Detalle (JSON)')
     def detalle_json(self, obj):
@@ -86,25 +93,45 @@ class PartidoAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.marcador_view),
                 name='torneo_partido_marcador',
             ),
+            path(
+                '<path:object_id>/alineacion/',
+                self.admin_site.admin_view(self.alineacion_view),
+                name='torneo_partido_alineacion',
+            ),
         ]
         return propias + super().get_urls()
 
-    def marcador_view(self, request, object_id):
+    def _partido_a_editar(self, request, object_id):
         partido = get_object_or_404(
-            Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a__pais', 'equipo_b__pais'),
+            Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a__pais', 'equipo_a__ciclo', 'equipo_b__pais', 'equipo_b__ciclo'),
             pk=object_id,
         )
         if not self.has_change_permission(request, partido):
             raise PermissionDenied
-        marcador = Marcador(partido, request.POST or None)
-        if request.method == 'POST' and marcador.guardar():
-            messages.success(request, 'Marcador guardado.')
-            return redirect(request.path)
+        return partido
+
+    def _pantalla(self, request, partido, plantilla, titulo, **extra):
         contexto = {
             **self.admin_site.each_context(request),
             'opts': self.opts,
             'original': partido,
-            'marcador': marcador,
-            'title': f'Marcador · {partido}',
+            'title': f'{titulo} · {partido}',
+            **extra,
         }
-        return TemplateResponse(request, 'admin/torneo/partido/marcador.html', contexto)
+        return TemplateResponse(request, f'admin/torneo/partido/{plantilla}.html', contexto)
+
+    def marcador_view(self, request, object_id):
+        partido = self._partido_a_editar(request, object_id)
+        marcador = Marcador(partido, request.POST or None)
+        if request.method == 'POST' and marcador.guardar():
+            messages.success(request, 'Marcador guardado.')
+            return redirect(request.path)
+        return self._pantalla(request, partido, 'marcador', 'Marcador', marcador=marcador)
+
+    def alineacion_view(self, request, object_id):
+        partido = self._partido_a_editar(request, object_id)
+        alineacion = AlineacionForm(partido, request.POST or None)
+        if request.method == 'POST' and alineacion.guardar():
+            messages.success(request, 'Alineación guardada.')
+            return redirect(request.path)
+        return self._pantalla(request, partido, 'alineacion', 'Alineación', alineacion=alineacion)

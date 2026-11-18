@@ -6,12 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 
 // Cada sección es un enlace; `rutas` son los prefijos que la dejan marcada como activa.
 const SECCIONES = [
-  { href: '/deportes', texto: 'Deportes', rutas: ['/deportes', '/categoria'], clase: '' },
-  { href: '/paises', texto: 'Países', rutas: ['/paises'], clase: '' },
-  { href: '/eliminatoria', texto: 'Eliminatoria', rutas: ['/eliminatoria'], clase: '' },
-  { href: '/eventos', texto: 'Eventos', rutas: ['/eventos'], clase: '' },
-  // Reinado va junto a Eventos.
-  { href: '/reinado', texto: 'Reinado', rutas: ['/reinado'], clase: ' reinado' },
+  { href: '/deportes', texto: 'Deportes', rutas: ['/deportes', '/categoria'] },
+  { href: '/paises', texto: 'Países', rutas: ['/paises'] },
+  { href: '/eliminatoria', texto: 'Eliminatoria', rutas: ['/eliminatoria'] },
 ]
 const activa = (ruta: string, rutas: string[]) => rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`))
 
@@ -64,7 +61,7 @@ export function Navegacion() {
     <>
       <nav className="menu" aria-label="Secciones">
         {SECCIONES.map((s) => (
-          <Link key={s.href} href={s.href} className={`menu-enlace${s.clase}`} aria-current={activa(ruta, s.rutas) ? 'page' : undefined}>
+          <Link key={s.href} href={s.href} className="menu-enlace" aria-current={activa(ruta, s.rutas) ? 'page' : undefined}>
             {s.texto}
           </Link>
         ))}
@@ -95,7 +92,7 @@ export function Navegacion() {
                 <Link
                   key={s.href}
                   href={s.href}
-                  className={`cajon-enlace${s.clase}`}
+                  className="cajon-enlace"
                   aria-current={activa(ruta, s.rutas) ? 'page' : undefined}
                   onClick={() => cerrar()}
                 >

@@ -2,7 +2,7 @@
 // Uso: node assets/scripts/preparar-patron.cjs   (necesita `npm install`: usa sharp, que Next ya trae)
 //
 // El patrón original es casi blanco (pasteles, canales entre 228 y 255). La web lo mezcla con `background-blend-mode: multiply`
-// sobre el color de cada sección (claro, bosque, azul, rosa del Reinado): las formas quedan como variaciones tonales del color,
+// sobre el color de cada sección (claro, bosque, azul): las formas quedan como variaciones tonales del color,
 // igual que en el póster. Para que la variación se note sobre colores oscuros se refuerza el contraste; sobre el fondo claro se usa una versión más suave.
 // Además se espeja hacia abajo: así el mosaico se repite en vertical sin costura.
 

@@ -26,9 +26,6 @@
   --tiza: #d4e6c3;    /* texto secundario sobre oscuro */
   --crema: #eaffb8;       /* títulos sobre bandas oscuras */
   --lima-texto: #8fa516;  /* el lima de los títulos del póster, un poco más oscuro para que se lea sobre fondo claro */
-  --lima-palido: #eefdb5; /* cabecera de «¿Qué hemos preparado?» */
-  --hielo: #eef7ff;       /* fondo claro azulado de la lista de actividades */
-  --celeste: #bde0fb;     /* bordes de las tarjetas de actividades */
   /* Patrón del brand (pasteles, casi blanco): se multiplica sobre el color de cada sección; se genera con assets/scripts/preparar-patron.cjs.
      Versión suave para el fondo claro (el título lima tiene que leerse encima) y marcada para las bandas oscuras. */
   --fondo-img: url('/brand/patron-26-claro.webp');
@@ -66,8 +63,6 @@ h2 { font-size: 1.5rem; margin-top: 2.25rem; }
 .menu { display: flex; align-items: center; gap: 0.25rem; }
 .menu-enlace { display: inline-flex; align-items: center; padding: 0.55rem 0.9rem; border-radius: 999px; color: #fff; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .menu-enlace:hover, .menu-enlace[aria-current='page'] { background: var(--bosque-800); color: var(--lima); }
-.menu-enlace.reinado { padding-block: calc(0.55rem - 2px); border: 2px solid #f7a9cf; color: #ffd1e8; }
-.menu-enlace.reinado:hover, .menu-enlace.reinado[aria-current='page'] { background: #f7a9cf; color: #4a1237; }
 
 /* Celular: hamburguesa y cajón lateral en lugar de la barra de navegación */
 .burger { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; }
@@ -89,7 +84,6 @@ h2 { font-size: 1.5rem; margin-top: 2.25rem; }
 .cajon-enlace { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.85rem 1rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); color: #fff; font-size: 0.92rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; }
 .cajon-enlace:hover { background: rgba(255, 255, 255, 0.12); }
 .cajon-enlace[aria-current='page'] { color: var(--lima); }
-.cajon-enlace.reinado { background: transparent; border: 2px solid #f7a9cf; color: #ffd1e8; }
 
 
 /* Enlaces en píldora (paneles de equipo) */
@@ -106,7 +100,6 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 .banda-fin { margin-bottom: -3rem; padding-bottom: 3.5rem; }
 .banda-bosque { background: var(--bosque-600) var(--fondo-banda-img) center -380px / var(--mosaico) repeat-y; background-blend-mode: multiply; color: #fff; }
 .banda-azul { background: var(--azul) var(--fondo-banda-img) center -820px / var(--mosaico) repeat-y; background-blend-mode: multiply; color: #fff; }
-.banda-hielo { background: var(--hielo); }
 .banda h2 { margin-top: 0; color: var(--crema); }
 .banda .vacio { color: var(--tiza); }
 
@@ -302,46 +295,6 @@ td.pts { font-weight: 800; color: var(--bosque-700); }
 /* Menú: de 900px para arriba, enlaces en la barra; por debajo, hamburguesa */
 @media (max-width: 899px) { .menu { display: none; } .burger { display: flex; } }
 @media (min-width: 900px) { .cajon, .cajon-fondo { display: none; } }
-
-/* Eventos («¿Qué hemos preparado?») */
-.eventos-cabecera { background: var(--lima-palido); padding-block: 2.25rem 2rem; }
-.eventos-cabecera h1 { margin: 0; font-size: clamp(2.6rem, 11vw, 5.5rem); line-height: 0.95; }
-.eventos-cabecera h1 span { display: block; color: var(--lima-texto); }
-.actividades { display: grid; grid-template-columns: 1fr 1fr; gap: 3.25rem 1.5rem; padding-top: 2rem; }
-.actividad { position: relative; padding: 2.6rem 1.75rem 1.75rem; background: #35601f; border: 3px solid var(--celeste); border-radius: 28px; color: #eef5c4; }
-.actividad.ancha { grid-column: 1 / -1; }
-.actividad-num { position: absolute; top: -34px; left: 28px; display: grid; place-items: center; width: 68px; height: 68px; padding-left: 0.2em; border-radius: 50%; background: #4a7569; border: 3px solid var(--celeste); color: #fff; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.2em; }
-.actividad h2 { margin: 0 0 0.5rem; font-family: var(--fuente-texto); font-size: clamp(1.25rem, 4vw, 1.9rem); font-weight: 800; color: var(--lima-titulo); }
-.actividad p { margin: 0 0 0.75rem; }
-.actividad em { font-weight: 700; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.chips a { display: inline-block; padding: 0.45rem 1rem; border: 2px solid var(--lima-titulo); border-radius: 999px; font-size: 0.9rem; font-weight: 700; color: var(--lima-titulo); }
-.chips a:hover { background: var(--lima-titulo); color: #234012; }
-.criterios-mini { margin: 0 0 1rem; padding: 0; list-style: none; font-weight: 600; }
-.boton-rosa { display: inline-block; padding: 0.5rem 1.2rem; border-radius: 999px; background: #f7a9cf; color: #4a1237; font-weight: 800; }
-.boton-rosa:hover { background: #ffd1e8; }
-@media (max-width: 759px) { .actividades { grid-template-columns: 1fr; } }
-
-/* Reinado: mismos componentes con los tokens en rosa (estética de la lámina del reinado) */
-body:has(.tema-reinado) {
-  --bosque-950: #4a1237; --bosque-800: #6b1d50; --bosque-700: #8f2a6a; --bosque-600: #a63a7e;
-  --hoja: #ec8fbd; --azul: #a9477f; --lima: #ffd6ea; --lima-titulo: #f7a9cf;
-  --fondo: #f6d3e4; --tinta: #3a1029; --tinta-suave: #7a4a66; --linea: #eab7d2;
-  --panel: #4a1237; --lamina: #b24a85; --tiza: #ffe3f1; --crema: #ffe8f3;
-}
-body:has(.tema-reinado) .marca img { filter: hue-rotate(265deg); }
-.reinado-portada { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: min(70vh, 560px); padding-block: 3rem; text-align: center; }
-.reinado-portada h1 { margin: 0; font-size: clamp(3.5rem, 17vw, 9rem); line-height: 0.9; color: #fff; text-shadow: 0 6px 30px rgba(120, 20, 80, 0.35); }
-.reinado-portada h1 span { display: block; }
-.reinado-portada p { max-width: 38ch; margin: 1.25rem auto 0; font-size: 1.1rem; font-weight: 700; color: #fff; text-shadow: 0 2px 12px rgba(120, 20, 80, 0.55); }
-.reinado-criterios { background: var(--bosque-950); color: #fff; }
-.reinado-criterios h2 { text-align: center; }
-.criterios { display: grid; gap: 1rem; max-width: 720px; margin: 0 auto; padding: 0; list-style: none; }
-.criterios li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.35rem 1rem; }
-.criterio-nombre { font-weight: 700; }
-.criterio-peso { font-family: var(--fuente-titulo); font-size: 1.5rem; color: var(--lima); }
-.criterio-barra { grid-column: 1 / -1; height: 10px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
-.criterio-barra i { display: block; height: 100%; border-radius: 999px; background: var(--lima-titulo); }
 
 /* Llaves de la eliminatoria, en el formato del cartel del Mundial 26: tablero oscuro con franja de colores arriba, nombre de la
    competición, semifinales en los extremos, campeón y final al centro, y la copa abajo saliendo del borde.

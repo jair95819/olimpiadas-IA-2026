@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a> &rsaquo;
+  <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> &rsaquo;
+  <a href="{% url opts|admin_urlname:'change' original.pk %}">{{ original }}</a> &rsaquo;
+  Marcador
+</div>
+{% endblock %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  {{ marcador.general.non_field_errors }}
+
+  <fieldset class="module aligned">
+    <h2>{{ original.equipo_a.pais }} vs {{ original.equipo_b.pais }}</h2>
+    {% for campo in marcador.general %}
+      {% if campo.name == 'estado' %}{% include "admin/torneo/partido/_campo.html" %}{% endif %}
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="module aligned">
+    <h2>Resultado</h2>
+    {% for campo in marcador.cabecera %}{% include "admin/torneo/partido/_campo.html" %}{% empty %}
+      <p class="help">Se calcula de los parciales de abajo.</p>
+    {% endfor %}
+  </fieldset>
+
+  <div class="module">
+    <h2>{{ marcador.deporte.titulo }}</h2>
+    {{ marcador.filas.management_form }}
+    {{ marcador.filas.non_form_errors }}
+    <table style="width:100%">
+      <thead>
+        <tr>
+          {% for campo in marcador.filas.empty_form.visible_fields %}<th>{{ campo.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for fila in marcador.filas %}
+        <tr>
+          {% for campo in fila.visible_fields %}
+            <td>{{ campo.errors }}{{ campo }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if marcador.ayuda %}<p class="help">{{ marcador.ayuda }}</p>{% endif %}
+    <p class="help">Hay filas vacías al final: llénalas y guarda para añadir más.</p>
+  </div>
+
+  <fieldset class="module aligned">
+    <h2>Casos especiales</h2>
+    {% for campo in marcador.general %}
+      {% if campo.name != 'estado' %}{% include "admin/torneo/partido/_campo.html" %}{% endif %}
+    {% endfor %}
+    <p class="help">Si eliges un ganador por walkover, se ignora el resultado de arriba.</p>
+  </fieldset>
+
+  <div class="submit-row">
+    <input type="submit" value="Guardar marcador" class="default">
+  </div>
+</form>
+{% endblock %}

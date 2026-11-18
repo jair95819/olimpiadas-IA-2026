@@ -1,0 +1,7 @@
+<div class="form-row{% if campo.errors %} errors{% endif %}">
+  {{ campo.errors }}
+  <div>
+    {{ campo.label_tag }}
+    {{ campo }}
+  </div>
+</div>

@@ -1,0 +1,7 @@
+{# Chips de la cabecera de un partido, como en el Livescore. Recibe: partido. #}
+<div class="partido-etiquetas">
+  <span class="chip chip-deporte">{% include "panel/_icono_deporte.html" with tipo=partido.tipo_deporte tam=18 %} {{ partido.fase_grupo.disciplina.nombre }} {{ partido.fase_grupo.get_genero_display|lower }}</span>
+  <span class="chip chip-fase">{{ partido.fase_grupo.nombre }}</span>
+  <span class="chip chip-fecha">{% include "panel/_icono_reloj.html" with tam=16 %} {{ partido.fecha_hora|date:"D j M, H:i" }}</span>
+  {% if partido.estado == 'en_vivo' %}<span class="estado vivo">En vivo</span>{% elif partido.estado == 'finalizado' %}<span class="chip chip-fin">Finalizado</span>{% endif %}
+</div>

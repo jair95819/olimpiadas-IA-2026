@@ -1,0 +1,43 @@
+/*
+  Identidad visual del panel y del admin: los MISMOS tokens que el Livescore.
+  La fuente de verdad es frontend/app/globals.css (bloque :root); aquí solo se copian los colores y la tipografía.
+  Si cambian allá, cambian aquí: panel/tests.py compara los dos y falla si se separan.
+*/
+@font-face { font-family: 'Anton'; font-weight: 400; font-display: swap; src: url('../fonts/Anton-latin.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; font-display: swap; src: url('../fonts/Montserrat-latin.woff2') format('woff2'); }
+
+:root {
+  --bosque-950: #0f2f0a;
+  --bosque-800: #1b4a10;
+  --bosque-700: #256117;
+  --bosque-600: #356e1d;
+  --hoja: #83ac55;
+  --azul: #3c7470;
+  --lima: #dae423;
+  --lima-titulo: #b6ce20;
+  --amarilla: #f2c200;
+  --roja: #d62828;
+  --forma-g: #3fbf5f;
+  --forma-e: #f5c518;
+  --forma-p: #e5483f;
+
+  --fondo: #dcef9c;
+  --superficie: #ffffff;
+  --tinta: #14260c;
+  --tinta-suave: #50644a;
+  --linea: #dfe5c0;
+  --panel: #1e3b20;
+  --lamina: #447049;
+  --tiza: #d4e6c3;
+  --crema: #eaffb8;
+  --lima-texto: #8fa516;
+  --fondo-img: url('../brand/patron-26-claro.webp');
+  --fondo-banda-img: url('../brand/patron-26.webp');
+  --mosaico: max(100%, 1000px) auto;
+
+  --fuente-titulo: 'Anton', 'Impact', sans-serif;
+  --fuente-texto: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radio: 20px;
+  --radio-chico: 12px;
+  --ancho: 1100px;
+}

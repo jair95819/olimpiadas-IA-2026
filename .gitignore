@@ -16,7 +16,8 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
-static/
+# Solo la carpeta de collectstatic de la raíz; las de cada app (panel/static/) sí se suben.
+/static/
 
 # =========================
 # Docker & Secretos

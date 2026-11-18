@@ -1,0 +1,30 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block titulo %}Acceso{% endblock %}
+
+{% block contenido %}
+<div class="lamina angosta">
+  <div class="lamina-cabecera">
+    <img class="logo" src="{% static 'brand/logo-transparente.png' %}" alt="">
+    <h1>Acceso</h1>
+    <p class="subtitulo">Administración de las Olimpiadas</p>
+  </div>
+  <div class="lamina-cuerpo">
+    <form method="post" class="grupo">
+      {% csrf_token %}
+      {% if form.errors %}<p class="errorlist" role="alert">Usuario o contraseña incorrectos. Revisa mayúsculas y vuelve a intentar.</p>{% endif %}
+      <div class="campo">
+        <label for="{{ form.username.id_for_label }}">Usuario</label>
+        <input type="text" name="username" id="{{ form.username.id_for_label }}" autocomplete="username" autocapitalize="none" autofocus required>
+      </div>
+      <div class="campo">
+        <label for="{{ form.password.id_for_label }}">Contraseña</label>
+        <input type="password" name="password" id="{{ form.password.id_for_label }}" autocomplete="current-password" required>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="boton principal">Entrar</button>
+    </form>
+  </div>
+  <p class="lamina-pie">Olimpiadas Ingeniería Ambiental 2026</p>
+</div>
+{% endblock %}

@@ -1,0 +1,304 @@
+import re
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from torneo.models import Disciplina, FaseGrupo, Jugador, Partido
+from torneo.tests import crear_equipo
+
+from . import roles
+from .models import Capitan
+
+Usuario = get_user_model()
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+class Datos(TestCase):
+    """Un torneo mínimo y un usuario de cada rol."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = Usuario.objects.create_superuser('admin', password='x')
+        cls.mesa = Usuario.objects.create_user('mesa', password='x')
+        cls.mesa.groups.add(Group.objects.get(name=roles.GRUPO_MESA))
+        cls.capi = Usuario.objects.create_user('capi', password='x')
+        cls.sin_rol = Usuario.objects.create_user('nadie', password='x')
+
+        cls.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        cls.fase = FaseGrupo.objects.create(disciplina=cls.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        cls.a, cls.b, cls.c = (crear_equipo(cls.futbol, n) for n in (1, 2, 3))
+        cls.propio = Partido.objects.create(fase_grupo=cls.fase, equipo_a=cls.a, equipo_b=cls.b, fecha_hora=timezone.now())
+        cls.ajeno = Partido.objects.create(fase_grupo=cls.fase, equipo_a=cls.b, equipo_b=cls.c, fecha_hora=timezone.now())
+        cls.jugador = Jugador.objects.create(equipo=cls.a, nombre='Capitán Uno', dorsal=10)
+        Capitan.objects.create(usuario=cls.capi, equipo=cls.a)
+
+
+class RolesTests(Datos):
+    def test_cada_usuario_tiene_su_rol(self):
+        self.assertEqual(roles.rol_de(self.admin), roles.ADMINISTRADOR)
+        self.assertEqual(roles.rol_de(self.mesa), roles.MESA)
+        self.assertEqual(roles.rol_de(self.capi), roles.CAPITAN)
+        self.assertIsNone(roles.rol_de(self.sin_rol))
+
+    def test_un_usuario_inactivo_no_tiene_rol(self):
+        self.mesa.is_active = False
+        self.assertIsNone(roles.rol_de(self.mesa))
+
+    def test_los_grupos_existen_por_migracion(self):
+        self.assertEqual(
+            set(Group.objects.values_list('name', flat=True)), {roles.GRUPO_MESA, roles.GRUPO_CAPITANES},
+        )
+
+    def test_ser_capitan_mete_al_grupo_y_dejar_de_serlo_lo_saca(self):
+        nuevo = Usuario.objects.create_user('nuevo', password='x')
+        self.assertIsNone(roles.rol_de(nuevo))
+        c1 = Capitan.objects.create(usuario=nuevo, equipo=self.a)
+        c2 = Capitan.objects.create(usuario=nuevo, equipo=self.b)
+        self.assertEqual(roles.rol_de(nuevo), roles.CAPITAN)
+        c1.delete()
+        self.assertEqual(roles.rol_de(nuevo), roles.CAPITAN)  # aún capitanea otro equipo
+        c2.delete()
+        self.assertIsNone(roles.rol_de(nuevo))
+
+    def test_borrar_al_usuario_no_rompe_la_senal(self):
+        nuevo = Usuario.objects.create_user('temporal', password='x')
+        Capitan.objects.create(usuario=nuevo, equipo=self.b)
+        nuevo.delete()  # borra en cascada su capitanía
+        self.assertFalse(Capitan.objects.filter(equipo=self.b).exists())
+
+    def test_un_equipo_no_repite_capitan(self):
+        from django.db import IntegrityError, transaction
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Capitan.objects.create(usuario=self.capi, equipo=self.a)
+
+
+class AccesoTests(Datos):
+    def entrar(self, usuario, **extra):
+        return self.client.post(reverse('panel:entrar'), {'username': usuario, 'password': 'x', **extra})
+
+    def test_cada_rol_cae_en_su_pantalla(self):
+        for usuario, destino in (
+            ('admin', reverse('admin:index')),
+            ('mesa', reverse('panel:mesa')),
+            ('capi', reverse('panel:capitan')),
+        ):
+            with self.subTest(usuario):
+                self.client.logout()
+                self.assertRedirects(self.entrar(usuario), reverse('panel:inicio'), fetch_redirect_response=False)
+                self.assertRedirects(self.client.get(reverse('panel:inicio')), destino)
+
+    def test_sin_rol_ve_el_aviso_y_no_pasa(self):
+        self.client.force_login(self.sin_rol)
+        r = self.client.get(reverse('panel:inicio'))
+        self.assertContains(r, 'todavía no tiene un rol', status_code=403)
+        for nombre in ('panel:mesa', 'panel:capitan'):
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 403)
+
+    def test_clave_incorrecta_avisa(self):
+        r = self.client.post(reverse('panel:entrar'), {'username': 'mesa', 'password': 'mala'})
+        self.assertContains(r, 'Usuario o contraseña incorrectos')
+
+    def test_respeta_next(self):
+        url = reverse('panel:marcador', args=[self.propio.pk])
+        r = self.entrar('mesa', next=url)
+        self.assertRedirects(r, url, fetch_redirect_response=False)
+
+    def test_sin_sesion_todo_pide_entrar(self):
+        for url in (
+            reverse('panel:mesa'), reverse('panel:capitan'),
+            reverse('panel:marcador', args=[self.propio.pk]), reverse('panel:alineacion', args=[self.propio.pk]),
+        ):
+            with self.subTest(url):
+                r = self.client.get(url)
+                self.assertRedirects(r, f'{reverse("panel:entrar")}?next={url}', fetch_redirect_response=False)
+
+    def test_salir_solo_por_post(self):
+        self.client.force_login(self.mesa)
+        self.assertEqual(self.client.get(reverse('panel:salir')).status_code, 405)
+        self.assertRedirects(self.client.post(reverse('panel:salir')), reverse('panel:entrar'))
+        self.assertEqual(self.client.get(reverse('panel:mesa')).status_code, 302)
+
+    def test_el_login_ya_dentro_lleva_al_inicio(self):
+        self.client.force_login(self.mesa)
+        self.assertRedirects(self.client.get(reverse('panel:entrar')), reverse('panel:inicio'), fetch_redirect_response=False)
+
+
+class SeparacionDeRolesTests(Datos):
+    """Qué puede ver cada rol: la Mesa no es Capitán, el Capitán no toca marcadores y ninguno entra al admin."""
+
+    def ir(self, usuario, nombre, *args, metodo='get'):
+        self.client.force_login(usuario)
+        return getattr(self.client, metodo)(reverse(nombre, args=args))
+
+    def test_mesa_abre_sus_pantallas_y_no_la_del_capitan(self):
+        pk = self.propio.pk
+        for nombre, args in (
+            ('panel:mesa', ()), ('panel:partido', (pk,)), ('panel:marcador', (pk,)), ('panel:alineacion', (pk,)),
+            ('panel:cambios', ()), ('panel:inhabilitados', ()),
+        ):
+            with self.subTest(nombre):
+                self.assertEqual(self.ir(self.mesa, nombre, *args).status_code, 200)
+        self.assertEqual(self.ir(self.mesa, 'panel:capitan').status_code, 403)
+
+    def test_capitan_no_abre_la_mesa_ni_guarda_marcadores(self):
+        pk = self.propio.pk
+        for nombre, args in (
+            ('panel:mesa', ()), ('panel:partido', (pk,)), ('panel:accion', (pk,)), ('panel:marcador', (pk,)),
+            ('panel:alineacion', (pk,)), ('panel:cambios', ()), ('panel:inhabilitados', ()),
+        ):
+            with self.subTest(nombre):
+                self.assertEqual(self.ir(self.capi, nombre, *args).status_code, 403)
+                self.assertEqual(self.ir(self.capi, nombre, *args, metodo='post').status_code, 403)
+        self.assertEqual(self.ir(self.capi, 'panel:capitan').status_code, 200)
+
+    def test_el_administrador_abre_todo(self):
+        pk = self.propio.pk
+        for nombre, args in (
+            ('panel:mesa', ()), ('panel:capitan', ()), ('panel:marcador', (pk,)), ('panel:alineacion', (pk,)),
+        ):
+            with self.subTest(nombre):
+                self.assertEqual(self.ir(self.admin, nombre, *args).status_code, 200)
+
+    def test_mesa_y_capitan_no_entran_al_admin_de_django(self):
+        for usuario in (self.mesa, self.capi):
+            with self.subTest(usuario.username):
+                self.client.force_login(usuario)
+                r = self.client.get(reverse('admin:index'))
+                self.assertEqual(r.status_code, 302)
+                self.assertIn('/admin/login/', r['Location'])
+
+    def test_mesa_y_capitan_no_entran_a_la_api_cerrada(self):
+        # DRF queda cerrado por defecto (IsAdminUser): un usuario de panel no es staff.
+        from rest_framework.permissions import IsAdminUser
+        from rest_framework.test import APIRequestFactory
+
+        peticion = APIRequestFactory().get('/')
+        for usuario in (self.mesa, self.capi):
+            peticion.user = usuario
+            self.assertFalse(IsAdminUser().has_permission(peticion, None))
+
+    def test_capitan_ve_solo_los_partidos_de_sus_equipos(self):
+        r = self.ir(self.capi, 'panel:capitan')
+        self.assertEqual(r.context['proximo'].pk, self.propio.pk)
+        self.assertEqual(r.context['por_delante'], [])
+        self.assertContains(r, 'Capitán Uno')  # su plantel
+        self.assertNotContains(r, 'País 3')  # el rival del partido ajeno
+        self.assertNotContains(r, 'Marcador')  # sin botones de la Mesa
+
+    def test_capitan_sin_equipo_recibe_aviso(self):
+        sin_equipo = Usuario.objects.create_user('suelto', password='x')
+        sin_equipo.groups.add(Group.objects.get(name=roles.GRUPO_CAPITANES))
+        r = self.ir(sin_equipo, 'panel:capitan')
+        self.assertContains(r, 'Todavía no tienes un equipo asignado')
+
+    def test_mesa_lista_todos_los_partidos_con_sus_botones(self):
+        r = self.ir(self.mesa, 'panel:mesa')
+        self.assertEqual(
+            {p.pk for s in r.context['secciones'] for p in s['partidos']}, {self.propio.pk, self.ajeno.pk},
+        )
+        # Cada tarjeta lleva a la gestión de su partido
+        self.assertContains(r, reverse('panel:partido', args=[self.propio.pk]))
+        self.assertContains(r, reverse('panel:partido', args=[self.ajeno.pk]))
+
+    def test_partido_por_definir_no_se_gestiona(self):
+        final = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Final', tipo='eliminatoria')
+        p = Partido.objects.create(fase_grupo=final, fecha_hora=timezone.now(), sede='Cancha principal')
+        r = self.ir(self.mesa, 'panel:mesa')
+        self.assertContains(r, 'Equipos por definir')
+        self.assertNotContains(r, reverse('panel:partido', args=[p.pk]))  # sin enlace: no hay a quién gestionar
+        r = self.client.get(reverse('panel:partido', args=[p.pk]), follow=True)
+        self.assertRedirects(r, reverse('panel:mesa'))
+        self.assertContains(r, 'Define los dos equipos')
+
+
+class AdminTemaTests(Datos):
+    def test_el_admin_usa_el_tema_de_las_olimpiadas(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('admin:index'))
+        self.assertContains(r, 'panel/tokens.css')
+        self.assertContains(r, 'panel/admin.css')
+        self.assertContains(r, 'Olimpiadas 2026')
+        self.assertContains(r, reverse('panel:mesa'))  # camino a la Mesa
+        self.assertNotContains(r, 'dark_mode.css')  # sin modo oscuro: el público es claro
+
+    def barra(self):
+        """Las dos piezas de la barra del admin, como HTML: el menú de apps y el perfil."""
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('admin:index')).content.decode()
+        nav = re.search(r'<nav class="menu-admin".*?</nav>', html, re.S).group(0)
+        perfil = re.search(r'<div class="menu-item perfil-admin">.*?</ul>', html, re.S).group(0)
+        return html, nav, perfil
+
+    def test_las_apps_van_en_la_barra_con_desplegable(self):
+        html, nav, _ = self.barra()
+        self.assertLess(nav.index('Torneo'), nav.index('Panel de acceso'))  # en este orden
+        for modelo in ('Partidos', 'Equipos', 'Jugadores', 'Países', 'Ciclos', 'Disciplinas', 'Fases / grupos', 'Capitanes'):
+            self.assertIn(modelo, nav)
+        self.assertLess(nav.index('Partidos'), nav.index('Equipos'))  # lo más usado primero
+        self.assertIn(reverse('admin:torneo_partido_add'), nav)  # y el «+» para añadir
+        self.assertIn(reverse('panel:mesa'), nav)
+        self.assertNotIn('nav-sidebar', html)  # ya no hay barra lateral
+
+    def test_usuarios_y_grupos_cuelgan_del_perfil_y_no_de_las_apps(self):
+        _, nav, perfil = self.barra()
+        self.assertNotIn('Autenticación', nav)
+        self.assertNotIn('Usuarios', nav)
+        self.assertNotIn('Grupos', nav)
+        yo = reverse('admin:auth_user_change', args=[self.admin.pk])
+        self.assertIn(f'class="perfil-enlace" href="{yo}"', perfil)  # un clic: mi perfil
+        self.assertIn(reverse('admin:auth_user_changelist'), perfil)
+        self.assertIn(reverse('admin:auth_group_changelist'), perfil)
+        self.assertIn(reverse('admin:logout'), perfil)
+        self.assertIn('Administrador', perfil)
+
+    def test_la_barra_solo_ofrece_lo_que_el_usuario_puede(self):
+        from django.contrib.auth.models import Permission
+
+        limitado = Usuario.objects.create_user('limitado', password='x', is_staff=True)
+        limitado.user_permissions.add(Permission.objects.get(codename='view_partido'))
+        self.client.force_login(limitado)
+        html = self.client.get(reverse('admin:index')).content.decode()
+        nav = re.search(r'<nav class="menu-admin".*?</nav>', html, re.S).group(0)
+        self.assertIn('Partidos', nav)
+        self.assertNotIn('Equipos', nav)
+        self.assertNotIn('Panel de acceso', nav)
+        self.assertNotIn(reverse('admin:torneo_partido_add'), nav)  # solo puede ver
+        self.assertNotIn(reverse('panel:mesa'), nav)  # la Mesa no es suya
+        # Sin permiso sobre usuarios, «mi perfil» lleva a cambiar la contraseña, no a un 403.
+        self.assertIn(f'class="perfil-enlace" href="{reverse("admin:password_change")}"', html)
+
+    def test_el_login_del_admin_tambien_lleva_el_tema(self):
+        self.assertContains(self.client.get(reverse('admin:login')), 'panel/admin.css')
+
+    def test_ficha_de_usuario_pide_los_equipos_que_capitanea(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('admin:auth_user_change', args=[self.capi.pk]))
+        self.assertContains(r, 'Equipos que capitanea')
+
+
+class IdentidadTests(TestCase):
+    """El panel y el admin copian los tokens del Livescore: si el público cambia un color, estos tests lo dicen."""
+
+    @staticmethod
+    def tokens(ruta):
+        css = (RAIZ / ruta).read_text()
+        raiz = re.search(r':root\s*\{(.*?)\n\}', css, re.S).group(1)
+        # Quita comentarios y se queda con las declaraciones `--nombre: valor;`
+        raiz = re.sub(r'/\*.*?\*/', '', raiz, flags=re.S)
+        return {n: v.strip() for n, v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+);', raiz)}
+
+    def test_los_tokens_del_panel_son_los_del_livescore(self):
+        publico = self.tokens('frontend/app/globals.css')
+        panel = self.tokens('panel/static/panel/tokens.css')
+        # Las rutas de imagen cambian de lugar (/brand/... vs ../brand/...); el resto debe ser idéntico.
+        sin_rutas = {n: v for n, v in panel.items() if 'url(' not in v}
+        for nombre, valor in sin_rutas.items():
+            with self.subTest(nombre):
+                self.assertEqual(publico.get(nombre), valor)
+        faltan = {n for n, v in publico.items() if 'url(' not in v} - sin_rutas.keys()
+        self.assertEqual(faltan, set(), 'El panel no copió estos tokens del Livescore.')

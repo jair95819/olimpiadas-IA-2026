@@ -1,0 +1,7 @@
+<li>
+  <span class="dorsal">{{ f.jugador.dorsal|default:"–" }}</span>
+  <span class="jugador-nombre">{{ f.jugador.nombre }}{% if not f.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</span>
+  <span class="sucesos">
+    {% for m in f.marcas %}<span class="suceso">{% include "panel/_icono_incidencia.html" with tipo=m.tipo papel=m.papel %}{{ m.corto }}</span>{% endfor %}
+  </span>
+</li>

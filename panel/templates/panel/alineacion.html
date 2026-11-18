@@ -1,0 +1,47 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Alineación · {{ partido }}{% endblock %}
+
+{% block contenido %}
+{% with actual="alineacion" titulo="Alineación" %}
+<div class="lamina">
+  {% include "panel/_cabecera_partido.html" %}
+  <div class="lamina-cuerpo">
+    <form method="post">
+      {% csrf_token %}
+      {{ alineacion.non_field_errors }}
+
+      <div class="grupos">
+        {% for e in alineacion.equipos %}
+        <section class="grupo">
+          <h2>{{ e.equipo.pais }} <span class="etapa">{{ e.equipo.ciclo }}</span></h2>
+          {% if e.verificada %}
+            <p class="verificacion ok"><strong>Validada</strong> a las {{ e.verificacion.verificada_en|date:"H:i" }}: todos sus jugadores pasaron el escaneo. Está bloqueada.</p>
+          {% else %}
+            <p class="verificacion">{{ e.convocados }} convocado{{ e.convocados|pluralize }} · {{ e.validados }} validado{{ e.validados|pluralize }}.
+              Se validan en <a href="{% url 'panel:validacion' partido.pk %}">Validación</a>; un jugador validado ya no se puede cambiar.</p>
+          {% endif %}
+
+          {% for campo in e.campos %}
+            <div class="jugador-fila{% if campo.errors %} con-error{% endif %}">
+              <span class="dorsal">{{ campo.field.jugador.dorsal|default:"–" }}</span>
+              <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% endif %}{% if not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
+              {{ campo }}
+            </div>
+          {% empty %}
+            <p class="ayuda">Este equipo no tiene jugadores: agrégalos en <a href="{% url 'admin:torneo_equipo_change' e.equipo.pk %}">su ficha</a>.</p>
+          {% endfor %}
+        </section>
+        {% endfor %}
+      </div>
+
+      <p class="nota">
+        La alineación la envía el capitán; la Mesa de Control valida a cada jugador escaneando su DNI o su código de estudiante.
+        Un jugador inhabilitado no se puede convocar. Los titulares y suplentes salen en la página pública del partido.
+      </p>
+
+      <div class="guardar"><button type="submit" class="boton principal">Guardar alineación</button></div>
+    </form>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}

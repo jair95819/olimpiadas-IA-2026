@@ -1,0 +1,106 @@
+{% extends "panel/base.html" %}
+{% load panel_extras %}
+{% block titulo %}{{ partido }}{% endblock %}
+
+{% block contenido %}
+{% with p=partido %}
+{% marcador p as m %}
+<a class="volver" href="{% url 'panel:capitan' %}?equipo={{ equipo.pk }}">← Mi equipo</a>
+
+{% include "panel/_etiquetas_partido.html" with partido=p %}
+
+{# Marcador: el mismo panel oscuro del partido en el Livescore #}
+<div class="panel">
+  <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
+  <div class="partido-equipos">
+    {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
+    <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
+    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
+  </div>
+</div>
+
+{# Mi alineación #}
+<section class="grupo bloque-capitan">
+  <h2>Mi alineación
+    {% if verificada %}<span class="aviso-chip verificada">Validada</span>
+    {% elif bloque.convocados %}<span class="aviso-chip registrada">{{ bloque.validados }}/{{ bloque.convocados }} validados</span>
+    {% else %}<span class="aviso-chip sin_registrar">Sin registrar</span>{% endif %}
+  </h2>
+  {% if verificada %}
+    <p class="verificacion ok"><strong>Validada</strong> por la Mesa de Control a las {{ verificada.verificada_en|date:"H:i" }}: todos tus jugadores pasaron el escaneo. Ya no se puede cambiar.</p>
+  {% elif not editable %}
+    <p class="verificacion">El partido terminó: la alineación ya no se puede cambiar.</p>
+  {% else %}
+    <p class="verificacion">Elige titulares y suplentes entre tus jugadores disponibles. La Mesa de Control valida a cada uno escaneando su DNI o código de estudiante:
+      el que no coincida no puede ingresar al encuentro y tendrás que reemplazarlo aquí. Un jugador ya validado no se puede cambiar.</p>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    {{ formulario.non_field_errors }}
+    {% for campo in bloque.campos %}
+      <div class="jugador-fila{% if campo.errors %} con-error{% endif %}">
+        <span class="dorsal">{{ campo.field.jugador.dorsal|default:"–" }}</span>
+        <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% elif not campo.field.jugador.dni and not campo.field.jugador.codigo %} <span class="etiqueta-baja" title="La Mesa no podrá validarlo escaneando">Sin DNI ni código</span>{% endif %}{% if not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
+        {{ campo }}
+      </div>
+    {% empty %}
+      <p class="ayuda">Tu equipo todavía no tiene jugadores: avisa a un administrador.</p>
+    {% endfor %}
+    {% if editable %}
+      <p class="ayuda">{{ bloque.convocados }} convocado{{ bloque.convocados|pluralize }}. Los jugadores inhabilitados no se pueden convocar: los habilitas en <a href="{% url 'panel:capitan' %}?equipo={{ equipo.pk }}">Mi equipo</a>.</p>
+      <button type="submit" class="boton principal grande">Guardar alineación</button>
+    {% endif %}
+  </form>
+</section>
+
+{# Cambios en juego #}
+{% if p.estado == 'en_vivo' %}
+<section class="grupo bloque-capitan">
+  <h2>Enviar un cambio</h2>
+  {% if cancha and banca %}
+    <form method="post" action="{% url 'panel:capitan_cambio' p.pk %}" class="form-cambio">
+      {% csrf_token %}
+      <div class="campo">
+        <label for="sale">Sale</label>
+        <select id="sale" name="sale" required>
+          <option value="">— Elige —</option>
+          {% for j in cancha %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="entra">Entra</label>
+        <select id="entra" name="entra" required>
+          <option value="">— Elige —</option>
+          {% for j in banca %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="boton principal">Enviar a la Mesa</button>
+    </form>
+    <p class="ayuda">La Mesa de Control recibe el aviso y lo registra en el partido con su minuto.</p>
+  {% else %}
+    <p class="ayuda">Para enviar cambios tu alineación necesita titulares y suplentes convocados.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if enviados %}
+<section class="grupo bloque-capitan">
+  <h2>Mis cambios enviados</h2>
+  {% for c in enviados %}
+    <div class="cambio-pendiente{% if c.estado != 'pendiente' %} atendido{% endif %}">
+      <div class="cambio-texto">
+        <span class="cambio"><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ c.sale.dorsal|default:"–" }} {{ c.sale.nombre }}</span><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ c.entra.dorsal|default:"–" }} {{ c.entra.nombre }}</span></span>
+        <small>Enviado {{ c.enviado_en|date:"H:i" }}</small>
+      </div>
+      <span class="etapa">{{ c.get_estado_display }}</span>
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if lados and p.estado != 'programado' %}
+  {% include "panel/_detalle_partido.html" with solo_lectura=True %}
+{% endif %}
+{% endwith %}
+{% endblock %}

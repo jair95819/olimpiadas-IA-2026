@@ -28,6 +28,7 @@ ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS')
 # Application definition
 
 INSTALLED_APPS = [
+    'panel',  # antes que el admin: sobrescribe sus plantillas (marca y tema de las Olimpiadas)
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -63,6 +64,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'panel.context.rol',
             ],
         },
     },
@@ -123,6 +125,20 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# El panel y el admin usan los mismos fondos, fuentes y logo que el Livescore: se sirven desde donde ya viven,
+# sin copiarlos. Quedan en /static/fonts/ y /static/brand/.
+STATICFILES_DIRS = [
+    ('fonts', BASE_DIR / 'frontend' / 'app' / 'fonts'),
+    ('brand', BASE_DIR / 'frontend' / 'public' / 'brand'),
+]
+
+
+# Acceso: un solo login (/panel/entrar/) para los tres roles; cada uno cae en su pantalla.
+
+LOGIN_URL = 'panel:entrar'
+LOGIN_REDIRECT_URL = 'panel:inicio'
+LOGOUT_REDIRECT_URL = 'panel:entrar'
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -143,6 +159,11 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
 }
+
+
+# Dirección pública del Livescore: el panel del capitán enlaza ahí al cartel de llaves. Vacío = sin enlace.
+
+LIVESCORE_URL = os.environ.get('LIVESCORE_URL', '').rstrip('/')
 
 
 # CORS: solo el frontend del Livescore puede llamar a la API desde el navegador.

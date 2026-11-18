@@ -352,7 +352,7 @@ class MarcadorAdminTests(TestCase):
             fase_grupo=fase, equipo_a=crear_equipo(disciplina, 1), equipo_b=crear_equipo(disciplina, 2),
             fecha_hora=timezone.now(), **kw,
         )
-        return p, reverse('admin:torneo_partido_marcador', args=[p.pk])
+        return p, reverse('panel:marcador', args=[p.pk])
 
     def datos(self, estado='en_vivo', cabecera=None, filas=(), incidencias=(), **general):
         d = {'g-estado': estado, 'g-walkover': '', 'g-notas_arbitro': '', 'g-desempate': '', **general}
@@ -375,7 +375,7 @@ class MarcadorAdminTests(TestCase):
             FaseGrupo.objects.all().delete()
             Equipo.objects.all().delete()
 
-    def test_requiere_staff(self):
+    def test_requiere_sesion(self):
         _, url = self.nuevo(self.futbol)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
@@ -489,9 +489,10 @@ class MarcadorAdminTests(TestCase):
         self.assertEqual(pagina.status_code, 200)
         self.assertContains(pagina, 'define los dos equipos primero')
         self.assertContains(pagina, 'Cancha principal')
-        for nombre in ('admin:torneo_partido_marcador', 'admin:torneo_partido_alineacion'):
-            r = self.client.get(reverse(nombre, args=[p.pk]))
-            self.assertRedirects(r, ficha)
+        for nombre in ('panel:marcador', 'panel:alineacion'):
+            r = self.client.get(reverse(nombre, args=[p.pk]), follow=True)
+            self.assertRedirects(r, reverse('panel:mesa'))
+            self.assertContains(r, 'Define los dos equipos del partido')
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_changelist')).status_code, 200)
 
     def test_ficha_del_partido_en_admin_carga(self):
@@ -647,7 +648,7 @@ class AlineacionAdminTests(TestCase):
         self.a2 = Jugador.objects.create(equipo=self.a, nombre='Dos', dorsal=10)
         self.b1 = Jugador.objects.create(equipo=self.b, nombre='Tres', dorsal=7)
         self.p = Partido.objects.create(fase_grupo=fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
-        self.url = reverse('admin:torneo_partido_alineacion', args=[self.p.pk])
+        self.url = reverse('panel:alineacion', args=[self.p.pk])
 
     def guardar(self, **roles):
         """roles: {'a1': 'titular', 'b1': 'suplente'}; los jugadores que no se nombran quedan sin convocar."""
@@ -663,9 +664,9 @@ class AlineacionAdminTests(TestCase):
         }
         for i, fila in enumerate(filas):
             datos.update({f'f-{i}-{k}': v for k, v in fila.items()})
-        return self.client.post(reverse('admin:torneo_partido_marcador', args=[self.p.pk]), datos)
+        return self.client.post(reverse('panel:marcador', args=[self.p.pk]), datos)
 
-    def test_requiere_staff(self):
+    def test_requiere_sesion(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
@@ -699,7 +700,7 @@ class AlineacionAdminTests(TestCase):
         va, vb = crear_equipo(voley, 5, 'mixto'), crear_equipo(voley, 6, 'mixto')
         j = Jugador.objects.create(equipo=va, nombre='Voleibolista', dorsal=4)
         p = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now())
-        url = reverse('admin:torneo_partido_alineacion', args=[p.pk])
+        url = reverse('panel:alineacion', args=[p.pk])
         self.assertEqual(self.client.get(url).status_code, 200)
         self.assertEqual(self.client.post(url, {f'a-j{j.id}': 'titular'}).status_code, 302)
         self.assertEqual(list(p.alineacion.values_list('jugador_id', 'titular')), [(j.id, True)])
@@ -710,7 +711,7 @@ class AlineacionAdminTests(TestCase):
     # -- el marcador elige al jugador de esa alineación
     def test_marcador_ofrece_la_alineacion_y_guarda_el_id_del_jugador(self):
         self.guardar(a1='titular', b1='suplente')
-        r = self.client.get(reverse('admin:torneo_partido_marcador', args=[self.p.pk]))
+        r = self.client.get(reverse('panel:marcador', args=[self.p.pk]))
         self.assertContains(r, '>A · 9 Uno</option>')
         self.assertContains(r, '>B · 7 Tres</option>')
         self.assertNotContains(r, 'Dos</option>')  # no convocado
@@ -732,7 +733,7 @@ class AlineacionAdminTests(TestCase):
         self.assertEqual(self.p.detalle['incidencias'], [])
 
     def test_marcador_avisa_si_falta_la_alineacion(self):
-        self.assertContains(self.client.get(reverse('admin:torneo_partido_marcador', args=[self.p.pk])), 'registra primero la')
+        self.assertContains(self.client.get(reverse('panel:marcador', args=[self.p.pk])), 'registra primero la')
 
 
 class IncidenciasAdminTests(TestCase):
@@ -751,7 +752,7 @@ class IncidenciasAdminTests(TestCase):
         p = Partido.objects.create(fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now())
         for n, titular in (('a1', True), ('a2', False), ('b1', True)):
             Alineacion.objects.create(partido=p, jugador=jugadores[n], titular=titular)
-        return p, jugadores, reverse('admin:torneo_partido_marcador', args=[p.pk])
+        return p, jugadores, reverse('panel:marcador', args=[p.pk])
 
     def enviar(self, url, listas, estado='en_vivo', **cabecera):
         """listas: {prefijo: [filas]}"""

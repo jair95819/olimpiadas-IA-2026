@@ -1,0 +1,106 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Mi equipo{% endblock %}
+{% block refrescar %} data-refrescar="20"{% endblock %}
+
+{% block contenido %}
+{% if not equipo %}
+<div class="lamina angosta">
+  <div class="lamina-cabecera"><h1>Mi equipo</h1></div>
+  <div class="lamina-cuerpo">
+    <div class="grupo"><p class="vacio">Todavía no tienes un equipo asignado. Pide a un administrador que te lo asigne.</p></div>
+  </div>
+</div>
+{% else %}
+<div class="lamina">
+  <div class="lamina-cabecera">
+    {% if equipo.pais.bandera_url %}<img class="bandera" src="{{ equipo.pais.bandera_url }}" alt="">{% endif %}
+    <h1>{{ equipo.pais }}</h1>
+    <p class="subtitulo">{{ equipo.ciclo }} · {{ equipo.disciplina.nombre }} {{ equipo.get_genero_display|lower }}</p>
+    {% if equipos|length > 1 %}
+    <nav class="pestanas" aria-label="Mis equipos">
+      {% for e in equipos %}<a href="?equipo={{ e.id }}"{% if e == equipo %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+  <div class="lamina-cuerpo">
+
+    <section>
+      <h2 class="seccion-titulo">Próximo partido</h2>
+      <div class="grupo">
+        {% if proximo %}
+          {% url 'panel:capitan_partido' proximo.pk as enlace %}
+          <div class="partidos">{% include "panel/_partido.html" with p=proximo href=enlace estado_alineacion=True %}</div>
+          <p class="cta">
+            <a class="boton principal grande" href="{{ enlace }}">
+              {% if proximo.estado == 'en_vivo' %}Ir al partido{% elif proximo.alineacion_estado == 'sin_registrar' %}Registrar alineación{% elif proximo.alineacion_estado == 'registrada' %}Editar alineación{% else %}Ver alineación{% endif %}
+            </a>
+          </p>
+        {% else %}
+          <p class="vacio">No tienes partidos por jugar.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if por_delante %}
+    <section>
+      <h2 class="seccion-titulo">Partidos por delante</h2>
+      <div class="grupo">
+        <div class="partidos dos-columnas">
+          {% for p in por_delante %}{% url 'panel:capitan_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace estado_alineacion=True %}{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section>
+      <h2 class="seccion-titulo">Jugadores</h2>
+      <div class="grupo">
+        {% if plantel %}
+        <div class="tabla-scroll">
+          <table class="plantel plantel-capitan">
+            <thead>
+              <tr><th></th><th class="izq">Jugador</th><th>PJ</th>{% if equipo.disciplina.tipo == 'futbol' %}<th>G</th><th>A</th>{% endif %}<th class="izq">Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for f in plantel %}
+              <tr{% if not f.jugador.habilitado %} class="baja"{% endif %}>
+                <td>{{ f.jugador.dorsal|default:"–" }}</td>
+                <td class="izq">{{ f.jugador.nombre }}</td>
+                <td>{{ f.partidos }}</td>
+                {% if equipo.disciplina.tipo == 'futbol' %}<td>{{ f.goles }}</td><td>{{ f.asistencias }}</td>{% endif %}
+                <td class="izq">{% if f.jugador.habilitado %}Disponible{% else %}<span class="etiqueta-baja">Inhabilitado</span>{% endif %}</td>
+                <td>
+                  <form method="post" action="{% url 'panel:capitan_jugador' f.jugador.pk %}" data-rapido>
+                    {% csrf_token %}
+                    <input type="hidden" name="habilitado" value="{% if f.jugador.habilitado %}0{% else %}1{% endif %}">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="boton{% if not f.jugador.habilitado %} principal{% endif %}">{% if f.jugador.habilitado %}Inhabilitar{% else %}Habilitar{% endif %}</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="ayuda">Un jugador inhabilitado (por lesión) sigue en tu plantel, pero no se puede convocar a una alineación nueva. Tú lo habilitas de nuevo cuando se recupere.</p>
+        {% else %}
+          <p class="vacio">Este equipo todavía no tiene jugadores.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if finalizados %}
+    <section>
+      <h2 class="seccion-titulo">Resultados</h2>
+      <div class="grupo">
+        <div class="partidos dos-columnas">
+          {% for p in finalizados %}{% url 'panel:capitan_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  <p class="lamina-pie">Olimpiadas Ingeniería Ambiental 2026</p>
+</div>
+{% endif %}
+{% endblock %}

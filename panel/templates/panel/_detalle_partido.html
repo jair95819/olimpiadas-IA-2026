@@ -1,0 +1,55 @@
+{# Alineaciones e incidencias de un partido, como en el Livescore. Recibe: p, lados, incidencias; `solo_lectura` quita el botón de quitar. #}
+<div class="partido-detalle">
+  <section>
+    <h2>Alineaciones</h2>
+    <div class="alineaciones">
+      {% for l in lados %}
+      <div class="alineacion">
+        <h3>{{ l.equipo.pais }}</h3>
+        {% if l.titulares or l.suplentes %}
+          {% if l.titulares %}<h4>Titulares</h4>{% endif %}
+          <ul class="jugadores">{% for f in l.titulares %}{% include "panel/_jugador.html" %}{% endfor %}</ul>
+          {% if l.suplentes %}<h4>Suplentes</h4>{% endif %}
+          <ul class="jugadores">{% for f in l.suplentes %}{% include "panel/_jugador.html" %}{% endfor %}</ul>
+        {% else %}
+          <p class="vacio">Sin alineación.</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section>
+    <h2>Incidencias</h2>
+    {% if incidencias %}
+      <ul class="lista{% if p.tipo_deporte == 'voley' %} con-set{% endif %}">
+        {% for i in incidencias %}
+        <li>
+          <span>{{ i.cuando.principal }}{% if i.cuando.detalle %}<small>{{ i.cuando.detalle }}</small>{% endif %}</span>
+          <div class="incidencia-fila">
+            {% include "panel/_icono_incidencia.html" with tipo=i.tipo %}
+            <div>
+              <strong>{{ i.etiqueta }}</strong>
+              <span class="suave"> · {% if i.jugador and i.tipo != 'CAMBIO' %}{{ i.jugador.nombre }} · {% endif %}{{ i.equipo.pais }}</span>
+              {% if i.tipo == 'GOL' and i.asistente %}<div class="suave asistencia">Asistencia: {{ i.asistente.nombre }}</div>{% endif %}
+              {% if i.tipo == 'CAMBIO' %}
+                <div class="cambio">
+                  <span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ i.jugador.nombre|default:"—" }}</span>
+                  <span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ i.entra.nombre|default:"—" }}</span>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+          {% if p.estado == 'en_vivo' and not solo_lectura %}
+          <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido class="quitar">
+            {% csrf_token %}<input type="hidden" name="accion" value="quitar"><input type="hidden" name="token" value="{{ i.token }}">
+            <button type="submit" title="Quitar esta incidencia" aria-label="Quitar {{ i.etiqueta }}">×</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="vacio">Sin incidencias registradas.</p>
+    {% endif %}
+  </section>
+</div>

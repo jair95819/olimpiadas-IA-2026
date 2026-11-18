@@ -1,15 +1,11 @@
 import json
 
-from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404, redirect
-from django.template.response import TemplateResponse
-from django.urls import path, reverse
+from django.contrib import admin
+from django.db.models import Q
+from django.urls import reverse
 from django.utils.html import format_html
 
-from .alineacion import AlineacionForm
-from .marcador import Marcador
-from .models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
+from .models import CambioEnviado, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido, VerificacionAlineacion
 
 
 @admin.register(Pais)
@@ -31,7 +27,7 @@ class DisciplinaAdmin(admin.ModelAdmin):
 
 class JugadorInline(admin.TabularInline):
     model = Jugador
-    fields = ('nombre', 'dorsal', 'dni', 'codigo')  # el ciclo se toma del equipo
+    fields = ('nombre', 'dorsal', 'dni', 'codigo', 'habilitado')  # el ciclo se toma del equipo
     extra = 0
 
 
@@ -43,10 +39,28 @@ class EquipoAdmin(admin.ModelAdmin):
     inlines = [JugadorInline]
 
 
+class IdentificacionFilter(admin.SimpleListFilter):
+    """Los jugadores sin DNI ni código no se pueden validar escaneando en la Mesa de Control."""
+
+    title = 'identificación'
+    parameter_name = 'identificacion'
+
+    def lookups(self, request, model_admin):
+        return [('sin', 'Sin DNI ni código'), ('con', 'Con DNI o código')]
+
+    def queryset(self, request, queryset):
+        sin = Q(dni__isnull=True) & Q(codigo__isnull=True)
+        if self.value() == 'sin':
+            return queryset.filter(sin)
+        if self.value() == 'con':
+            return queryset.exclude(sin)
+        return queryset
+
+
 @admin.register(Jugador)
 class JugadorAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'dorsal', 'equipo', 'ciclo', 'dni', 'codigo')
-    list_filter = ('equipo__disciplina', 'equipo__genero', 'ciclo')
+    list_display = ('nombre', 'dorsal', 'equipo', 'ciclo', 'habilitado', 'dni', 'codigo')
+    list_filter = ('habilitado', IdentificacionFilter, 'equipo__disciplina', 'equipo__genero', 'ciclo')
     search_fields = ('nombre', 'dni', 'codigo')
     autocomplete_fields = ('equipo',)
     readonly_fields = ('ciclo',)  # se copia del equipo al guardar
@@ -74,7 +88,7 @@ class PartidoAdmin(admin.ModelAdmin):
             return '— (guarda el partido primero)'
         if not obj.tiene_equipos:
             return '— (define los dos equipos primero)'
-        return format_html('<a href="{}">Registrar marcador</a>', reverse('admin:torneo_partido_marcador', args=[obj.pk]))
+        return format_html('<a href="{}">Registrar marcador</a>', reverse('panel:marcador', args=[obj.pk]))
 
     @admin.display(description='Alineación')
     def alineacion(self, obj):
@@ -82,7 +96,7 @@ class PartidoAdmin(admin.ModelAdmin):
             return '— (guarda el partido primero)'
         if not obj.tiene_equipos:
             return '— (define los dos equipos primero)'
-        return format_html('<a href="{}">Registrar alineación</a>', reverse('admin:torneo_partido_alineacion', args=[obj.pk]))
+        return format_html('<a href="{}">Registrar alineación</a>', reverse('panel:alineacion', args=[obj.pk]))
 
     @admin.display(description='Detalle (JSON)')
     def detalle_json(self, obj):
@@ -90,63 +104,20 @@ class PartidoAdmin(admin.ModelAdmin):
             return '—'
         return format_html('<pre>{}</pre>', json.dumps(obj.detalle, ensure_ascii=False, indent=2))
 
-    def get_urls(self):
-        propias = [
-            path(
-                '<path:object_id>/marcador/',
-                self.admin_site.admin_view(self.marcador_view),
-                name='torneo_partido_marcador',
-            ),
-            path(
-                '<path:object_id>/alineacion/',
-                self.admin_site.admin_view(self.alineacion_view),
-                name='torneo_partido_alineacion',
-            ),
-        ]
-        return propias + super().get_urls()
 
-    def _partido_a_editar(self, request, object_id):
-        partido = get_object_or_404(
-            Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a__pais', 'equipo_a__ciclo', 'equipo_b__pais', 'equipo_b__ciclo'),
-            pk=object_id,
-        )
-        if not self.has_change_permission(request, partido):
-            raise PermissionDenied
-        return partido
+@admin.register(VerificacionAlineacion)
+class VerificacionAlineacionAdmin(admin.ModelAdmin):
+    """Para ver quién verificó qué y quitar una verificación si hace falta (la Mesa lo hace desde su panel)."""
 
-    def _sin_equipos(self, request, partido):
-        """Marcador y alineación necesitan a los dos equipos: si faltan, vuelve a la ficha con el aviso."""
-        if partido.tiene_equipos:
-            return None
-        messages.error(request, 'Define los dos equipos del partido antes de registrar marcador o alineación.')
-        return redirect('admin:torneo_partido_change', partido.pk)
+    list_display = ('partido', 'equipo', 'verificada_por', 'verificada_en')
+    list_filter = ('equipo__disciplina', 'equipo__genero')
+    list_select_related = ('partido__fase_grupo', 'partido__equipo_a__pais', 'partido__equipo_b__pais', 'equipo__pais', 'verificada_por')
 
-    def _pantalla(self, request, partido, plantilla, titulo, **extra):
-        contexto = {
-            **self.admin_site.each_context(request),
-            'opts': self.opts,
-            'original': partido,
-            'title': f'{titulo} · {partido}',
-            **extra,
-        }
-        return TemplateResponse(request, f'admin/torneo/partido/{plantilla}.html', contexto)
 
-    def marcador_view(self, request, object_id):
-        partido = self._partido_a_editar(request, object_id)
-        if volver := self._sin_equipos(request, partido):
-            return volver
-        marcador = Marcador(partido, request.POST or None)
-        if request.method == 'POST' and marcador.guardar():
-            messages.success(request, 'Marcador guardado.')
-            return redirect(request.path)
-        return self._pantalla(request, partido, 'marcador', 'Marcador', marcador=marcador)
+@admin.register(CambioEnviado)
+class CambioEnviadoAdmin(admin.ModelAdmin):
+    """Los cambios que enviaron los capitanes; la Mesa los registra o descarta desde su panel."""
 
-    def alineacion_view(self, request, object_id):
-        partido = self._partido_a_editar(request, object_id)
-        if volver := self._sin_equipos(request, partido):
-            return volver
-        alineacion = AlineacionForm(partido, request.POST or None)
-        if request.method == 'POST' and alineacion.guardar():
-            messages.success(request, 'Alineación guardada.')
-            return redirect(request.path)
-        return self._pantalla(request, partido, 'alineacion', 'Alineación', alineacion=alineacion)
+    list_display = ('equipo', 'sale', 'entra', 'partido', 'estado', 'enviado_en')
+    list_filter = ('estado', 'equipo__disciplina', 'equipo__genero')
+    list_select_related = ('partido__fase_grupo', 'equipo__pais', 'sale', 'entra')

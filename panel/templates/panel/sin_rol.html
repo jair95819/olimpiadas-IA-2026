@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Sin acceso{% endblock %}
+
+{% block contenido %}
+<div class="lamina angosta">
+  <div class="lamina-cabecera"><h1>Sin acceso</h1></div>
+  <div class="lamina-cuerpo">
+    <div class="grupo">
+      <p>Tu usuario <strong>{{ user.get_username }}</strong> todavía no tiene un rol. Pide a un administrador que te asigne Mesa de Control o un equipo que capitanear.</p>
+      <form method="post" action="{% url 'panel:salir' %}">{% csrf_token %}<button type="submit" class="boton">Salir</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}

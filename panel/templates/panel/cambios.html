@@ -1,0 +1,56 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Cambios{% endblock %}
+{% block refrescar %} data-refrescar="10"{% endblock %}
+
+{% block contenido %}
+<div class="lamina">
+  <div class="lamina-cabecera">
+    <h1>Cambios</h1>
+    <p class="subtitulo">Los capitanes los envían; la Mesa los registra en el partido</p>
+  </div>
+  <div class="lamina-cuerpo">
+    <section>
+      <h2 class="seccion-titulo">Por registrar ({{ pendientes|length }})</h2>
+      <div class="grupo">
+        {% for c in pendientes %}
+          <div class="cambio-pendiente">
+            <div class="cambio-texto">
+              <a class="enlace-partido" href="{% url 'panel:partido' c.partido.pk %}">{{ c.partido.equipo_a.pais }} vs {{ c.partido.equipo_b.pais }} · {{ c.partido.fase_grupo.nombre }}</a>
+              <strong>{{ c.equipo.pais }}</strong>
+              <span class="cambio"><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ c.sale.dorsal|default:"–" }} {{ c.sale.nombre }}</span><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ c.entra.dorsal|default:"–" }} {{ c.entra.nombre }}</span></span>
+              <small>Enviado {{ c.enviado_en|date:"H:i" }}{% if c.partido.estado != 'en_vivo' %} · el partido no está en vivo{% endif %}</small>
+            </div>
+            {% if c.partido.estado == 'en_vivo' %}
+            <form method="post" action="{% url 'panel:accion' c.partido.pk %}" data-rapido class="cambio-botones">
+              {% csrf_token %}<input type="hidden" name="cambio" value="{{ c.pk }}"><input type="hidden" name="next" value="{% url 'panel:cambios' %}">
+              {% if c.pide_minuto %}<label class="minuto">Min. <input type="number" name="minuto" min="0" max="150" required inputmode="numeric"></label>{% endif %}
+              <button type="submit" name="accion" value="cambio_registrar" class="boton principal">Registrar</button>
+              <button type="submit" name="accion" value="cambio_descartar" class="boton" formnovalidate>Descartar</button>
+            </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <p class="vacio">No hay cambios esperando a la Mesa.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if atendidos %}
+    <section>
+      <h2 class="seccion-titulo">Atendidos</h2>
+      <div class="grupo">
+        {% for c in atendidos %}
+          <div class="cambio-pendiente atendido">
+            <div class="cambio-texto">
+              <strong>{{ c.equipo.pais }}</strong> · <span class="suave">{{ c.partido.equipo_a.pais }} vs {{ c.partido.equipo_b.pais }}</span>
+              <span class="cambio"><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ c.sale.nombre }}</span><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ c.entra.nombre }}</span></span>
+            </div>
+            <span class="etapa">{{ c.get_estado_display }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block titulo %}Validación · {{ partido }}{% endblock %}
+{# Los mensajes (el resultado de cada escaneo) salen dentro del panel del lector, no arriba. #}
+{% block mensajes %}{% endblock %}
+
+{% block contenido %}
+{% with p=partido %}
+{% url 'panel:validacion' p.pk as aqui %}
+<a class="volver" href="{% url 'panel:partido' p.pk %}">← Gestión del partido</a>
+{% include "panel/_etiquetas_partido.html" with partido=p %}
+{% include "panel/_pestanas_partido.html" with partido=p actual="validacion" %}
+
+{# El lector (teclado) escribe el código y pulsa Enter: el campo se vacía y queda listo para el siguiente jugador #}
+<section class="panel escaner">
+  <form method="post" action="{% url 'panel:accion' p.pk %}" data-escaner autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="escanear">
+    <input type="hidden" name="next" value="{{ aqui }}">
+    <label for="codigo">Escanea el DNI o el código de estudiante</label>
+    <div class="escaner-campo">
+      <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-escaner-input placeholder="Escanea o escribe el código…">
+      <button type="submit" class="boton principal">Validar</button>
+      <button type="button" class="boton" data-camara data-libreria="{% static 'panel/vendor/html5-qrcode-2.3.8.min.js' %}">Usar la cámara</button>
+    </div>
+    <p class="nota">Cada escaneo valida a un jugador y deja listo el siguiente. Si el código no se lee, escríbelo a mano: el DNI (8 números) o el código de estudiante (solo cuentan los números).</p>
+  </form>
+
+  {# La cámara vive fuera de las zonas que se actualizan, para que no se reinicie con cada lectura #}
+  <div class="camara" data-camara-panel hidden>
+    <div id="camara-video" class="camara-video"></div>
+    <p class="camara-estado" data-camara-estado role="status"></p>
+    <button type="button" class="boton" data-camara-detener hidden>Apagar la cámara</button>
+  </div>
+  <div data-region="resultado" aria-live="polite" aria-atomic="true">
+    {% for m in messages %}
+      <div class="resultado-escaneo {{ m.tags }}" data-resultado="{{ m.tags }}">
+        <span class="resultado-icono" aria-hidden="true">{% if m.tags == 'error' %}✕{% else %}✓{% endif %}</span>
+        <span>{{ m }}</span>
+      </div>
+    {% empty %}
+      <div class="resultado-escaneo espera" data-resultado="">Esperando el primer escaneo…</div>
+    {% endfor %}
+  </div>
+</section>
+
+<div data-region="equipos">
+  {% if todo_validado %}
+    <div class="aviso aviso-listo"><strong>Las dos alineaciones están validadas.</strong> El partido está listo para jugar.
+      {% if p.estado == 'programado' %}<a href="{% url 'panel:partido' p.pk %}">Ir a iniciar el partido →</a>{% endif %}</div>
+  {% endif %}
+
+  <div class="grupos validacion-equipos">
+    {% for l in lados %}
+    <section class="grupo">
+      <h2>{{ l.equipo.pais }} <span class="etapa">{{ l.validados }}/{{ l.total }} validados</span></h2>
+      <div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ l.porcentaje }}"><span style="width: {{ l.porcentaje }}%"></span></div>
+      {% if l.verificacion %}
+        <p class="verificacion ok"><strong>Alineación validada.</strong> Lista para jugar.
+          <button type="submit" form="reabrir-{{ l.lado }}" class="boton">Reabrir alineación</button></p>
+      {% elif not l.total %}
+        <p class="verificacion">Todavía no hay alineación enviada: el capitán debe registrarla.</p>
+      {% else %}
+        <p class="verificacion">Faltan {{ l.pendientes }} por validar{% if l.sin_id %} · <strong>{{ l.sin_id }} sin DNI ni código</strong> (no se pueden validar){% endif %}.</p>
+      {% endif %}
+
+      <ul class="validables">
+        {% for f in l.filas %}
+        <li class="{% if f.validado %}ok{% elif f.sin_id or f.inhabilitado %}mal{% endif %}">
+          <span class="dorsal">{{ f.jugador.dorsal|default:"–" }}</span>
+          <span class="jugador-nombre">{{ f.jugador.nombre }}<small>{% if f.alineacion.titular %}Titular{% else %}Suplente{% endif %}</small></span>
+          <span class="validable-estado">
+            {% if f.validado %}<span class="marca-ok">✓ {{ f.alineacion.validado_en|date:"H:i" }}</span>
+            {% elif f.inhabilitado %}<span class="etiqueta-baja">Inhabilitado</span>
+            {% elif f.sin_id %}<span class="etiqueta-baja">Sin DNI ni código</span>
+            {% else %}<span class="pendiente">Pendiente</span>{% endif %}
+          </span>
+          {% if f.validado %}
+          <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido data-regiones class="quitar-validacion">
+            {% csrf_token %}<input type="hidden" name="accion" value="quitar_validacion"><input type="hidden" name="jugador" value="{{ f.jugador.pk }}"><input type="hidden" name="next" value="{{ aqui }}">
+            <button type="submit" title="Quitar la validación (su capitán podrá reemplazarlo)" aria-label="Quitar la validación de {{ f.jugador.nombre }}">×</button>
+          </form>
+          {% endif %}
+        </li>
+        {% empty %}
+        <li class="vacio-fila">Sin jugadores convocados.</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+
+  {% if ultimos %}
+  <section class="ultimos">
+    <h2>Últimos validados</h2>
+    <ul class="lista-ultimos">
+      {% for a in ultimos %}<li><span>{{ a.validado_en|date:"H:i:s" }}</span> <strong>{{ a.jugador.nombre }}</strong> · {{ a.jugador.equipo.pais }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {# Reabrir una alineación es otro envío: formularios aparte, los botones los referencian con `form=` #}
+  {% for l in lados %}
+    <form id="reabrir-{{ l.lado }}" method="post" action="{% url 'panel:accion' p.pk %}" data-rapido data-regiones>
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="quitar_verificacion">
+      <input type="hidden" name="lado" value="{{ l.lado }}">
+      <input type="hidden" name="next" value="{{ aqui }}">
+    </form>
+  {% endfor %}
+</div>
+{% endwith %}
+{% endblock %}

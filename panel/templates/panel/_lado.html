@@ -1,0 +1,9 @@
+<div class="lado{% if derecha %} derecha{% endif %}{% if equipo and ganador == equipo.id %} gana{% endif %}{% if not equipo %} pendiente{% endif %}">
+  {% if equipo %}
+    {% if equipo.pais.bandera_url %}<img src="{{ equipo.pais.bandera_url }}" alt="">{% endif %}
+    <div><span class="nombre">{{ equipo.pais.nombre }}</span><span class="ciclo">{{ equipo.ciclo.nombre }}</span></div>
+  {% else %}
+    <span class="lado-ficha" aria-hidden="true">?</span>
+    <div><span class="nombre">Por definir</span></div>
+  {% endif %}
+</div>

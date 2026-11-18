@@ -1,0 +1,45 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Partidos{% endblock %}
+{% block refrescar %} data-refrescar="15"{% endblock %}
+
+{% block contenido %}
+<div class="lamina">
+  <div class="lamina-cabecera">
+    <h1>Mesa de Control</h1>
+    <p class="subtitulo">Gestión de partidos</p>
+    {% if categorias %}
+    <nav class="pestanas" aria-label="Categorías">
+      {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+  <div class="lamina-cuerpo">
+    {% if cambios_pendientes %}
+      <a class="aviso-mesa" href="{% url 'panel:cambios' %}">
+        <strong>{{ cambios_pendientes }} cambio{{ cambios_pendientes|pluralize }} por registrar</strong> — los capitanes los enviaron y esperan a la Mesa. <span>Ver cambios →</span>
+      </a>
+    {% endif %}
+
+    {% if en_vivo %}
+      {% include "panel/_seccion.html" with titulo="En vivo" partidos=en_vivo href_mesa=True con_deporte=True %}
+    {% endif %}
+
+    {% if secciones %}
+      <h2 class="seccion-titulo">{{ elegida.nombre }}</h2>
+      <div class="grupos">
+        {% for s in secciones %}
+          <section class="grupo">
+            <h2>{{ s.fase.nombre }}</h2>
+            <div class="partidos">
+              {% for p in s.partidos %}{% if p.tiene_equipos %}{% url 'panel:partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace avisos=True %}{% else %}{% include "panel/_partido.html" with avisos=True %}{% endif %}{% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="vacio">Aún no hay partidos en esta categoría.</p>
+    {% endif %}
+  </div>
+  <p class="lamina-pie">Toca un partido para gestionarlo</p>
+</div>
+{% endblock %}

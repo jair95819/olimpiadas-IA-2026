@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Sin permiso{% endblock %}
+
+{% block contenido %}
+<div class="lamina angosta">
+  <div class="lamina-cabecera"><h1>Sin permiso</h1></div>
+  <div class="lamina-cuerpo">
+    <div class="grupo">
+      <p>Tu rol no puede abrir esta pantalla.</p>
+      <a class="boton" href="{% url 'panel:inicio' %}">Ir a mi pantalla</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

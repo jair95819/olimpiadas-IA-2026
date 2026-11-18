@@ -1,0 +1,67 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f2f0a">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block titulo %}Panel{% endblock %} · Olimpiadas 2026</title>
+  <link rel="icon" href="{% static 'brand/logo-transparente.png' %}">
+  <link rel="stylesheet" href="{% static 'panel/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+  <script src="{% static 'panel/panel.js' %}" defer></script>
+</head>
+<body>
+  {# Misma barra que la del admin: marca (con su pastilla) a la izquierda; opciones y perfil juntos a la derecha. #}
+  <header class="barra">
+    <div class="contenedor">
+      <a href="{% url 'panel:inicio' %}" class="marca" aria-label="Olimpiadas 2026, inicio">
+        <img src="{% static 'brand/logo-transparente.png' %}" alt="" width="44" height="45">
+        <span>Olimpiadas<br>2026</span>
+        {% if user.is_authenticated and rol_nombre %}<small>{{ rol_nombre }}</small>{% endif %}
+      </a>
+      {% if user.is_authenticated %}
+      {% with ruta=request.resolver_match.url_name %}
+      <nav class="menu" aria-label="Principal">
+        {% if rol == 'mesa' or rol == 'administrador' %}
+          <a class="menu-enlace" href="{% url 'panel:mesa' %}"{% if ruta == 'mesa' or ruta == 'partido' or ruta == 'marcador' or ruta == 'alineacion' %} aria-current="page"{% endif %}>Partidos</a>
+          <a class="menu-enlace" href="{% url 'panel:cambios' %}"{% if ruta == 'cambios' %} aria-current="page"{% endif %}>Cambios{% if cambios_pendientes %} <span class="insignia" title="Cambios por registrar">{{ cambios_pendientes }}</span>{% endif %}</a>
+          <a class="menu-enlace" href="{% url 'panel:inhabilitados' %}"{% if ruta == 'inhabilitados' %} aria-current="page"{% endif %}>Inhabilitados</a>
+        {% endif %}
+        {% if rol == 'capitan' %}
+          <a class="menu-enlace" href="{% url 'panel:capitan' %}"{% if ruta == 'capitan' or ruta == 'capitan_partido' %} aria-current="page"{% endif %}>Mi equipo</a>
+          <a class="menu-enlace" href="{% url 'panel:competicion' %}"{% if ruta == 'competicion' %} aria-current="page"{% endif %}>Competición</a>
+        {% endif %}
+        {% if rol == 'administrador' %}
+          <a class="menu-enlace" href="{% url 'admin:index' %}">Administración</a>
+        {% endif %}
+        <div class="menu-item perfil">
+          <a class="perfil-enlace" href="{% url 'panel:clave' %}" title="Mi cuenta">
+            <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+            <span class="perfil-nombre">{{ user.get_username }}</span>
+          </a>
+          <ul class="submenu derecha">
+            <li class="submenu-titulo">{{ user.get_username }}{% if rol_nombre %} · {{ rol_nombre }}{% endif %}</li>
+            <li><a href="{% url 'panel:clave' %}">Cambiar contraseña</a></li>
+            <li class="separador" role="separator"></li>
+            <li>
+              <form method="post" action="{% url 'panel:salir' %}">
+                {% csrf_token %}
+                <button type="submit">Salir</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </nav>
+      {% endwith %}
+      {% endif %}
+    </div>
+  </header>
+  <main class="contenedor"{% block refrescar %}{% endblock %}>
+    {% block mensajes %}{% if messages %}
+      <ul class="mensajes" role="status">{% for m in messages %}<li{% if m.tags %} class="{{ m.tags }}"{% endif %}>{{ m }}</li>{% endfor %}</ul>
+    {% endif %}{% endblock %}
+    {% block contenido %}{% endblock %}
+  </main>
+</body>
+</html>

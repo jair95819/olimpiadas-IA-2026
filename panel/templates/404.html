@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% block titulo %}No encontrado{% endblock %}
+
+{% block contenido %}
+<div class="lamina angosta">
+  <div class="lamina-cabecera"><h1>No existe</h1></div>
+  <div class="lamina-cuerpo">
+    <div class="grupo">
+      <p>No encontramos esa página.</p>
+      <a class="boton" href="{% url 'panel:inicio' %}">Ir al inicio</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

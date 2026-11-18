@@ -1,0 +1,65 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Competición{% endblock %}
+
+{% block contenido %}
+<div class="lamina">
+  <div class="lamina-cabecera">
+    <h1>Competición</h1>
+    <p class="subtitulo">Partidos, tablas y eliminatoria</p>
+    {% if categorias %}
+    <nav class="pestanas" aria-label="Categorías">
+      {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}&amp;vista={{ vista }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+  <div class="lamina-cuerpo">
+    {% if elegida %}
+    <nav class="pestanas sub" aria-label="Vista">
+      {% for clave, nombre in vistas %}<a href="?disciplina={{ elegida.disciplina }}&amp;genero={{ elegida.genero }}&amp;vista={{ clave }}"{% if vista == clave %} aria-current="page"{% endif %}>{{ nombre }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+
+    {% if vista == 'tablas' %}
+      {% for t in tablas %}
+        <section class="grupo tabla-grupo">
+          <h2>{{ t.fase.nombre }}</h2>
+          <div class="tabla-scroll">
+            <table class="tabla-posiciones">
+              <thead><tr><th>POS</th><th class="izq">PAÍS</th>{% for c in t.columnas %}<th{% if c == 'PTS' %} class="pts"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+              <tbody>
+                {% for f in t.filas %}
+                <tr{% if f.mia %} class="propia"{% endif %}>
+                  <td>{{ f.fila.posicion }}{% if f.fila.empate_pendiente %}*{% endif %}</td>
+                  <td class="izq"><div class="celda-equipo">{% if f.fila.equipo.pais.bandera_url %}<img src="{{ f.fila.equipo.pais.bandera_url }}" alt="">{% endif %}<span>{{ f.fila.equipo.pais }}</span><small>· {{ f.fila.equipo.ciclo }}</small></div></td>
+                  {% for v in f.celdas %}<td{% if forloop.first %} class="pts"{% endif %}>{{ v }}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% if t.filas %}{% for f in t.filas %}{% if f.fila.empate_pendiente and forloop.first %}<p class="ayuda">* Empate sin resolver: lo define la organización.</p>{% endif %}{% endfor %}{% endif %}
+        </section>
+      {% empty %}
+        <p class="vacio">Esta categoría no tiene fase de grupos, así que no hay tablas.</p>
+      {% endfor %}
+    {% else %}
+      {% if vista == 'eliminatoria' and url_llaves %}
+        <p class="cta"><a class="boton" href="{{ url_llaves }}" target="_blank" rel="noopener">Ver el cartel de llaves en el Livescore ↗</a></p>
+      {% endif %}
+      {% if secciones %}
+        <div class="grupos">
+          {% for s in secciones %}
+            <section class="grupo">
+              <h2>{{ s.fase.nombre }}</h2>
+              <div class="partidos">{% for p in s.partidos %}{% include "panel/_partido.html" %}{% endfor %}</div>
+            </section>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="vacio">{% if vista == 'eliminatoria' %}Todavía no hay partidos de eliminatoria en esta categoría.{% else %}Aún no hay partidos en esta categoría.{% endif %}</p>
+      {% endif %}
+    {% endif %}
+  </div>
+  <p class="lamina-pie">Olimpiadas Ingeniería Ambiental 2026</p>
+</div>
+{% endblock %}

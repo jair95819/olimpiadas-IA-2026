@@ -1,0 +1,74 @@
+{% extends "admin/base.html" %}
+{% load static panel_extras %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"Olimpiadas 2026" }}{% endblock %}
+
+{# Sin modo oscuro: el público es claro, así que el admin también. #}
+{% block dark-mode-vars %}{% endblock %}
+
+{% block extrastyle %}
+<link rel="stylesheet" href="{% static 'panel/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'panel/admin.css' %}">
+<link rel="icon" href="{% static 'brand/logo-transparente.png' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <img src="{% static 'brand/logo-transparente.png' %}" alt="">
+    <span>Olimpiadas<br>2026</span>
+    <small>Administración</small>
+  </a>
+</div>
+{% endblock %}
+
+{# Perfil: arriba a la derecha. Un clic lleva a la ficha propia; al pasar el cursor se despliegan usuarios, grupos y la sesión. #}
+{% block usertools %}
+{% if has_permission %}
+{% menu_admin available_apps as menu %}
+<div class="menu-item perfil-admin">
+  <a class="perfil-enlace" href="{% if perms.auth.change_user %}{% url 'admin:auth_user_change' user.pk %}{% else %}{% url 'admin:password_change' %}{% endif %}" title="Mi perfil">
+    <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+    <span class="perfil-nombre">{{ user.get_username }}</span>
+  </a>
+  <ul class="submenu derecha">
+    <li class="submenu-titulo">{{ user.get_username }}{% if rol_nombre %} · {{ rol_nombre }}{% endif %}</li>
+    {% if perms.auth.change_user %}<li><a href="{% url 'admin:auth_user_change' user.pk %}">Mi perfil</a></li>{% endif %}
+    {% for m in menu.cuenta %}
+      <li><a href="{{ m.admin_url }}">{{ m.name }}</a>{% if m.add_url %}<a class="mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}</li>
+    {% endfor %}
+    <li class="separador" role="separator"></li>
+    {% if user.has_usable_password %}<li><a href="{% url 'admin:password_change' %}">Cambiar contraseña</a></li>{% endif %}
+    <li>
+      <form method="post" action="{% url 'admin:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Salir</button>
+      </form>
+    </li>
+  </ul>
+</div>
+{% endif %}
+{% endblock %}
+
+{# Apps: cada una es un menú que se despliega al pasar el cursor (o al enfocarlo con el teclado). #}
+{% block nav-global %}
+{% if has_permission and available_apps %}
+{% menu_admin available_apps as menu %}
+<nav class="menu-admin" aria-label="Aplicaciones">
+  {% for app in menu.apps %}
+    <div class="menu-item">
+      <a class="menu-enlace" href="{{ app.app_url }}">{{ app.name }}</a>
+      <ul class="submenu">
+        {% for m in app.models %}
+          <li>
+            {% if m.admin_url %}<a href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span>{{ m.name }}</span>{% endif %}
+            {% if m.add_url %}<a class="mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+  {% if rol == 'administrador' %}<a class="menu-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

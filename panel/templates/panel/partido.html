@@ -1,0 +1,228 @@
+{% extends "panel/base.html" %}
+{% load panel_extras %}
+{% block titulo %}{{ partido }}{% endblock %}
+
+{% block contenido %}
+{% with p=partido %}
+{% marcador p as m %}
+<a class="volver" href="{% url 'panel:mesa' %}?disciplina={{ p.fase_grupo.disciplina_id }}&amp;genero={{ p.fase_grupo.genero }}">← Mesa de Control</a>
+
+{% include "panel/_etiquetas_partido.html" with partido=p %}
+{% include "panel/_pestanas_partido.html" with partido=p actual="partido" %}
+
+{# Marcador: el mismo panel oscuro del partido en el Livescore #}
+<div class="panel">
+  <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
+  <div class="partido-equipos">
+    {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
+    <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
+    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
+  </div>
+  {% if set_en_juego and p.estado == 'en_vivo' %}
+    <p class="set-en-juego">Set {{ set_en_juego.0 }} · <strong>{{ set_en_juego.1 }} - {{ set_en_juego.2 }}</strong></p>
+  {% endif %}
+</div>
+
+{# Estado del partido y de sus alineaciones #}
+<div class="barra-estado">
+  <div class="verificaciones">
+    {% for l in lados %}
+      <a href="{% url 'panel:validacion' p.pk %}" class="aviso-chip {% if l.verificacion %}ok{% else %}falta{% endif %}">{{ l.equipo.pais }}: alineación {% if l.verificacion %}validada{% else %}sin validar{% endif %}</a>
+    {% endfor %}
+  </div>
+  <div class="estado-botones">
+    {% if p.estado == 'programado' %}
+      {% if todo_validado %}
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}<input type="hidden" name="accion" value="iniciar">
+        <button type="submit" class="boton principal grande">Iniciar partido</button>
+      </form>
+      {% else %}
+        {# Con alguna alineación sin validar se pide confirmación: lo normal es validarlas antes #}
+        <button type="button" class="boton principal grande" data-abrir="dlg-iniciar">Iniciar partido</button>
+      {% endif %}
+    {% elif p.estado == 'en_vivo' %}
+      <button type="button" class="boton principal grande" data-abrir="dlg-finalizar">Finalizar partido</button>
+    {% else %}
+      {% if not walkover %}
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}<input type="hidden" name="accion" value="reabrir">
+        <button type="submit" class="boton grande">Reabrir partido</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% if walkover %}
+  <div class="aviso"><strong>Este partido se resolvió por walkover.</strong> Se corrige en <a href="{% url 'panel:marcador' p.pk %}">Edición completa</a>.</div>
+{% elif p.estado == 'programado' %}
+  <p class="vacio">Inicia el partido para anotar goles e incidencias. Las alineaciones se registran en la pestaña <a href="{% url 'panel:alineacion' p.pk %}">Alineación</a>.</p>
+{% else %}
+
+  {# Botones: goles, tarjetas, cambios y puntos #}
+  {% if p.estado == 'en_vivo' %}
+  <section class="controles">
+    {% for l in lados %}
+    <div class="controles-equipo">
+      <h2>{% if l.equipo.pais.bandera_url %}<img src="{{ l.equipo.pais.bandera_url }}" alt="">{% endif %}{{ l.equipo.pais }}</h2>
+      {% if p.tipo_deporte == 'voley' %}
+        <div class="puntos">
+          <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+            {% csrf_token %}<input type="hidden" name="accion" value="punto"><input type="hidden" name="lado" value="{{ l.lado }}"><input type="hidden" name="delta" value="1">
+            <button type="submit" class="accion punto">+1 punto</button>
+          </form>
+          <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+            {% csrf_token %}<input type="hidden" name="accion" value="punto"><input type="hidden" name="lado" value="{{ l.lado }}"><input type="hidden" name="delta" value="-1">
+            <button type="submit" class="accion menos" title="Quitar un punto">−1</button>
+          </form>
+          <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+            {% csrf_token %}<input type="hidden" name="accion" value="incidencia"><input type="hidden" name="lado" value="{{ l.lado }}"><input type="hidden" name="tipo" value="TIEMPO">
+            <button type="submit" class="accion">{% include "panel/_icono_incidencia.html" with tipo="TIEMPO" %} Tiempo muerto</button>
+          </form>
+        </div>
+      {% endif %}
+      <div class="acciones-incidencia">
+        {% for tipo, nombre in botones %}
+          <button type="button" class="accion" data-dialogo="{{ l.lado }}" data-tipo="{{ tipo }}" data-titulo="{{ nombre }} · {{ l.equipo.pais }}">{% include "panel/_icono_incidencia.html" with tipo=tipo %} {{ nombre }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {# Cambios que enviaron los capitanes #}
+  {% if cambios %}
+  <section class="cambios-pendientes">
+    <h2>Cambios por registrar</h2>
+    {% for c in cambios %}
+      <div class="cambio-pendiente">
+        <div class="cambio-texto">
+          <strong>{{ c.equipo.pais }}</strong>
+          <span class="cambio"><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ c.sale.dorsal|default:"–" }} {{ c.sale.nombre }}</span><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ c.entra.dorsal|default:"–" }} {{ c.entra.nombre }}</span></span>
+          <small>Enviado {{ c.enviado_en|date:"H:i" }}</small>
+        </div>
+        {% if p.estado == 'en_vivo' %}
+        <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido class="cambio-botones">
+          {% csrf_token %}<input type="hidden" name="cambio" value="{{ c.pk }}">
+          {% if p.tipo_deporte == 'futbol' %}<label class="minuto">Min. <input type="number" name="minuto" min="0" max="150" value="{{ minuto_inicial }}" required></label>{% endif %}
+          <button type="submit" name="accion" value="cambio_registrar" class="boton principal">Registrar</button>
+          <button type="submit" name="accion" value="cambio_descartar" class="boton" formnovalidate>Descartar</button>
+        </form>
+        {% else %}
+          <small>Inicia el partido para registrarlo.</small>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if p.tipo_deporte == 'voley' and parciales %}
+    <h2>Puntos por set</h2>
+    <div class="tabla-scroll">
+      <table class="tabla-puntos">
+        <thead><tr><th>Set</th><th>{{ p.equipo_a.pais }}</th><th>{{ p.equipo_b.pais }}</th></tr></thead>
+        <tbody>{% for x in parciales %}<tr><td>{{ x.set }}</td><td>{{ x.puntos_a }}</td><td>{{ x.puntos_b }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  {# Alineaciones e incidencias: lo mismo que ve el público, con el botón de quitar #}
+  {% include "panel/_detalle_partido.html" %}
+
+  {# Ventanas: una por equipo para anotar goles, tarjetas y cambios; otra para finalizar #}
+  {% if p.estado == 'en_vivo' %}
+    {% for l in lados %}
+    <dialog id="dlg-{{ l.lado }}" class="dialogo">
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="incidencia">
+        <input type="hidden" name="lado" value="{{ l.lado }}">
+        <input type="hidden" name="tipo" value="">
+        <h2 data-titulo></h2>
+        <div class="campo" data-solo="GOL PENAL AUTOGOL AMARILLA ROJA EXPULSION DESCALIFICACION CAMBIO">
+          <label><span data-etiqueta-jugador>Jugador</span></label>
+          <select name="jugador" data-req="CAMBIO">
+            <option value="">— Sin jugador —</option>
+            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="campo" data-solo="GOL" hidden>
+          <label>Asistencia</label>
+          <select name="asistencia">
+            <option value="">— Sin asistencia —</option>
+            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="campo" data-solo="CAMBIO" hidden>
+          <label>Entra</label>
+          <select name="entra" data-req="CAMBIO">
+            <option value="">— Elige —</option>
+            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        {% if p.tipo_deporte == 'futbol' %}
+          <div class="campo">
+            <label for="minuto-{{ l.lado }}">Minuto</label>
+            <input id="minuto-{{ l.lado }}" type="number" name="minuto" min="0" max="150" value="{{ minuto_inicial }}" required inputmode="numeric">
+          </div>
+        {% elif set_en_juego %}
+          <p class="nota">Se anota en el set {{ set_en_juego.0 }}, con el marcador del momento ({{ set_en_juego.1 }}-{{ set_en_juego.2 }}).</p>
+        {% endif %}
+        {% if not l.jugadores %}<p class="nota">Este equipo no tiene alineación: la incidencia quedará anónima.</p>{% endif %}
+        <div class="dialogo-botones">
+          <button type="submit" class="boton principal">Registrar</button>
+          <button type="button" class="boton" data-cerrar>Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    {% endfor %}
+
+    <dialog id="dlg-finalizar" class="dialogo">
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="finalizar">
+        <h2>Finalizar partido</h2>
+        <p>{{ p.equipo_a.pais }} <strong>{{ m.texto }}</strong> {{ p.equipo_b.pais }}</p>
+        {% if necesita_desempate %}
+          <div class="campo">
+            <label for="desempate">Empate en eliminatoria: ganador por penales</label>
+            <select id="desempate" name="desempate" required>
+              <option value="">— Elige —</option>
+              <option value="A">{{ p.equipo_a.pais }}</option>
+              <option value="B">{{ p.equipo_b.pais }}</option>
+            </select>
+          </div>
+        {% endif %}
+        <p class="nota">El resultado queda publicado en el Livescore.</p>
+        <div class="dialogo-botones">
+          <button type="submit" class="boton principal">Finalizar</button>
+          <button type="button" class="boton" data-cerrar>Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+{% endif %}
+
+{% if p.estado == 'programado' and not todo_validado %}
+<dialog id="dlg-iniciar" class="dialogo">
+  <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+    {% csrf_token %}
+    <input type="hidden" name="accion" value="iniciar">
+    <input type="hidden" name="forzar" value="1">
+    <h2>Alineaciones sin validar</h2>
+    <p>
+      {% for e in sin_validar %}<strong>{{ e.pais }}</strong>{% if not forloop.last %} y {% endif %}{% endfor %}
+      todavía no {{ sin_validar|length|pluralize:"tiene,tienen" }} su alineación validada: sus jugadores no pasaron el escaneo del DNI o código.
+    </p>
+    <div class="dialogo-botones">
+      <a class="boton principal" href="{% url 'panel:validacion' p.pk %}">Ir a validar</a>
+      <button type="submit" class="boton">Iniciar de todos modos</button>
+      <button type="button" class="boton" data-cerrar>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endwith %}
+{% endblock %}

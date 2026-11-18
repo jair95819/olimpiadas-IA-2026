@@ -1,0 +1,29 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Inhabilitados{% endblock %}
+
+{% block contenido %}
+<div class="lamina">
+  <div class="lamina-cabecera">
+    <h1>Inhabilitados</h1>
+    <p class="subtitulo">Jugadores que su capitán marcó como no disponibles (lesión). No se pueden convocar a una alineación nueva</p>
+  </div>
+  <div class="lamina-cuerpo">
+    <div class="grupo">
+      {% regroup jugadores by equipo as por_equipo %}
+      {% for g in por_equipo %}
+        <div class="equipo-titulo">
+          {% if g.grouper.pais.bandera_url %}<img src="{{ g.grouper.pais.bandera_url }}" alt="" width="48" height="32">{% endif %}
+          <span class="nombre">{{ g.grouper.pais }}</span>
+          <span class="etapa">{{ g.grouper.ciclo }}</span>
+          <span class="etapa">{{ g.grouper.disciplina.nombre }} {{ g.grouper.get_genero_display|lower }}</span>
+        </div>
+        <table class="plantel">
+          <tbody>{% for j in g.list %}<tr><td>{{ j.dorsal|default:"–" }}</td><td>{{ j.nombre }}</td></tr>{% endfor %}</tbody>
+        </table>
+      {% empty %}
+        <p class="vacio">No hay jugadores inhabilitados.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

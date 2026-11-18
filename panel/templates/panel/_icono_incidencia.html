@@ -1,0 +1,20 @@
+{% load panel_extras %}{# El ícono de una incidencia (mismos dibujos que IconoIncidencia del Livescore). Recibe: tipo, papel ('sale' | 'entra' | ''), tam. #}
+{% with papel=papel|default:"" tamano=tam|default:16 %}{% with titulo=tipo|etiqueta_incidencia:papel %}
+<span class="incidencia incidencia-{% if papel %}{{ papel }}{% else %}{{ tipo|lower }}{% endif %}" role="img" aria-label="{{ titulo }}" title="{{ titulo }}">
+  {% if tipo == 'AMARILLA' or tipo == 'ROJA' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.2" fill="currentColor" /></svg>
+  {% elif tipo == 'EXPULSION' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" aria-hidden="true"><rect class="carta-amarilla" x="4" y="2.5" width="11" height="17" rx="2" /><rect class="carta-roja" x="9" y="5" width="11" height="17" rx="2" /></svg>
+  {% elif tipo == 'DESCALIFICACION' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" aria-hidden="true"><rect class="carta-amarilla" x="2.5" y="4" width="8.5" height="16" rx="1.8" /><rect class="carta-roja" x="13" y="4" width="8.5" height="16" rx="1.8" /></svg>
+  {% elif tipo == 'TIEMPO' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7.5" stroke-width="2" /><path d="M12 10.5V14l2.5 1.5M9.5 2.5h5" /></svg>
+  {% elif tipo == 'CAMBIO' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {% if papel == 'entra' %}<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />{% elif papel == 'sale' %}<path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />{% else %}<path d="M7.5 19V5M2.5 10l5-5 5 5M16.5 5v14M11.5 14l5 5 5-5" />{% endif %}
+    </svg>
+  {% else %}
+    {% include "panel/_icono_deporte.html" with tipo="futbol" tam=tamano %}
+  {% endif %}
+</span>
+{% endwith %}{% endwith %}

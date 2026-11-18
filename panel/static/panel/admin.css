@@ -1,0 +1,142 @@
+/*
+  Retema del admin de Django con la identidad del Livescore. Django pinta casi todo con variables:
+  aquí se reemplazan por los tokens de tokens.css y se ajustan unas pocas piezas (barra, títulos, pastillas).
+  Sin modo oscuro: el público es claro (base_site.html no carga dark_mode.css).
+*/
+:root, html[data-theme='light'], html[data-theme='dark'] {
+  --primary: var(--panel);
+  --secondary: var(--bosque-950);
+  --accent: var(--lima);
+  --primary-fg: #fff;
+  --body-fg: var(--tinta);
+  --body-bg: var(--superficie);
+  --body-quiet-color: var(--tinta-suave);
+  --body-medium-color: var(--tinta);
+  --body-loud-color: var(--bosque-950);
+  --header-color: var(--tiza);
+  --header-branding-color: var(--lima);
+  --header-bg: var(--bosque-950);
+  --header-link-color: #fff;
+  --breadcrumbs-fg: var(--tiza);
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: var(--bosque-800);
+  --link-fg: var(--bosque-700);
+  --link-hover-color: var(--bosque-950);
+  --link-selected-fg: var(--bosque-700);
+  --hairline-color: var(--linea);
+  --border-color: var(--linea);
+  --error-fg: var(--roja);
+  --darkened-bg: #f4f8e4;
+  --selected-bg: #e8f0c8;
+  --selected-row: #fbffd6;
+  --button-fg: var(--lima);
+  --button-bg: var(--bosque-950);
+  --button-hover-bg: var(--bosque-700);
+  --default-button-bg: var(--bosque-700);
+  --default-button-hover-bg: var(--bosque-950);
+  --close-button-bg: var(--tinta-suave);
+  --close-button-hover-bg: var(--tinta);
+  --object-tools-bg: var(--bosque-700);
+  --object-tools-hover-bg: var(--bosque-950);
+  --font-family-primary: var(--fuente-texto);
+  color-scheme: light;
+}
+
+html { background: var(--fondo); }
+body { position: relative; background: transparent; font-size: 0.9rem; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--fondo) var(--fondo-img) center top / var(--mosaico) repeat-y; background-blend-mode: multiply; }
+a:not([role='button'], #header a, #nav-sidebar a, #content-main.app-list a, .object-tools a) { text-decoration-color: var(--lima-texto); text-underline-offset: 3px; }
+
+/* Barra superior: la misma del Livescore */
+/* Como `.barra .contenedor` del Livescore: el contenido centrado en --ancho (1100px) con espacio a los lados.
+   El header de Django no tiene contenedor interno, así que ese margen se calcula en el padding. */
+#header { position: relative; z-index: 100; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0.7rem max(1rem, calc(50% - var(--ancho) / 2 + 1rem)); border-bottom: 4px solid var(--lima); }
+/* Marca a la izquierda; las opciones (apps y perfil) juntas a la derecha, como el menú del Livescore */
+#header #branding { order: 1; }
+#header .menu-admin { order: 2; margin-left: auto; }
+#header .perfil-admin { order: 3; }
+#site-name { margin: 0; }
+#site-name a { display: inline-flex; align-items: center; gap: 0.75rem; }
+#site-name img { height: 44px; width: auto; }
+#site-name span { font-family: var(--fuente-titulo); font-size: 1.15rem; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; color: var(--lima); }
+#site-name small { padding: 0.1rem 0.65rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+
+div.breadcrumbs, ol.breadcrumbs { font-size: 0.8rem; font-weight: 600; }
+
+/* Títulos: Anton en mayúsculas, como en el público */
+#content h1, .login #content h1 { font-family: var(--fuente-titulo); font-weight: 400; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.05; letter-spacing: 0.01em; text-transform: uppercase; color: var(--bosque-700); }
+#content h2 { font-family: var(--fuente-titulo); font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; color: var(--bosque-700); }
+/* `#content` en el selector: si no, `#content h2` (arriba) les gana y el título queda verde sobre verde oscuro */
+#content .module h2, #content .module caption, #content .inline-group h2, #content h2.fieldset-heading, #content h2.inline-heading, #content .collapse summary { padding: 0.55rem 0.9rem; font-family: var(--fuente-titulo); font-size: 1.05rem; font-weight: 400; letter-spacing: 0.03em; text-transform: uppercase; background: var(--panel); border-color: var(--panel); color: var(--lima); }
+.module { overflow: hidden; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: var(--superficie); }
+.module h2, .module caption { border-radius: 0; }
+.inline-group { border-radius: var(--radio-chico); overflow: hidden; }
+.inline-group .tabular td.original p { background: transparent; }
+
+/* Tablas: cabecera bosque con texto lima */
+thead th, .inline-group thead th { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--bosque-950); color: var(--lima); border-bottom: 0; }
+thead th a:link, thead th a:visited { color: var(--lima); }
+thead th.sorted { background: var(--bosque-800); }
+#changelist .paginator { border-radius: 0 0 var(--radio-chico) var(--radio-chico); }
+
+/* Pastillas */
+.button, input[type='submit'], input[type='button'], .submit-row input, a.button, .object-tools a:link, .object-tools a:visited {
+  border-radius: 999px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.button, input[type='submit'], input[type='button'] { padding: 0.5rem 1.2rem; }
+.submit-row input.default, .button.default, input[type='submit'].default { background: var(--lima); color: var(--bosque-950); }
+.submit-row input.default:hover, .button.default:hover, input[type='submit'].default:hover { background: var(--crema); color: var(--bosque-950); }
+.object-tools a:link, .object-tools a:visited { padding: 0.35rem 1rem; }
+.object-tools a:focus, .object-tools a:hover { background: var(--bosque-950); color: var(--lima); }
+.submit-row { border-radius: var(--radio-chico); border-color: var(--linea); background: var(--darkened-bg); }
+
+/* Campos */
+input[type='text'], input[type='password'], input[type='email'], input[type='url'], input[type='number'], input[type='tel'], input[type='date'], input[type='time'], textarea, select, .vTextField {
+  border: 2px solid var(--linea); border-radius: 10px; padding: 0.35rem 0.6rem; font-family: var(--fuente-texto); font-weight: 600; background: var(--superficie); color: var(--tinta);
+}
+input:focus, textarea:focus, select:focus { border-color: var(--bosque-700); outline: 0; box-shadow: 0 0 0 3px rgba(218, 228, 35, 0.45); }
+.form-row label, .aligned label { font-weight: 700; }
+.required label, label.required { font-weight: 800; }
+
+/* Mensajes */
+.messagelist li { border-radius: var(--radio-chico); font-weight: 700; }
+
+/* Inicio: los bloques de modelos como paneles oscuros */
+.dashboard #content { width: auto; }
+#content-main .module { margin-bottom: 1rem; }
+#content-main .module th a, #content-main .module td a { font-weight: 700; }
+#content-related .module { border-radius: var(--radio-chico); }
+
+/* Entrada del admin: misma tarjeta que el login del panel. login.css carga después y trae sus propios fondos:
+   `body.login` les gana en especificidad. */
+html body.login { background: transparent; }
+body.login #container { width: min(28em, 94vw); min-width: 0; margin: 4rem auto; overflow: hidden; border: 0; border-radius: var(--radio); background: var(--superficie); box-shadow: 0 0 0 4px var(--lamina); }
+body.login #header { padding: 1rem; border-bottom: 4px solid var(--lima); }
+body.login #content { padding: 1.5rem; }
+body.login .submit-row { padding: 0; border: 0; background: transparent; }
+body.login .submit-row input { width: 100%; padding: 0.65rem; }
+
+/* Barra: apps con desplegable al pasar el cursor y perfil a la derecha */
+.menu-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.menu-item { position: relative; }
+#header .menu-enlace, #header .perfil-enlace { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 999px; color: #fff; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+#header .menu-item:hover > a, #header .menu-item:focus-within > a, #header .menu-enlace:hover { background: var(--bosque-800); color: var(--lima); }
+#header .menu-item:has(> .submenu) > a::after { content: ''; margin-top: 3px; border: 4px solid transparent; border-top-color: currentColor; }
+/* El menú nace pegado a la barra (sin hueco) para no perderlo al bajar el cursor */
+.submenu { display: none; position: absolute; top: 100%; left: 0; z-index: 110; min-width: 15rem; margin: 0; padding: 0.4rem; list-style: none; border: 2px solid var(--bosque-800); border-top: 4px solid var(--lima); border-radius: 0 0 14px 14px; background: var(--bosque-950); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); }
+.submenu.derecha { left: auto; right: 0; }
+.menu-item:hover > .submenu, .menu-item:focus-within > .submenu { display: block; }
+.submenu li { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; margin: 0; padding: 0; }
+.submenu li > a:first-child, .submenu li > span, .submenu button { flex: 1; display: block; padding: 0.5rem 0.8rem; border-radius: 10px; color: #fff; font-size: 0.88rem; font-weight: 700; letter-spacing: 0; text-align: left; text-transform: none; }
+.submenu li > span { opacity: 0.6; }
+.submenu li > a:first-child:hover, .submenu button:hover { background: rgba(255, 255, 255, 0.1); color: var(--lima); }
+.submenu a.mas { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; color: var(--lima); font-size: 1.15rem; font-weight: 800; line-height: 1; }
+.submenu a.mas:hover { background: var(--lima); color: var(--bosque-950); }
+.submenu form { display: flex; flex: 1; margin: 0; }
+.submenu button { border: 0; background: transparent; font-family: inherit; cursor: pointer; }
+.submenu .separador { height: 1px; margin: 0.3rem 0.4rem; padding: 0; background: rgba(255, 255, 255, 0.16); }
+.perfil-inicial { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--lima); color: var(--bosque-950); font-family: var(--fuente-titulo); font-size: 1rem; letter-spacing: 0; }
+.perfil-nombre { letter-spacing: 0.04em; text-transform: none; }
+.submenu .submenu-titulo { display: block; padding: 0.35rem 0.8rem 0.45rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tiza); }
+@media (max-width: 999px) { #header .menu-admin { order: 4; width: 100%; margin-left: 0; } #header .perfil-admin { margin-left: auto; } .perfil-nombre { display: none; } }
+#header a:hover, #header a:focus { text-decoration: none; }

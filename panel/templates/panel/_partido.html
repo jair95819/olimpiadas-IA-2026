@@ -1,0 +1,28 @@
+{% load panel_extras %}
+{# Tarjeta de partido, como PartidoCard del Livescore. Con `href` es un enlace. Recibe: p, href, con_deporte; `avisos` (Mesa) o `estado_alineacion` (capitán) añaden chips. #}
+{% marcador p as m %}
+<{% if href %}a href="{{ href }}"{% else %}article{% endif %} class="partido">
+  {% if con_deporte %}<span class="partido-deporte">{% include "panel/_icono_deporte.html" with tipo=p.tipo_deporte tam=14 %} {{ p.fase_grupo.disciplina.nombre }} {{ p.fase_grupo.get_genero_display|lower }}</span>{% endif %}
+  <div class="partido-meta">
+    <span>{{ p.fase_grupo.nombre }} · {{ p.fecha_hora|date:"D j M, H:i" }}{% if p.sede %} · <span class="meta-sede">{% include "panel/_icono_sede.html" with tam=12 %} {{ p.sede }}</span>{% endif %}</span>
+    {% if p.estado == 'en_vivo' %}<span class="estado vivo">En vivo</span>{% elif p.estado == 'finalizado' %}<span class="estado">Finalizado</span>{% endif %}
+  </div>
+  <div class="partido-equipos">
+    {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
+    <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
+    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
+  </div>
+  {% if estado_alineacion and p.alineacion_texto %}
+    <div class="partido-avisos"><span class="aviso-chip {{ p.alineacion_estado }}">{{ p.alineacion_texto }}</span></div>
+  {% endif %}
+  {% if avisos %}
+    <div class="partido-avisos">
+      {% if p.tiene_equipos %}
+        {% if p.estado != 'finalizado' %}<span class="aviso-chip {% if p.verificadas == 2 %}ok{% else %}falta{% endif %}">Alineaciones {{ p.verificadas }}/2 validadas</span>{% endif %}
+        {% if p.cambios_pendientes %}<span class="aviso-chip cambio">{{ p.cambios_pendientes }} cambio{{ p.cambios_pendientes|pluralize }} por registrar</span>{% endif %}
+      {% else %}
+        <span class="aviso-chip falta">Equipos por definir</span>
+      {% endif %}
+    </div>
+  {% endif %}
+</{% if href %}a{% else %}article{% endif %}>

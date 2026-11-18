@@ -1,0 +1,7 @@
+{# Pestañas de las pantallas de un partido de la Mesa. Recibe: partido, actual ('partido' | 'alineacion' | 'validacion' | 'marcador'). #}
+<nav class="pestanas" aria-label="Partido">
+  <a href="{% url 'panel:partido' partido.pk %}"{% if actual == 'partido' %} aria-current="page"{% endif %}>Gestión</a>
+  <a href="{% url 'panel:alineacion' partido.pk %}"{% if actual == 'alineacion' %} aria-current="page"{% endif %}>Alineación</a>
+  <a href="{% url 'panel:validacion' partido.pk %}"{% if actual == 'validacion' %} aria-current="page"{% endif %}>Validación</a>
+  <a href="{% url 'panel:marcador' partido.pk %}"{% if actual == 'marcador' %} aria-current="page"{% endif %}>Edición completa</a>
+</nav>

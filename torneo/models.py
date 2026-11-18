@@ -1,0 +1,265 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, RegexValidator
+from django.db import models
+from django.db.models import F, Q
+
+from . import detalle as detalle_json
+from . import reglas
+
+
+class Genero(models.TextChoices):
+    MASCULINO = 'masculino', 'Masculino'
+    FEMENINO = 'femenino', 'Femenino'
+    MIXTO = 'mixto', 'Mixto'
+
+
+class Pais(models.Model):
+    nombre = models.CharField(max_length=80, unique=True)
+    bandera_url = models.URLField(blank=True)
+
+    class Meta:
+        verbose_name = 'país'
+        verbose_name_plural = 'países'
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class Ciclo(models.Model):
+    nombre = models.CharField(max_length=40, unique=True)
+    numero_orden = models.PositiveSmallIntegerField(unique=True)
+
+    class Meta:
+        ordering = ['numero_orden']
+
+    def __str__(self):
+        return self.nombre
+
+
+class Disciplina(models.Model):
+    """El deporte. `tipo` decide la forma del JSON `Partido.detalle`."""
+
+    class Tipo(models.TextChoices):
+        FUTBOL = 'futbol', 'Fútbol'
+        VOLEY = 'voley', 'Vóley'
+
+    nombre = models.CharField(max_length=80, unique=True)
+    tipo = models.CharField(max_length=20, choices=Tipo)
+
+    class Meta:
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
+class Equipo(models.Model):
+    """Equipo de un país en un deporte y categoría, formado por un ciclo.
+
+    Un país puede tener un equipo masculino y uno femenino por deporte, o uno mixto.
+    """
+
+    disciplina = models.ForeignKey(Disciplina, on_delete=models.PROTECT, related_name='equipos')
+    genero = models.CharField(max_length=10, choices=Genero)
+    pais = models.ForeignKey(Pais, on_delete=models.PROTECT, related_name='equipos')
+    ciclo = models.ForeignKey(Ciclo, on_delete=models.PROTECT, related_name='equipos')
+
+    class Meta:
+        ordering = ['disciplina', 'genero', 'pais']
+        constraints = [
+            models.UniqueConstraint(fields=['disciplina', 'genero', 'pais'], name='equipo_unico_pais_por_categoria'),
+            models.UniqueConstraint(fields=['disciplina', 'genero', 'ciclo'], name='equipo_unico_ciclo_por_categoria'),
+        ]
+
+    def __str__(self):
+        return f'{self.pais} ({self.ciclo}) · {self.disciplina} {self.get_genero_display().lower()}'
+
+
+class Jugador(models.Model):
+    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='jugadores')
+    # Se copia de `equipo.ciclo` al guardar y debe coincidir con él.
+    ciclo = models.ForeignKey(Ciclo, on_delete=models.PROTECT, related_name='jugadores', blank=True)
+    nombre = models.CharField(max_length=120)
+    dorsal = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MaxValueValidator(99)])
+    dni = models.CharField(
+        'DNI', max_length=8, null=True, blank=True,
+        validators=[RegexValidator(r'^\d{8}$', 'El DNI tiene 8 dígitos.')],
+    )
+    codigo = models.CharField('código', max_length=20, null=True, blank=True)
+
+    class Meta:
+        verbose_name_plural = 'jugadores'
+        ordering = ['equipo', 'dorsal', 'nombre']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['equipo', 'dorsal'], condition=Q(dorsal__isnull=False),
+                name='jugador_dorsal_unico_por_equipo',
+            ),
+            models.UniqueConstraint(
+                fields=['equipo', 'dni'], condition=Q(dni__isnull=False),
+                name='jugador_dni_unico_por_equipo',
+            ),
+            models.UniqueConstraint(
+                fields=['equipo', 'codigo'], condition=Q(codigo__isnull=False),
+                name='jugador_codigo_unico_por_equipo',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.dorsal or "–"} {self.nombre}'
+
+    def clean(self):
+        if self.ciclo_id and self.equipo_id and self.ciclo_id != self.equipo.ciclo_id:
+            raise ValidationError({'ciclo': 'El ciclo del jugador debe ser el del equipo.'})
+
+    def save(self, *args, **kwargs):
+        self.dni = self.dni or None
+        self.codigo = self.codigo or None
+        if self.ciclo_id is None:
+            self.ciclo_id = self.equipo.ciclo_id
+        self.clean()
+        super().save(*args, **kwargs)
+
+
+class FaseGrupo(models.Model):
+    class Tipo(models.TextChoices):
+        GRUPO = 'grupo', 'Grupo'
+        ELIMINATORIA = 'eliminatoria', 'Eliminatoria'
+
+    disciplina = models.ForeignKey(Disciplina, on_delete=models.PROTECT, related_name='fases')
+    genero = models.CharField(max_length=10, choices=Genero)
+    nombre = models.CharField(max_length=60)  # «Grupo A», «Cuartos», «Final»
+    tipo = models.CharField(max_length=20, choices=Tipo)
+
+    class Meta:
+        verbose_name = 'fase / grupo'
+        verbose_name_plural = 'fases / grupos'
+        ordering = ['disciplina', 'genero', 'tipo', 'nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['disciplina', 'genero', 'nombre'], name='fase_unica_por_categoria'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} · {self.disciplina} {self.get_genero_display().lower()}'
+
+
+class Partido(models.Model):
+    class Estado(models.TextChoices):
+        PROGRAMADO = 'programado', 'Programado'
+        EN_VIVO = 'en_vivo', 'En vivo'
+        FINALIZADO = 'finalizado', 'Finalizado'
+
+    fase_grupo = models.ForeignKey(FaseGrupo, on_delete=models.PROTECT, related_name='partidos')
+    equipo_a = models.ForeignKey(
+        Equipo, on_delete=models.PROTECT, related_name='partidos_como_a', verbose_name='equipo A (local)',
+    )
+    equipo_b = models.ForeignKey(
+        Equipo, on_delete=models.PROTECT, related_name='partidos_como_b', verbose_name='equipo B (visita)',
+    )
+    # Null mientras no termina, o al terminar en empate. Se completa solo al finalizar si el resultado decide.
+    ganador = models.ForeignKey(
+        Equipo, on_delete=models.PROTECT, related_name='partidos_ganados', null=True, blank=True,
+    )
+    fecha_hora = models.DateTimeField()
+    estado = models.CharField(max_length=20, choices=Estado, default=Estado.PROGRAMADO)
+    # Fuente de verdad del Livescore. Forma según el deporte (ver torneo/detalle.py),
+    # o {"walkover": "A"|"B" (el que gana), "notas_arbitro": "..."} si hubo walkover. Vacío = plantilla del deporte.
+    detalle = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['fecha_hora']
+        indexes = [
+            models.Index(fields=['estado', 'fecha_hora']),
+            models.Index(fields=['fase_grupo', 'fecha_hora']),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=~Q(equipo_a=F('equipo_b')), name='partido_equipos_distintos'),
+            models.CheckConstraint(
+                condition=Q(ganador__isnull=True) | Q(ganador=F('equipo_a')) | Q(ganador=F('equipo_b')),
+                name='partido_ganador_es_participante',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.equipo_a.pais} vs {self.equipo_b.pais} · {self.fase_grupo}'
+
+    @property
+    def tipo_deporte(self):
+        return self.fase_grupo.disciplina.tipo
+
+    def _equipo_del_lado(self, lado):
+        return self.equipo_a if lado == 'A' else self.equipo_b
+
+    def _validar_reglas_del_deporte(self, fase, errores):
+        tipo, finalizado = self.tipo_deporte, self.estado == self.Estado.FINALIZADO
+        if tipo == 'voley':
+            try:
+                r = reglas.resumen_voley(self.detalle['parciales'], fase.tipo)
+            except ValidationError as e:
+                errores['detalle'] = e.messages
+                return
+            for clave in ('sets_a', 'sets_b', 'set_actual'):
+                if self.detalle[clave] != r[clave]:
+                    errores['detalle'] = f'«{clave}» es {self.detalle[clave]} pero los parciales dan {r[clave]}.'
+                    return
+            if finalizado and not r['terminado']:
+                errores['estado'] = 'Un partido de vóley no termina hasta que un equipo gane 2 sets.'
+        elif tipo == 'futbol' and finalizado and fase.tipo == FaseGrupo.Tipo.ELIMINATORIA:
+            if detalle_json.lado_ganador(tipo, self.detalle) is None and not self.ganador_id:
+                errores['estado'] = 'En eliminatoria no hay empate: registra el ganador por penales.'
+
+    def clean(self):
+        errores = {}
+        if not self.fase_grupo_id:
+            return
+        fase = self.fase_grupo
+
+        for campo in ('equipo_a', 'equipo_b'):
+            if getattr(self, f'{campo}_id'):
+                equipo = getattr(self, campo)
+                if equipo.disciplina_id != fase.disciplina_id or equipo.genero != fase.genero:
+                    errores[campo] = 'El equipo no pertenece a la disciplina y categoría de la fase.'
+
+        detalle_valido = False
+        if self.detalle:
+            try:
+                detalle_json.validar_detalle(self.tipo_deporte, self.detalle)
+            except ValidationError as e:
+                errores['detalle'] = e.messages
+            else:
+                detalle_valido = True
+                if detalle_json.es_walkover(self.detalle) and self.estado != self.Estado.FINALIZADO:
+                    errores['detalle'] = 'Un walkover solo se registra en un partido finalizado.'
+                    detalle_valido = False
+                elif not detalle_json.es_walkover(self.detalle):
+                    self._validar_reglas_del_deporte(fase, errores)
+                    detalle_valido = 'detalle' not in errores
+
+        if self.ganador_id:
+            if self.estado != self.Estado.FINALIZADO:
+                errores['ganador'] = 'Solo un partido finalizado puede tener ganador.'
+            elif detalle_valido and not errores.get('equipo_a') and not errores.get('equipo_b'):
+                lado = detalle_json.lado_ganador(self.tipo_deporte, self.detalle)
+                # Si el resultado decide, el ganador no puede contradecirlo; en empate
+                # queda libre (por ejemplo, definición por penales).
+                if lado and self.ganador_id != self._equipo_del_lado(lado).id:
+                    errores['ganador'] = 'El ganador contradice el resultado del detalle.'
+
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        if not self.detalle:
+            self.detalle = detalle_json.plantilla(self.tipo_deporte)
+        self.clean()
+        update_fields = kwargs.get('update_fields')
+        if self.estado == self.Estado.FINALIZADO and self.ganador_id is None:
+            lado = detalle_json.lado_ganador(self.tipo_deporte, self.detalle)
+            if lado:
+                self.ganador = self._equipo_del_lado(lado)
+                if update_fields is not None:
+                    kwargs['update_fields'] = {*update_fields, 'ganador'}
+        if update_fields is not None:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'detalle'}
+        super().save(*args, **kwargs)

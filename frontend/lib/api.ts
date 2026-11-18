@@ -21,21 +21,32 @@ export interface Equipo { id: number; disciplina: number; genero: Genero; pais: 
 export interface Jugador { id: number; nombre: string; dorsal: number | null }
 export interface EquipoDetalle extends Equipo { jugadores: Jugador[] }
 
-export interface Incidencia {
-  equipo: 'A' | 'B'
-  tipo: 'GOL' | 'AUTOGOL' | 'PENAL' | 'AMARILLA' | 'ROJA'
-  minuto: number
-  jugador?: string
+export type Lado = 'A' | 'B'
+export type TipoIncidencia =
+  | 'GOL' | 'AUTOGOL' | 'PENAL' | 'AMARILLA' | 'ROJA' | 'CAMBIO' // fútbol
+  | 'EXPULSION' | 'DESCALIFICACION' | 'TIEMPO' // vóley (además de AMARILLA, ROJA y CAMBIO)
+interface IncidenciaComun {
+  equipo: Lado
+  tipo: TipoIncidencia
+  /** Id de un jugador de la alineación de ese equipo (en un cambio, el que sale); sin él, la incidencia es anónima. */
+  jugador?: number
+  /** Solo en un CAMBIO: id del jugador que entra. */
+  entra?: number
 }
-export interface DetalleFutbol { goles_a: number; goles_b: number; incidencias: Incidencia[] }
+export interface IncidenciaFutbol extends IncidenciaComun { minuto: number }
+/** En vóley el «cuándo» es el set y el marcador de ese set en ese momento. */
+export interface IncidenciaVoley extends IncidenciaComun { set: number; puntos_a: number; puntos_b: number }
+export type Incidencia = IncidenciaFutbol | IncidenciaVoley
+export interface DetalleFutbol { goles_a: number; goles_b: number; incidencias: IncidenciaFutbol[] }
 export interface DetalleVoley {
   set_actual: number
   sets_a: number
   sets_b: number
   parciales: { set: number; puntos_a: number; puntos_b: number }[]
+  incidencias: IncidenciaVoley[]
 }
 // `walkover` es el lado que gana.
-export interface DetalleWalkover { walkover: 'A' | 'B'; notas_arbitro?: string }
+export interface DetalleWalkover { walkover: Lado; notas_arbitro?: string }
 export type Detalle = DetalleFutbol | DetalleVoley | DetalleWalkover
 
 export interface Partido {
@@ -48,6 +59,10 @@ export interface Partido {
   estado: Estado
   detalle: Detalle
 }
+
+export interface AlineacionEquipo { titulares: Jugador[]; suplentes: Jugador[] }
+/** Solo la trae el partido individual, no la lista. */
+export interface PartidoDetalle extends Partido { alineacion: Record<Lado, AlineacionEquipo> }
 
 export interface FilaFutbol {
   pj: number; g: number; e: number; p: number; gf: number; gc: number; dg: number; pts: number
@@ -86,6 +101,6 @@ export const api = {
   equipos: (f?: Filtros) => lista<Equipo>('equipos/', f),
   equipo: (id: number) => pedir<EquipoDetalle>(`equipos/${id}/`),
   partidos: (f?: Filtros) => lista<Partido>('partidos/', f),
-  partido: (id: string) => pedir<Partido>(`partidos/${id}/`),
+  partido: (id: string) => pedir<PartidoDetalle>(`partidos/${id}/`),
   posiciones: <T>(faseId: number) => pedir<Fila<T>[]>(`fases/${faseId}/posiciones/`),
 }

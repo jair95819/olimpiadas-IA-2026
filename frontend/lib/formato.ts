@@ -1,4 +1,4 @@
-import type { Deporte, Genero } from './api'
+import type { Deporte, Genero, TipoIncidencia } from './api'
 
 const ZONA = 'America/Lima'
 
@@ -14,3 +14,14 @@ export function hora(iso: string) {
 
 export const GENERO: Record<Genero, string> = { masculino: 'Masculino', femenino: 'Femenino', mixto: 'Mixto' }
 export const DEPORTE: Record<Deporte, string> = { futbol: 'Fútbol', voley: 'Vóley' }
+export const INCIDENCIA: Record<TipoIncidencia, string> = {
+  GOL: 'Gol',
+  AUTOGOL: 'Autogol',
+  PENAL: 'Gol de penal',
+  AMARILLA: 'Tarjeta amarilla',
+  ROJA: 'Tarjeta roja',
+  CAMBIO: 'Cambio',
+  EXPULSION: 'Expulsión',
+  DESCALIFICACION: 'Descalificación',
+  TIEMPO: 'Tiempo muerto',
+}

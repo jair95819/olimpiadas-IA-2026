@@ -1,10 +1,11 @@
+from django.db.models import Prefetch
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from torneo.models import Disciplina, Equipo, FaseGrupo, Partido
+from torneo.models import Alineacion, Disciplina, Equipo, FaseGrupo, Partido
 from torneo.posiciones import SinTabla, posiciones
 
 from . import serializers
@@ -59,12 +60,15 @@ class EquipoViewSet(LecturaPublica):
 
 
 class PartidoViewSet(LecturaPublica):
-    serializer_class = serializers.PartidoSerializer
+    def get_serializer_class(self):
+        return serializers.PartidoDetalleSerializer if self.action == 'retrieve' else serializers.PartidoSerializer
 
     def get_queryset(self):
         qs = Partido.objects.select_related(
             'fase_grupo__disciplina', 'equipo_a__pais', 'equipo_a__ciclo', 'equipo_b__pais', 'equipo_b__ciclo',
         )
+        if self.action == 'retrieve':
+            qs = qs.prefetch_related(Prefetch('alineacion', queryset=Alineacion.objects.select_related('jugador')))
         params = self.request.query_params
         if disciplina := params.get('disciplina'):
             qs = qs.filter(fase_grupo__disciplina_id=disciplina)

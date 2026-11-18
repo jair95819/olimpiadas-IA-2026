@@ -60,3 +60,21 @@ class PartidoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Partido
         fields = ['id', 'fase_grupo', 'equipo_a', 'equipo_b', 'ganador', 'fecha_hora', 'estado', 'detalle']
+
+
+class PartidoDetalleSerializer(PartidoSerializer):
+    """El partido de la página de detalle: suma la alineación, que en la lista no hace falta."""
+
+    alineacion = serializers.SerializerMethodField()
+
+    class Meta(PartidoSerializer.Meta):
+        fields = PartidoSerializer.Meta.fields + ['alineacion']
+
+    def get_alineacion(self, partido):
+        """{"A": {"titulares": [...], "suplentes": [...]}, "B": {...}}; los jugadores van sin DNI ni código."""
+        lados = {'A': {'titulares': [], 'suplentes': []}, 'B': {'titulares': [], 'suplentes': []}}
+        for a in partido.alineacion.all():  # ya viene ordenada: titulares primero, por dorsal
+            lado = {partido.equipo_a_id: 'A', partido.equipo_b_id: 'B'}.get(a.jugador.equipo_id)
+            if lado:
+                lados[lado]['titulares' if a.titular else 'suplentes'].append(JugadorSerializer(a.jugador).data)
+        return lados

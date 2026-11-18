@@ -205,9 +205,27 @@ class Partido(models.Model):
                     return
             if finalizado and not r['terminado']:
                 errores['estado'] = 'Un partido de vóley no termina hasta que un equipo gane 2 sets.'
-        elif tipo == 'futbol' and finalizado and fase.tipo == FaseGrupo.Tipo.ELIMINATORIA:
-            if detalle_json.lado_ganador(tipo, self.detalle) is None and not self.ganador_id:
-                errores['estado'] = 'En eliminatoria no hay empate: registra el ganador por penales.'
+            self._validar_jugadores_de_incidencias(errores)
+        elif tipo == 'futbol':
+            self._validar_jugadores_de_incidencias(errores)
+            if finalizado and fase.tipo == FaseGrupo.Tipo.ELIMINATORIA:
+                if detalle_json.lado_ganador(tipo, self.detalle) is None and not self.ganador_id:
+                    errores['estado'] = 'En eliminatoria no hay empate: registra el ganador por penales.'
+
+    def _validar_jugadores_de_incidencias(self, errores):
+        """Cada jugador que nombra una incidencia (en un cambio, el que sale y el que entra) debe estar
+        en la alineación del equipo de esa incidencia."""
+        if not detalle_json.jugadores_en_incidencias(self.detalle):
+            return
+        convocados = dict(self.alineacion.values_list('jugador_id', 'jugador__equipo_id')) if self.pk else {}
+        for i in self.detalle['incidencias']:
+            equipo_id = self._equipo_del_lado(i['equipo']).id
+            if any(convocados.get(i[clave]) != equipo_id for clave in ('jugador', 'entra') if clave in i):
+                cuando = f'del minuto {i["minuto"]}' if 'minuto' in i else f'del set {i["set"]} ({i["puntos_a"]}-{i["puntos_b"]})'
+                errores['detalle'] = (
+                    f'La incidencia {cuando} nombra a un jugador que no está en la alineación del equipo {i["equipo"]}.'
+                )
+                return
 
     def clean(self):
         errores = {}
@@ -262,4 +280,37 @@ class Partido(models.Model):
                     kwargs['update_fields'] = {*update_fields, 'ganador'}
         if update_fields is not None:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'detalle'}
+        super().save(*args, **kwargs)
+
+
+class Alineacion(models.Model):
+    """Jugador convocado a un partido, como titular o suplente.
+
+    Las incidencias del `Partido.detalle` (goles, tarjetas, cambios…) nombran a jugadores de esta lista.
+    """
+
+    partido = models.ForeignKey(Partido, on_delete=models.CASCADE, related_name='alineacion')
+    # PROTECT: un jugador que ya jugó un partido no se borra sin que alguien lo decida.
+    jugador = models.ForeignKey(Jugador, on_delete=models.PROTECT, related_name='alineaciones')
+    titular = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = 'alineación'
+        verbose_name_plural = 'alineaciones'
+        ordering = ['partido', '-titular', 'jugador__dorsal', 'jugador__nombre']
+        constraints = [
+            models.UniqueConstraint(fields=['partido', 'jugador'], name='alineacion_unica_por_partido'),
+        ]
+
+    def __str__(self):
+        return f'{self.jugador} · {"titular" if self.titular else "suplente"} · {self.partido}'
+
+    def clean(self):
+        if not (self.partido_id and self.jugador_id):
+            return
+        if self.jugador.equipo_id not in (self.partido.equipo_a_id, self.partido.equipo_b_id):
+            raise ValidationError({'jugador': 'El jugador no pertenece a ninguno de los equipos del partido.'})
+
+    def save(self, *args, **kwargs):
+        self.clean()
         super().save(*args, **kwargs)

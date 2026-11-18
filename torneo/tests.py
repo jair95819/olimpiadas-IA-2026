@@ -1,18 +1,18 @@
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, models, transaction
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from . import detalle as dj
-from .models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
+from .models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
 
 # Ejemplos tal como los definió Jair.
 FUTBOL = {
     'goles_a': 2, 'goles_b': 1,
     'incidencias': [
-        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': 'Carlos Pérez'},
-        {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45, 'jugador': 'Luis Gómez'},
-        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': 'Juan Silva'},
+        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14},
+        {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45},
+        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89},
     ],
 }
 VOLEY = {
@@ -22,6 +22,7 @@ VOLEY = {
         {'set': 2, 'puntos_a': 23, 'puntos_b': 25},
         {'set': 3, 'puntos_a': 15, 'puntos_b': 11},
     ],
+    'incidencias': [],
 }
 WALKOVER = {'walkover': 'B', 'notas_arbitro': 'El equipo A no llegó a la hora programada.'}  # gana B
 
@@ -45,6 +46,9 @@ class DetalleTests(SimpleTestCase):
             ('futbol', {**FUTBOL, 'golez_a': 1}),  # clave de más
             ('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'C', 'tipo': 'GOL', 'minuto': 1}]}),
             ('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'PATADA', 'minuto': 1}]}),
+            ('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 1, 'jugador': 'Carlos Pérez'}]}),
+            ('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 1, 'jugador': 0}]}),
+            ('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 1, 'jugador': True}]}),
             ('voley', {**VOLEY, 'set_actual': 0}),
             ('voley', {**VOLEY, 'parciales': [VOLEY['parciales'][0]] * 2}),  # set repetido
             ('voley', {**VOLEY, 'sets_a': 3}),  # más sets completos que parciales
@@ -69,6 +73,55 @@ class DetalleTests(SimpleTestCase):
         en_juego = {**VOLEY, 'sets_a': 1, 'sets_b': 1}  # set 3 aún no cuenta
         dj.validar_detalle('voley', en_juego)
         self.assertIsNone(dj.lado_ganador('voley', en_juego))
+
+    def test_incidencia_nombra_al_jugador_por_id(self):
+        d = {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'jugador': 7}, {'equipo': 'B', 'tipo': 'ROJA', 'minuto': 9}]}
+        dj.validar_detalle('futbol', d)
+        self.assertEqual(dj.jugadores_en_incidencias(d), {7})
+        self.assertEqual(dj.jugadores_en_incidencias(VOLEY), set())
+        self.assertEqual(dj.jugadores_en_incidencias(WALKOVER), set())
+
+    def test_cambio_lleva_al_que_sale_y_al_que_entra(self):
+        cambio = {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': 4, 'entra': 9}
+        dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [cambio]})
+        self.assertEqual(dj.jugadores_en_incidencias({**FUTBOL, 'incidencias': [cambio]}), {4, 9})
+        malos = [
+            {k: v for k, v in cambio.items() if k != 'entra'},  # falta el que entra
+            {k: v for k, v in cambio.items() if k != 'jugador'},  # falta el que sale
+            {**cambio, 'entra': 4},  # entra el mismo que sale
+            {**cambio, 'tipo': 'GOL'},  # solo un cambio lleva «entra»
+        ]
+        for incidencia in malos:
+            with self.subTest(incidencia=incidencia), self.assertRaises(ValidationError):
+                dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [incidencia]})
+
+    def test_incidencias_de_voley(self):
+        cuando = {'set': 2, 'puntos_a': 14, 'puntos_b': 12}
+        buenas = [
+            {'equipo': 'A', 'tipo': 'ROJA', 'jugador': 3, **cuando},
+            {'equipo': 'B', 'tipo': 'EXPULSION', 'jugador': 5, **cuando},
+            {'equipo': 'B', 'tipo': 'DESCALIFICACION', **cuando},  # anónima
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'jugador': 3, 'entra': 8, **cuando},
+            {'equipo': 'B', 'tipo': 'TIEMPO', **cuando},
+        ]
+        dj.validar_detalle('voley', {**VOLEY, 'incidencias': buenas})
+        malas = [
+            {'equipo': 'A', 'tipo': 'ROJA', 'minuto': 12},  # el «cuándo» de vóley es set y puntos
+            {'equipo': 'A', 'tipo': 'GOL', **cuando},  # no existe en vóley
+            {'equipo': 'A', 'tipo': 'AMARILLA', **cuando, 'set': 4},  # es al mejor de 3
+            {'equipo': 'A', 'tipo': 'AMARILLA', **cuando, 'puntos_a': -1},
+            {'equipo': 'B', 'tipo': 'TIEMPO', 'jugador': 5, **cuando},  # el tiempo es del equipo
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'jugador': 3, **cuando},  # falta el que entra
+        ]
+        for incidencia in malas:
+            with self.subTest(incidencia=incidencia), self.assertRaises(ValidationError):
+                dj.validar_detalle('voley', {**VOLEY, 'incidencias': [incidencia]})
+        with self.assertRaises(ValidationError):  # el fútbol no tiene set
+            dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 1, **cuando}]})
+
+    def test_voley_exige_la_lista_de_incidencias(self):
+        with self.assertRaises(ValidationError):
+            dj.validar_detalle('voley', {k: v for k, v in VOLEY.items() if k != 'incidencias'})
 
     def test_incidencias_nuevas(self):
         d = {**FUTBOL, 'incidencias': [
@@ -239,12 +292,16 @@ class MarcadorAdminTests(TestCase):
         )
         return p, reverse('admin:torneo_partido_marcador', args=[p.pk])
 
-    def datos(self, estado='en_vivo', cabecera=None, filas=(), **general):
+    def datos(self, estado='en_vivo', cabecera=None, filas=(), incidencias=(), **general):
         d = {'g-estado': estado, 'g-walkover': '', 'g-notas_arbitro': '', 'g-desempate': '', **general}
         d.update({f'd-{k}': v for k, v in (cabecera or {}).items()})
         d.update({'f-TOTAL_FORMS': len(filas), 'f-INITIAL_FORMS': 0, 'f-MIN_NUM_FORMS': 0, 'f-MAX_NUM_FORMS': 1000})
         for i, fila in enumerate(filas):
             d.update({f'f-{i}-{k}': v for k, v in fila.items()})
+        # vóley: segunda lista (incidencias), vacía salvo que se pase `incidencias`
+        d.update({'i-TOTAL_FORMS': len(incidencias), 'i-INITIAL_FORMS': 0, 'i-MIN_NUM_FORMS': 0, 'i-MAX_NUM_FORMS': 1000})
+        for i, fila in enumerate(incidencias):
+            d.update({f'i-{i}-{k}': v for k, v in fila.items()})
         return d
 
     def test_pantalla_carga_para_cada_deporte(self):
@@ -266,7 +323,7 @@ class MarcadorAdminTests(TestCase):
         r = self.client.post(url, self.datos(
             cabecera={'goles_a': 2, 'goles_b': 1},
             filas=[
-                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': 'Juan Silva'},
+                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': ''},
                 {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45, 'jugador': ''},
             ],
         ))
@@ -274,7 +331,7 @@ class MarcadorAdminTests(TestCase):
         p.refresh_from_db()
         self.assertEqual(p.detalle['goles_a'], 2)
         self.assertEqual([i['minuto'] for i in p.detalle['incidencias']], [45, 89])
-        self.assertNotIn('jugador', p.detalle['incidencias'][0])  # vacío no se guarda
+        self.assertNotIn('jugador', p.detalle['incidencias'][0])  # sin jugador no se guarda la clave
 
     def test_finalizar_completa_ganador(self):
         p, url = self.nuevo(self.futbol)
@@ -359,14 +416,343 @@ class MarcadorAdminTests(TestCase):
     def test_la_pantalla_muestra_valores_guardados(self):
         p, url = self.nuevo(self.futbol)
         self.client.post(url, self.datos(cabecera={'goles_a': 4, 'goles_b': 2},
-                                         filas=[{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': 'Zoe'}]))
-        self.assertContains(self.client.get(url), 'value="Zoe"')
+                                         filas=[{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': ''}]))
+        self.assertContains(self.client.get(url), 'name="f-0-minuto" value="5"')
 
     def test_ficha_del_partido_en_admin_carga(self):
         p, _ = self.nuevo(self.futbol)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_change', args=[p.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_add')).status_code, 200)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_changelist')).status_code, 200)
+
+
+class AlineacionTests(TestCase):
+    def setUp(self):
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        self.fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.a, self.b, self.c = (crear_equipo(self.futbol, n) for n in (1, 2, 3))
+        self.a1 = Jugador.objects.create(equipo=self.a, nombre='Uno', dorsal=9)
+        self.b1 = Jugador.objects.create(equipo=self.b, nombre='Tres', dorsal=7)
+        self.ajeno = Jugador.objects.create(equipo=self.c, nombre='Ajeno', dorsal=1)
+        self.partido = Partido.objects.create(
+            fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now(),
+        )
+
+    def gol(self, lado='A', jugador=None):
+        incidencia = {'equipo': lado, 'tipo': 'GOL', 'minuto': 5, **({'jugador': jugador.id} if jugador else {})}
+        return {'goles_a': 1, 'goles_b': 0, 'incidencias': [incidencia]}
+
+    # -- la alineación
+    def test_jugador_de_cualquiera_de_los_equipos_entra(self):
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        Alineacion.objects.create(partido=self.partido, jugador=self.b1, titular=False)
+        self.assertEqual(self.partido.alineacion.count(), 2)
+
+    def test_jugador_de_otro_equipo_rechazado(self):
+        with self.assertRaises(ValidationError):
+            Alineacion.objects.create(partido=self.partido, jugador=self.ajeno)
+
+    def test_tambien_en_voley(self):
+        fase = FaseGrupo.objects.create(disciplina=self.voley, genero='mixto', nombre='Grupo A', tipo='grupo')
+        va, vb = crear_equipo(self.voley, 5, 'mixto'), crear_equipo(self.voley, 6, 'mixto')
+        jugador = Jugador.objects.create(equipo=va, nombre='Voleibolista')
+        partido = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now())
+        Alineacion.objects.create(partido=partido, jugador=jugador)
+        with self.assertRaises(ValidationError):  # pero solo de los equipos del partido
+            Alineacion.objects.create(partido=partido, jugador=self.a1)
+
+    def test_bd_rechaza_al_mismo_jugador_dos_veces_en_un_partido(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Alineacion.objects.bulk_create([
+                Alineacion(partido=self.partido, jugador=self.a1), Alineacion(partido=self.partido, jugador=self.a1),
+            ])
+
+    def test_jugador_con_alineaciones_no_se_borra(self):
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        with self.assertRaises(models.ProtectedError):
+            self.a1.delete()
+
+    # -- las incidencias que nombran jugadores
+    def test_incidencia_con_jugador_convocado_de_su_equipo_se_guarda(self):
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        self.partido.detalle = self.gol('A', self.a1)
+        self.partido.save()
+
+    def test_incidencia_con_jugador_fuera_de_la_alineacion_rechazada(self):
+        self.partido.detalle = self.gol('A', self.a1)
+        with self.assertRaisesMessage(ValidationError, 'no está en la alineación'):
+            self.partido.save()
+
+    def test_incidencia_con_jugador_del_otro_equipo_rechazada(self):
+        Alineacion.objects.create(partido=self.partido, jugador=self.b1)
+        self.partido.detalle = self.gol('A', self.b1)  # el gol se anota al equipo A pero el jugador es de B
+        with self.assertRaises(ValidationError):
+            self.partido.save()
+
+    def test_incidencia_anonima_no_exige_alineacion(self):
+        self.partido.detalle = self.gol('A')
+        self.partido.save()
+
+    # -- cambios: tanto el que sale como el que entra deben estar convocados en ese equipo
+    def cambio(self, sale, entra):
+        return {'goles_a': 0, 'goles_b': 0, 'incidencias': [
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': sale.id, 'entra': entra.id},
+        ]}
+
+    def test_cambio_entre_convocados_del_equipo_se_guarda(self):
+        a2 = Jugador.objects.create(equipo=self.a, nombre='Suplente', dorsal=12)
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        Alineacion.objects.create(partido=self.partido, jugador=a2, titular=False)
+        self.partido.detalle = self.cambio(self.a1, a2)
+        self.partido.save()
+
+    def test_cambio_cuyo_suplente_no_esta_convocado_rechazado(self):
+        a2 = Jugador.objects.create(equipo=self.a, nombre='Sin convocar', dorsal=12)
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        self.partido.detalle = self.cambio(self.a1, a2)
+        with self.assertRaisesMessage(ValidationError, 'no está en la alineación'):
+            self.partido.save()
+
+    def test_cambio_con_el_que_entra_del_otro_equipo_rechazado(self):
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        Alineacion.objects.create(partido=self.partido, jugador=self.b1, titular=False)
+        self.partido.detalle = self.cambio(self.a1, self.b1)
+        with self.assertRaises(ValidationError):
+            self.partido.save()
+
+    # -- vóley: las incidencias nombran a jugadores de su alineación igual que en fútbol
+    def partido_de_voley(self):
+        fase = FaseGrupo.objects.create(disciplina=self.voley, genero='mixto', nombre='Grupo A', tipo='grupo')
+        va, vb = crear_equipo(self.voley, 5, 'mixto'), crear_equipo(self.voley, 6, 'mixto')
+        titular = Jugador.objects.create(equipo=va, nombre='Titular', dorsal=1)
+        suplente = Jugador.objects.create(equipo=va, nombre='Suplente', dorsal=7)
+        partido = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now())
+        return partido, titular, suplente
+
+    def test_voley_cambio_y_tarjeta_de_convocados_se_guardan(self):
+        partido, titular, suplente = self.partido_de_voley()
+        Alineacion.objects.create(partido=partido, jugador=titular)
+        Alineacion.objects.create(partido=partido, jugador=suplente, titular=False)
+        partido.detalle = {**dj.plantilla('voley'), 'incidencias': [
+            {'equipo': 'A', 'tipo': 'AMARILLA', 'set': 1, 'puntos_a': 5, 'puntos_b': 4, 'jugador': titular.id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'set': 1, 'puntos_a': 9, 'puntos_b': 4, 'jugador': titular.id, 'entra': suplente.id},
+        ]}
+        partido.save()
+
+    def test_voley_jugador_no_convocado_rechazado(self):
+        partido, titular, _ = self.partido_de_voley()
+        partido.detalle = {**dj.plantilla('voley'), 'incidencias': [
+            {'equipo': 'A', 'tipo': 'ROJA', 'set': 1, 'puntos_a': 5, 'puntos_b': 4, 'jugador': titular.id},
+        ]}
+        with self.assertRaisesMessage(ValidationError, 'del set 1 (5-4)'):
+            partido.save()
+
+
+class AlineacionAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser('admin', password='x'))
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.a, self.b = crear_equipo(self.futbol, 1), crear_equipo(self.futbol, 2)
+        self.a1 = Jugador.objects.create(equipo=self.a, nombre='Uno', dorsal=9)
+        self.a2 = Jugador.objects.create(equipo=self.a, nombre='Dos', dorsal=10)
+        self.b1 = Jugador.objects.create(equipo=self.b, nombre='Tres', dorsal=7)
+        self.p = Partido.objects.create(fase_grupo=fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.url = reverse('admin:torneo_partido_alineacion', args=[self.p.pk])
+
+    def guardar(self, **roles):
+        """roles: {'a1': 'titular', 'b1': 'suplente'}; los jugadores que no se nombran quedan sin convocar."""
+        datos = {f'a-j{j.id}': '' for j in (self.a1, self.a2, self.b1)}
+        datos.update({f'a-j{getattr(self, n).id}': rol for n, rol in roles.items()})
+        return self.client.post(self.url, datos)
+
+    def marcador(self, filas):
+        datos = {
+            'g-estado': 'en_vivo', 'g-walkover': '', 'g-notas_arbitro': '', 'g-desempate': '',
+            'd-goles_a': 1, 'd-goles_b': 0,
+            'f-TOTAL_FORMS': len(filas), 'f-INITIAL_FORMS': 0, 'f-MIN_NUM_FORMS': 0, 'f-MAX_NUM_FORMS': 1000,
+        }
+        for i, fila in enumerate(filas):
+            datos.update({f'f-{i}-{k}': v for k, v in fila.items()})
+        return self.client.post(reverse('admin:torneo_partido_marcador', args=[self.p.pk]), datos)
+
+    def test_requiere_staff(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_pantalla_lista_a_los_jugadores_de_los_dos_equipos(self):
+        r = self.client.get(self.url)
+        for jugador in (self.a1, self.a2, self.b1):
+            self.assertContains(r, f'name="a-j{jugador.id}"')
+        self.assertContains(r, 'Titular')
+
+    def test_guarda_titulares_y_suplentes(self):
+        self.assertEqual(self.guardar(a1='titular', a2='suplente', b1='titular').status_code, 302)
+        filas = {a.jugador_id: a.titular for a in self.p.alineacion.all()}
+        self.assertEqual(filas, {self.a1.id: True, self.a2.id: False, self.b1.id: True})
+
+    def test_actualiza_y_quita(self):
+        self.guardar(a1='titular', a2='suplente', b1='titular')
+        self.guardar(a1='suplente')
+        self.assertEqual(list(self.p.alineacion.values_list('jugador_id', 'titular')), [(self.a1.id, False)])
+
+    def test_no_quita_a_quien_tiene_incidencias(self):
+        self.guardar(a1='titular')
+        self.p.detalle = {'goles_a': 1, 'goles_b': 0, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.a1.id}]}
+        self.p.save()
+        r = self.guardar()  # nadie convocado
+        self.assertContains(r, 'No se puede quitar a Uno')
+        self.assertEqual(self.p.alineacion.count(), 1)
+
+    def test_tambien_en_voley(self):
+        voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        fase = FaseGrupo.objects.create(disciplina=voley, genero='mixto', nombre='Grupo A', tipo='grupo')
+        va, vb = crear_equipo(voley, 5, 'mixto'), crear_equipo(voley, 6, 'mixto')
+        j = Jugador.objects.create(equipo=va, nombre='Voleibolista', dorsal=4)
+        p = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now())
+        url = reverse('admin:torneo_partido_alineacion', args=[p.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {f'a-j{j.id}': 'titular'}).status_code, 302)
+        self.assertEqual(list(p.alineacion.values_list('jugador_id', 'titular')), [(j.id, True)])
+
+    def test_ficha_del_partido_enlaza_la_alineacion(self):
+        self.assertContains(self.client.get(reverse('admin:torneo_partido_change', args=[self.p.pk])), self.url)
+
+    # -- el marcador elige al jugador de esa alineación
+    def test_marcador_ofrece_la_alineacion_y_guarda_el_id_del_jugador(self):
+        self.guardar(a1='titular', b1='suplente')
+        r = self.client.get(reverse('admin:torneo_partido_marcador', args=[self.p.pk]))
+        self.assertContains(r, '>A · 9 Uno</option>')
+        self.assertContains(r, '>B · 7 Tres</option>')
+        self.assertNotContains(r, 'Dos</option>')  # no convocado
+        r = self.marcador([{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.a1.id}])
+        self.assertEqual(r.status_code, 302)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.detalle['incidencias'][0]['jugador'], self.a1.id)
+
+    def test_marcador_rechaza_jugador_del_otro_equipo(self):
+        self.guardar(a1='titular', b1='titular')
+        r = self.marcador([{'equipo': 'B', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.a1.id}])
+        self.assertContains(r, 'Ese jugador es del otro equipo.')
+
+    def test_marcador_rechaza_jugador_no_convocado(self):
+        self.guardar(a1='titular')
+        r = self.marcador([{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.a2.id}])
+        self.assertEqual(r.status_code, 200)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.detalle['incidencias'], [])
+
+    def test_marcador_avisa_si_falta_la_alineacion(self):
+        self.assertContains(self.client.get(reverse('admin:torneo_partido_marcador', args=[self.p.pk])), 'registra primero la')
+
+
+class IncidenciasAdminTests(TestCase):
+    """Cambios en fútbol e incidencias de vóley desde la pantalla de marcador."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser('admin', password='x'))
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+
+    def partido(self, disciplina, genero):
+        fase = FaseGrupo.objects.create(disciplina=disciplina, genero=genero, nombre='Grupo A', tipo='grupo')
+        a, b = crear_equipo(disciplina, 1, genero), crear_equipo(disciplina, 2, genero)
+        jugadores = {n: Jugador.objects.create(equipo=e, nombre=nombre, dorsal=d)
+                     for n, e, nombre, d in (('a1', a, 'Uno', 1), ('a2', a, 'Dos', 7), ('b1', b, 'Tres', 1))}
+        p = Partido.objects.create(fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now())
+        for n, titular in (('a1', True), ('a2', False), ('b1', True)):
+            Alineacion.objects.create(partido=p, jugador=jugadores[n], titular=titular)
+        return p, jugadores, reverse('admin:torneo_partido_marcador', args=[p.pk])
+
+    def enviar(self, url, listas, estado='en_vivo', **cabecera):
+        """listas: {prefijo: [filas]}"""
+        datos = {'g-estado': estado, 'g-walkover': '', 'g-notas_arbitro': '', 'g-desempate': ''}
+        datos.update({f'd-{k}': v for k, v in cabecera.items()})
+        for prefijo in ('f', 'i'):
+            filas = listas.get(prefijo, [])
+            datos.update({f'{prefijo}-TOTAL_FORMS': len(filas), f'{prefijo}-INITIAL_FORMS': 0,
+                          f'{prefijo}-MIN_NUM_FORMS': 0, f'{prefijo}-MAX_NUM_FORMS': 1000})
+            for i, fila in enumerate(filas):
+                datos.update({f'{prefijo}-{i}-{k}': v for k, v in fila.items()})
+        return self.client.post(url, datos)
+
+    # -- fútbol: cambios
+    def test_futbol_guarda_un_cambio_con_los_dos_jugadores(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
+                        goles_a=0, goles_b=0)
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id},
+        ])
+        html = self.client.get(url).content.decode()  # al volver a abrir la pantalla, el cambio sigue ahí
+        self.assertIn(f'<option value="{j["a2"].id}" selected>', html)
+
+    def test_cambio_sin_el_que_entra_da_error_en_la_fila(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': ''}]},
+                        goles_a=0, goles_b=0)
+        self.assertContains(r, 'Un cambio necesita al que sale')
+
+    def test_solo_un_cambio_lleva_el_que_entra(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
+                        goles_a=1, goles_b=0)
+        self.assertContains(r, 'Solo un cambio lleva jugador que entra.')
+
+    def test_el_que_entra_debe_ser_del_equipo_de_la_incidencia(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['b1'].id}]},
+                        goles_a=0, goles_b=0)
+        self.assertContains(r, 'Ese jugador es del otro equipo.')
+
+    # -- vóley: parciales e incidencias en dos listas
+    def test_voley_guarda_parciales_e_incidencias_ordenadas(self):
+        p, j, url = self.partido(self.voley, 'mixto')
+        r = self.enviar(url, {
+            'f': [{'set': 1, 'puntos_a': 12, 'puntos_b': 10}],
+            'i': [
+                {'equipo': 'A', 'tipo': 'CAMBIO', 'set': 1, 'puntos_a': 12, 'puntos_b': 10, 'jugador': j['a1'].id, 'entra': j['a2'].id},
+                {'equipo': 'B', 'tipo': 'TIEMPO', 'set': 1, 'puntos_a': 8, 'puntos_b': 5, 'jugador': '', 'entra': ''},
+            ],
+        })
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual([i['tipo'] for i in p.detalle['incidencias']], ['TIEMPO', 'CAMBIO'])  # por set y puntos jugados
+        self.assertEqual(p.detalle['incidencias'][1]['entra'], j['a2'].id)
+        self.assertEqual(p.detalle['parciales'], [{'set': 1, 'puntos_a': 12, 'puntos_b': 10}])
+
+    def test_voley_ofrece_tipos_y_alineacion(self):
+        p, j, url = self.partido(self.voley, 'mixto')
+        html = self.client.get(url).content.decode()
+        for texto in ('Tiempo muerto', 'Expulsión', 'Descalificación', '>A · 7 Dos</option>', 'name="i-0-set"', 'name="f-0-set"'):
+            self.assertIn(texto, html)
+        self.assertNotIn('>Gol</option>', html)
+
+    def test_voley_tiempo_con_jugador_rechazado(self):
+        p, j, url = self.partido(self.voley, 'mixto')
+        r = self.enviar(url, {'i': [{'equipo': 'A', 'tipo': 'TIEMPO', 'set': 1, 'puntos_a': 3, 'puntos_b': 2, 'jugador': j['a1'].id, 'entra': ''}]})
+        self.assertEqual(r.status_code, 200)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [])
+
+    def test_guardar_el_marcador_de_voley_no_borra_las_incidencias_que_ya_estaban(self):
+        p, j, url = self.partido(self.voley, 'mixto')
+        incidencia = {'equipo': 'A', 'tipo': 'AMARILLA', 'set': 1, 'puntos_a': 3, 'puntos_b': 2, 'jugador': j['a1'].id}
+        p.detalle = {**dj.plantilla('voley'), 'incidencias': [incidencia]}
+        p.save()
+        html = self.client.get(url).content.decode()
+        self.assertIn('name="i-0-set" value="1"', html)  # llega a la pantalla como fila ya existente
+        datos = {'g-estado': 'en_vivo', 'g-walkover': '', 'g-notas_arbitro': '', 'g-desempate': '',
+                 'f-TOTAL_FORMS': 0, 'f-INITIAL_FORMS': 0, 'f-MIN_NUM_FORMS': 0, 'f-MAX_NUM_FORMS': 1000,
+                 'i-TOTAL_FORMS': 1, 'i-INITIAL_FORMS': 1, 'i-MIN_NUM_FORMS': 0, 'i-MAX_NUM_FORMS': 1000,
+                 'i-0-equipo': 'A', 'i-0-tipo': 'AMARILLA', 'i-0-set': 1, 'i-0-puntos_a': 3, 'i-0-puntos_b': 2,
+                 'i-0-jugador': j['a1'].id, 'i-0-entra': ''}
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [incidencia])
 
 
 class ReglasVoleyTests(SimpleTestCase):
@@ -429,7 +815,7 @@ class ReglasPartidoTests(TestCase):
         voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
         fase = FaseGrupo.objects.create(disciplina=voley, genero='mixto', nombre='Grupo', tipo='grupo')
         a, b = crear_equipo(voley, 1, 'mixto'), crear_equipo(voley, 2, 'mixto')
-        d = {'set_actual': 2, 'sets_a': 1, 'sets_b': 0, 'parciales': [{'set': 1, 'puntos_a': 20, 'puntos_b': 5}]}
+        d = {'set_actual': 2, 'sets_a': 1, 'sets_b': 0, 'parciales': [{'set': 1, 'puntos_a': 20, 'puntos_b': 5}], 'incidencias': []}
         Partido(fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now(), detalle=d).save()
         with self.assertRaises(ValidationError):
             Partido(fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now(),
@@ -527,7 +913,7 @@ class PosicionesTests(TestCase):
         def partido(a, b, parciales, sa, sb):
             Partido.objects.create(
                 fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now(), estado='finalizado',
-                detalle={'set_actual': sa + sb, 'sets_a': sa, 'sets_b': sb, 'parciales': parciales},
+                detalle={'set_actual': sa + sb, 'sets_a': sa, 'sets_b': sb, 'parciales': parciales, 'incidencias': []},
             )
         partido(x, y, [set_(1, 20, 10), set_(2, 20, 15)], 2, 0)
         partido(y, z, [set_(1, 20, 18), set_(2, 15, 20), set_(3, 15, 10)], 2, 1)
@@ -547,6 +933,7 @@ class CargarDemoTests(TestCase):
 
         call_command('cargar_demo', stdout=StringIO())
         self.assertEqual(Partido.objects.count(), 21)
+        self.assertEqual(Alineacion.objects.count(), 108)  # dos partidos de fútbol (15 por equipo) y dos de vóley (12)
         for p in Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a', 'equipo_b'):
             p.full_clean()  # todo el material de demo cumple las reglas del modelo
         with self.assertRaises(CommandError):

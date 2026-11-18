@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.utils import timezone
 
-from torneo.models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
+from torneo.models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
 
 
 def equipo(disciplina, n, genero='masculino'):
@@ -22,7 +22,7 @@ class ApiLivescoreTests(TestCase):
         cls.fase_fem = FaseGrupo.objects.create(disciplina=cls.futbol, genero='femenino', nombre='Grupo A', tipo='grupo')
         cls.a, cls.b = equipo(cls.futbol, 1), equipo(cls.futbol, 2)
         cls.fa, cls.fb = equipo(cls.futbol, 1, 'femenino'), equipo(cls.futbol, 2, 'femenino')
-        Jugador.objects.create(equipo=cls.a, nombre='Uno', dorsal=9, dni='12345678', codigo='C-1')
+        cls.uno = Jugador.objects.create(equipo=cls.a, nombre='Uno', dorsal=9, dni='12345678', codigo='C-1')
         cls.en_vivo = Partido.objects.create(
             fase_grupo=cls.fase, equipo_a=cls.a, equipo_b=cls.b, fecha_hora=timezone.now(),
             estado='en_vivo', detalle={'goles_a': 1, 'goles_b': 0, 'incidencias': []},
@@ -55,6 +55,44 @@ class ApiLivescoreTests(TestCase):
         self.assertEqual(d['detalle']['walkover'], 'B')
         # gana el lado B por walkover (equipo_b = cls.a)
         self.assertEqual(d['ganador'], self.a.id)
+
+    def test_partido_trae_su_alineacion_ordenada_por_equipo(self):
+        reserva = Jugador.objects.create(equipo=self.a, nombre='Reserva', dorsal=12)
+        titular_b = Jugador.objects.create(equipo=self.b, nombre='Titular B', dorsal=1)
+        ajeno = Jugador.objects.create(equipo=self.fa, nombre='Otra categoría', dorsal=3)
+        for jugador, titular in ((reserva, False), (self.uno, True), (titular_b, True)):
+            Alineacion.objects.create(partido=self.en_vivo, jugador=jugador, titular=titular)
+        Alineacion.objects.bulk_create([Alineacion(partido=self.en_vivo, jugador=ajeno)])  # no es de ninguno de los dos equipos
+        d = self.client.get(f'/api/livescore/partidos/{self.en_vivo.id}/').json()['alineacion']
+        self.assertEqual(d['A']['titulares'], [{'id': self.uno.id, 'nombre': 'Uno', 'dorsal': 9}])
+        self.assertEqual([j['nombre'] for j in d['A']['suplentes']], ['Reserva'])
+        self.assertEqual([j['nombre'] for j in d['B']['titulares']], ['Titular B'])
+        self.assertEqual(d['B']['suplentes'], [])
+        self.assertNotIn('dni', str(d))
+        self.assertNotIn('codigo', str(d))
+
+    def test_partido_sin_alineacion_la_trae_vacia(self):
+        d = self.client.get(f'/api/livescore/partidos/{self.programado_fem.id}/').json()['alineacion']
+        self.assertEqual(d, {'A': {'titulares': [], 'suplentes': []}, 'B': {'titulares': [], 'suplentes': []}})
+
+    def test_voley_trae_alineacion_e_incidencias_con_cambio(self):
+        fase = FaseGrupo.objects.create(disciplina=self.voley, genero='mixto', nombre='Grupo A', tipo='grupo')
+        va, vb = equipo(self.voley, 5, 'mixto'), equipo(self.voley, 6, 'mixto')
+        sale = Jugador.objects.create(equipo=va, nombre='Sale', dorsal=4)
+        entra = Jugador.objects.create(equipo=va, nombre='Entra', dorsal=9)
+        p = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now(), estado='en_vivo')
+        Alineacion.objects.create(partido=p, jugador=sale)
+        Alineacion.objects.create(partido=p, jugador=entra, titular=False)
+        cambio = {'equipo': 'A', 'tipo': 'CAMBIO', 'set': 1, 'puntos_a': 9, 'puntos_b': 4, 'jugador': sale.id, 'entra': entra.id}
+        p.detalle = {**p.detalle, 'incidencias': [cambio]}
+        p.save()
+        d = self.client.get(f'/api/livescore/partidos/{p.id}/').json()
+        self.assertEqual(d['detalle']['incidencias'], [cambio])
+        self.assertEqual([j['nombre'] for j in d['alineacion']['A']['titulares']], ['Sale'])
+        self.assertEqual([j['nombre'] for j in d['alineacion']['A']['suplentes']], ['Entra'])
+
+    def test_la_lista_de_partidos_no_trae_alineacion(self):
+        self.assertTrue(all('alineacion' not in p for p in self.client.get('/api/livescore/partidos/').json()))
 
     def test_partido_trae_deporte_de_la_fase(self):
         d = self.client.get(f'/api/livescore/partidos/{self.en_vivo.id}/').json()

@@ -69,28 +69,63 @@ def _siguiente(request, defecto):
     return defecto
 
 
-# --- Mi equipo ------------------------------------------------------------
+# --- Mi equipo, Jugadores y Resultados -------------------------------------
+
+def _equipo_elegido(request, equipos):
+    """El equipo que se está viendo: el de `?equipo=` (que se recuerda en la sesión, para que al pasar de una página a otra
+    del menú siga siendo el mismo), el recordado o el primero."""
+    pedido = request.GET.get('equipo')
+    elegido = next((e for e in equipos if str(e.id) == (pedido or str(request.session.get('equipo_capitan')))), None)
+    elegido = elegido or (equipos[0] if equipos else None)
+    if elegido and pedido and str(elegido.id) == pedido:
+        request.session['equipo_capitan'] = elegido.id
+    return elegido
+
+
+def _pagina(request, plantilla, extra=None):
+    """Una página de las del menú del capitán: la cabecera con su equipo (y las pestañas si capitanea varios) y lo suyo."""
+    equipos = _equipos(request)
+    equipo = _equipo_elegido(request, equipos)
+    contexto = {'equipos': equipos, 'equipo': equipo}
+    if equipo and extra:
+        contexto.update(extra(equipo))
+    return render(request, plantilla, contexto)
+
 
 @rol_requerido(roles.CAPITAN)
 def inicio(request):
-    equipos = _equipos(request)
-    equipo = next((e for e in equipos if str(e.id) == request.GET.get('equipo')), equipos[0] if equipos else None)
-    contexto = {'equipos': equipos, 'equipo': equipo}
-    if equipo:
+    """Mi equipo: solo lo que urge, el próximo partido (con el estado de su alineación) y los que vienen."""
+
+    def datos(equipo):
         partidos = con_estado_de_alineacion(_partidos_de(equipo), equipo)
         por_jugar = [p for p in partidos if p.estado != Partido.Estado.FINALIZADO]
         # El próximo: el que se está jugando o, si no hay, el más cercano.
         por_jugar.sort(key=lambda p: (p.estado != Partido.Estado.EN_VIVO, p.fecha_hora))
+        return {'proximo': por_jugar[0] if por_jugar else None, 'por_delante': por_jugar[1:]}
+
+    return _pagina(request, 'panel/capitan.html', datos)
+
+
+@rol_requerido(roles.CAPITAN)
+def jugadores(request):
+    """El plantel, con sus números y el botón de inhabilitar o habilitar."""
+
+    def datos(equipo):
         stats = resumen_de_plantel(equipo)
-        plantel = [{'jugador': j, **stats[j.id]} for j in equipo.jugadores.all()]
-        contexto.update({
-            'proximo': por_jugar[0] if por_jugar else None,
-            'por_delante': por_jugar[1:],
-            'finalizados': [p for p in reversed(partidos) if p.estado == Partido.Estado.FINALIZADO],
-            'plantel': plantel,
-            'hay_inhabilitados': any(not f['jugador'].habilitado for f in plantel),
-        })
-    return render(request, 'panel/capitan.html', contexto)
+        return {'plantel': [{'jugador': j, **stats[j.id]} for j in equipo.jugadores.all()]}
+
+    return _pagina(request, 'panel/capitan_jugadores.html', datos)
+
+
+@rol_requerido(roles.CAPITAN)
+def resultados(request):
+    """Los partidos que su equipo ya jugó, el más reciente primero."""
+
+    def datos(equipo):
+        terminados = _partidos_de(equipo).filter(estado=Partido.Estado.FINALIZADO).order_by('-fecha_hora')
+        return {'finalizados': list(terminados)}
+
+    return _pagina(request, 'panel/capitan_resultados.html', datos)
 
 
 @rol_requerido(roles.CAPITAN)
@@ -104,7 +139,7 @@ def jugador_estado(request, pk):
         request, f'{jugador.nombre} está habilitado de nuevo.' if jugador.habilitado
         else f'{jugador.nombre} quedó inhabilitado: no se puede convocar a una alineación nueva.',
     )
-    return redirect(_siguiente(request, f'{reverse("panel:capitan")}?equipo={jugador.equipo_id}'))
+    return redirect(_siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
 
 
 # --- Un partido: alineación y cambios -------------------------------------

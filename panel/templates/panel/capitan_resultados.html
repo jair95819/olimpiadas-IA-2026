@@ -1,0 +1,27 @@
+{% extends "panel/base.html" %}
+{% block titulo %}Resultados{% endblock %}
+
+{% block contenido %}
+{% if not equipo %}
+  {% include "panel/_capitan_sin_equipo.html" with titulo="Resultados" %}
+{% else %}
+<div class="lamina">
+  {% include "panel/_capitan_cabecera.html" %}
+  <div class="lamina-cuerpo">
+    <section>
+      <h2 class="seccion-titulo">Resultados</h2>
+      <div class="grupo">
+        {% if finalizados %}
+          <div class="partidos dos-columnas">
+            {% for p in finalizados %}{% url 'panel:capitan_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}
+          </div>
+        {% else %}
+          <p class="vacio">Tu equipo todavía no jugó ningún partido.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+  <p class="lamina-pie">Olimpiadas Ingeniería Ambiental 2026</p>
+</div>
+{% endif %}
+{% endblock %}

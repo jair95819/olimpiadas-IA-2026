@@ -24,7 +24,7 @@
       </a>
       {% if user.is_authenticated %}
       {% with ruta=request.resolver_match.url_name %}
-      {# Escritorio: enlaces en la barra. Celular (bajo 900px): botón de hamburguesa con un cajón lateral con los mismos enlaces. #}
+      {# Escritorio: enlaces en la barra. Celular (bajo 1000px): botón de hamburguesa con un cajón lateral con los mismos enlaces. #}
       <nav class="menu" aria-label="Principal">
         {% include "panel/_menu_enlaces.html" with clase="menu-enlace" %}
         <div class="menu-item perfil">
@@ -46,7 +46,7 @@
         </div>
       </nav>
 
-      <button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="cajon" data-cajon-abrir>
+      <button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="cajon" data-cajon-abrir data-cajon-desde="1000">
         <span></span><span></span><span></span>
       </button>
       <div class="cajon-fondo" hidden data-cajon-cerrar></div>

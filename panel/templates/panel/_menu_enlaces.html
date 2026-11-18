@@ -6,6 +6,8 @@
 {% endif %}
 {% if rol == 'capitan' %}
   <a class="{{ clase }}" href="{% url 'panel:capitan' %}"{% if ruta == 'capitan' or ruta == 'capitan_partido' %} aria-current="page"{% endif %}>Mi equipo</a>
+  <a class="{{ clase }}" href="{% url 'panel:capitan_jugadores' %}"{% if ruta == 'capitan_jugadores' %} aria-current="page"{% endif %}>Jugadores</a>
+  <a class="{{ clase }}" href="{% url 'panel:capitan_resultados' %}"{% if ruta == 'capitan_resultados' %} aria-current="page"{% endif %}>Resultados</a>
   <a class="{{ clase }}" href="{% url 'panel:competicion' %}"{% if ruta == 'competicion' %} aria-current="page"{% endif %}>Competición</a>
 {% endif %}
 {% if rol == 'administrador' %}

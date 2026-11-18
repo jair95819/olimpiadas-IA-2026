@@ -51,8 +51,8 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 .submenu .separador { height: 1px; margin: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.16); }
 /* Cambios por registrar: número en una bolita */
 .insignia { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--lima); color: var(--bosque-950); font-size: 0.72rem; font-weight: 800; letter-spacing: 0; }
-/* Celular (bajo 900px, como el Livescore): el menú pasa a un cajón lateral que abre el botón de hamburguesa (cajon.css / cajon.js) */
-@media (max-width: 899px) { .barra .menu { display: none; } .barra .burger { display: flex; } } /* `.barra` le da más peso que cajon.css, que se carga después */
+/* Celular (bajo 1000px: con cuatro enlaces y el perfil no cabrían en una fila): el menú pasa a un cajón lateral que abre el botón de hamburguesa (cajon.css / cajon.js) */
+@media (max-width: 999px) { .barra .menu { display: none; } .barra .burger { display: flex; } } /* `.barra` le da más peso que cajon.css, que se carga después */
 @media (max-width: 419px) { .marca small { display: none; } }
 
 /* Pastillas y chips */
@@ -522,9 +522,17 @@ details.ver-mas[open] .si-abierto { display: inline; }
 @media (max-width: 560px) {
   /* Las columnas secundarias (goles a favor y en contra, sets y puntos; partidos, goles y asistencias del plantel) se ocultan */
   .tabla-posiciones .opc, .plantel-capitan .opc { display: none; }
-  .plantel-capitan th, .plantel-capitan td { padding-inline: 0.3rem; white-space: normal; }
-  .plantel-capitan td:first-child { width: 2rem; }
-  .plantel-capitan .boton { padding: 0.25rem 0.6rem; font-size: 0.7rem; }
+  /* El plantel del capitán, en filas: número, nombre y botón; el aviso de «Inhabilitado» baja a su propia línea */
+  .plantel-capitan, .plantel-capitan tbody { display: block; }
+  .plantel-capitan thead { display: none; }
+  .plantel-capitan tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; margin-bottom: 0.3rem; padding: 0.4rem 0.6rem; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+  .plantel-capitan td { display: block; width: auto; padding: 0; border: 0; background: transparent; white-space: normal; }
+  .plantel-capitan td:first-child { flex: 0 0 1.8rem; width: auto; }
+  .plantel-capitan td.izq:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  .plantel-capitan td:last-child { flex: 0 0 auto; width: auto; }
+  .plantel-capitan tr:not(.baja) td.estado { display: none; }
+  .plantel-capitan tr.baja td.estado { order: 5; flex: 0 0 100%; padding-left: 2.3rem; }
+  .plantel-capitan .boton { padding: 0.25rem 0.7rem; font-size: 0.7rem; }
   /* Tablas de posiciones: menos aire para que quepan las columnas que quedan */
   .lamina-cuerpo .grupo { padding-inline: 0.6rem; }
   .tabla-posiciones th, .tabla-posiciones td { padding-inline: 0.2rem; }

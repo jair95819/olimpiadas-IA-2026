@@ -60,24 +60,75 @@ class MiEquipoTests(CapitanBase):
         self.assertContains(r, 'Ir al partido')
         self.assertEqual([p.pk for p in r.context['por_delante']], [self.propio.pk])
 
-    def test_partidos_por_delante_y_resultados(self):
+    def test_la_pantalla_principal_solo_trae_lo_que_urge(self):
+        r = self.client.get(reverse('panel:capitan'))
+        self.assertContains(r, 'Próximo partido')
+        # Van en el menú, no en la pantalla principal: sus secciones no están (el menú sí las nombra).
+        self.assertNotContains(r, '<h2 class="seccion-titulo">Jugadores</h2>')
+        self.assertNotContains(r, '<h2 class="seccion-titulo">Resultados</h2>')
+        self.assertNotContains(r, 'Ana 1')
+        self.assertNotIn('plantel', r.context)
+        self.assertNotIn('finalizados', r.context)
+
+    def test_el_menu_lleva_a_jugadores_y_resultados(self):
+        r = self.client.get(reverse('panel:capitan'))
+        for nombre in ('panel:capitan', 'panel:capitan_jugadores', 'panel:capitan_resultados', 'panel:competicion'):
+            self.assertContains(r, f'href="{reverse(nombre)}"')
+
+    def test_partidos_por_delante(self):
         despues = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.c, equipo_b=self.a, fecha_hora=timezone.now() + timezone.timedelta(days=2))
-        hecho = Partido.objects.create(
-            fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.c, fecha_hora=timezone.now() - timezone.timedelta(days=2),
-            estado='finalizado', detalle={'goles_a': 2, 'goles_b': 0, 'incidencias': []},
-        )
         r = self.client.get(reverse('panel:capitan'))
         self.assertEqual([p.pk for p in r.context['por_delante']], [despues.pk])
-        self.assertEqual([p.pk for p in r.context['finalizados']], [hecho.pk])
         self.assertContains(r, 'Partidos por delante')
+
+    def test_la_pagina_de_resultados_lista_lo_jugado_del_mas_reciente_al_mas_antiguo(self):
+        viejo = Partido.objects.create(
+            fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.c, fecha_hora=timezone.now() - timezone.timedelta(days=3),
+            estado='finalizado', detalle={'goles_a': 2, 'goles_b': 0, 'incidencias': []},
+        )
+        nuevo = Partido.objects.create(
+            fase_grupo=self.fase, equipo_a=self.c, equipo_b=self.a, fecha_hora=timezone.now() - timezone.timedelta(days=1),
+            estado='finalizado', detalle={'goles_a': 0, 'goles_b': 1, 'incidencias': []},
+        )
+        r = self.client.get(reverse('panel:capitan_resultados'))
+        self.assertEqual([p.pk for p in r.context['finalizados']], [nuevo.pk, viejo.pk])
         self.assertContains(r, 'Resultados')
+        self.assertNotContains(r, 'Próximo partido')
+        self.assertContains(self.client.get(reverse('panel:capitan_resultados')), reverse('panel:capitan_partido', args=[nuevo.pk]))
+
+    def test_resultados_sin_partidos_jugados(self):
+        self.assertContains(self.client.get(reverse('panel:capitan_resultados')), 'todavía no jugó ningún partido')
 
     def test_la_lista_de_jugadores_trae_sus_numeros(self):
-        r = self.client.get(reverse('panel:capitan'))
+        r = self.client.get(reverse('panel:capitan_jugadores'))
         for j in (self.a1, self.a2, self.a3, self.jugador):
             self.assertContains(r, j.nombre)
         self.assertNotContains(r, 'Beto 1')  # el rival
         self.assertContains(r, 'Inhabilitar')
+        self.assertContains(r, 'PJ')
+
+    def test_el_equipo_elegido_se_recuerda_al_pasar_de_una_pagina_a_otra(self):
+        voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        otro = crear_equipo(voley, 1, 'mixto')
+        Capitan.objects.create(usuario=self.capi, equipo=otro)
+        self.assertEqual(self.client.get(reverse('panel:capitan_jugadores'), {'equipo': otro.id}).context['equipo'], otro)
+        for nombre in ('panel:capitan', 'panel:capitan_jugadores', 'panel:capitan_resultados'):  # el menú no lleva `?equipo=`
+            self.assertEqual(self.client.get(reverse(nombre)).context['equipo'], otro, nombre)
+        self.assertEqual(self.client.get(reverse('panel:capitan'), {'equipo': self.a.id}).context['equipo'], self.a)
+
+    def test_las_paginas_nuevas_solo_son_del_capitan(self):
+        self.client.force_login(self.mesa)
+        for nombre in ('panel:capitan_jugadores', 'panel:capitan_resultados'):
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('panel:capitan_jugadores')).status_code, 302)
+
+    def test_sin_equipo_las_paginas_avisan(self):
+        sin = Usuario.objects.create_user('suelto', password='x')
+        sin.groups.add(Group.objects.get(name=roles.GRUPO_CAPITANES))
+        self.client.force_login(sin)
+        for nombre in ('panel:capitan', 'panel:capitan_jugadores', 'panel:capitan_resultados'):
+            self.assertContains(self.client.get(reverse(nombre)), 'Todavía no tienes un equipo asignado')
 
     def test_varios_equipos_se_eligen_con_pestanas(self):
         voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
@@ -101,7 +152,7 @@ class JugadoresTests(CapitanBase):
         self.assertContains(r, 'quedó inhabilitado')
         self.a1.refresh_from_db()
         self.assertFalse(self.a1.habilitado)
-        self.assertContains(self.client.get(reverse('panel:capitan')), 'Inhabilitado')
+        self.assertContains(self.client.get(reverse('panel:capitan_jugadores')), 'Inhabilitado')
         r = self.client.post(url, {'habilitado': '1'}, follow=True)
         self.assertContains(r, 'habilitado de nuevo')
         self.a1.refresh_from_db()
@@ -125,7 +176,7 @@ class JugadoresTests(CapitanBase):
 
     def test_next_solo_acepta_rutas_propias(self):
         r = self.client.post(reverse('panel:capitan_jugador', args=[self.a1.id]), {'habilitado': '0', 'next': 'https://malo.example/'})
-        self.assertRedirects(r, f'{reverse("panel:capitan")}?equipo={self.a.id}')
+        self.assertRedirects(r, f'{reverse("panel:capitan_jugadores")}?equipo={self.a.id}')
 
 
 class AlineacionDelCapitanTests(CapitanBase):
@@ -235,6 +286,14 @@ class CambiosDelCapitanTests(CapitanBase):
     def en_vivo(self):
         gestion.iniciar(self.releer())
 
+    def test_el_capitan_ve_el_reloj_bajo_la_sede_solo_con_el_partido_en_vivo(self):
+        self.assertNotContains(self.client.get(self.url), 'reloj-partido')
+        self.en_vivo()
+        html = self.client.get(self.url).content.decode()
+        self.assertLess(html.index('class="partido-sede'), html.index('class="reloj-partido"'))
+        self.assertLess(html.index('class="reloj-partido"'), html.index('class="partido-equipos"'))
+        self.assertRegex(html, r'data-reloj-texto>00:0\d<')
+
     def test_no_hay_formulario_hasta_que_el_partido_esta_en_vivo(self):
         self.assertNotContains(self.client.get(self.url), 'Enviar un cambio')
         r = self.client.post(self.envio, {'sale': self.a1.id, 'entra': self.a3.id}, follow=True)
@@ -265,7 +324,7 @@ class CambiosDelCapitanTests(CapitanBase):
     def test_tras_un_cambio_registrado_las_opciones_se_actualizan(self):
         self.en_vivo()
         c = CambioEnviado.objects.create(partido=self.releer(), equipo=self.a, sale=self.a1, entra=self.a3)
-        gestion.registrar_cambio(c, minuto=60)
+        gestion.registrar_cambio(c, minuto=20)
         r = self.client.get(self.url)
         self.assertEqual({j.id for j in r.context['cancha']}, {self.a2.id, self.a3.id})
         self.assertEqual(r.context['banca'], [])  # quien salió no vuelve a entrar en fútbol
@@ -283,7 +342,7 @@ class CambiosDelCapitanTests(CapitanBase):
         for datos in ({'sale': self.a1.id, 'entra': nuevo.id}, {'sale': self.a1.id, 'entra': self.b1.id}, {'sale': self.a1.id}, {}):
             with self.subTest(datos):
                 r = self.client.post(self.envio, datos, follow=True)
-                self.assertContains(r, 'class="error"')
+                self.assertContains(r, 'aviso-flotante error')
         self.assertFalse(CambioEnviado.objects.exists())
 
     def test_solo_el_capitan_de_ese_equipo(self):
@@ -300,11 +359,11 @@ class CambiosDelCapitanTests(CapitanBase):
         self.client.post(self.envio, {'sale': self.a1.id, 'entra': self.a3.id})
         c = CambioEnviado.objects.get()
         self.client.force_login(self.mesa)
-        self.client.post(reverse('panel:accion', args=[self.propio.pk]), {'accion': 'cambio_registrar', 'cambio': c.id, 'minuto': 66})
+        self.client.post(reverse('panel:accion', args=[self.propio.pk]), {'accion': 'cambio_registrar', 'cambio': c.id})
         self.client.force_login(self.capi)
         r = self.client.get(self.url)
         self.assertContains(r, 'Registrado')
-        self.assertContains(r, '66&#x27;')  # y ya sale en las incidencias
+        self.assertContains(r, '1&#x27;')  # y ya sale en las incidencias, con el minuto del reloj (el partido acaba de empezar)
 
     def test_en_voley_tambien(self):
         voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')

@@ -186,9 +186,10 @@ class SeparacionDeRolesTests(Datos):
         r = self.ir(self.capi, 'panel:capitan')
         self.assertEqual(r.context['proximo'].pk, self.propio.pk)
         self.assertEqual(r.context['por_delante'], [])
-        self.assertContains(r, 'Capitán Uno')  # su plantel
         self.assertNotContains(r, 'País 3')  # el rival del partido ajeno
         self.assertNotContains(r, 'Marcador')  # sin botones de la Mesa
+        self.assertNotContains(r, 'Capitán Uno')  # el plantel no va en la pantalla principal
+        self.assertContains(self.ir(self.capi, 'panel:capitan_jugadores'), 'Capitán Uno')  # sino en su propia página
 
     def test_capitan_sin_equipo_recibe_aviso(self):
         sin_equipo = Usuario.objects.create_user('suelto', password='x')
@@ -350,15 +351,16 @@ class CajonDelCelularTests(Datos):
         for texto in ('Partidos', 'Cambios', 'Inhabilitados'):
             self.assertIn(texto, barra)
             self.assertIn(texto, cajon)
-        for texto in ('Mi equipo', 'Competición', 'Administración'):
+        for texto in ('Mi equipo', 'Jugadores', 'Resultados', 'Competición', 'Administración'):
             self.assertNotIn(texto, cajon)
         self.assertIn('mesa', cajon)
         self.assertIn('Mesa de Control', cajon)  # quién está dentro y con qué rol
 
     def test_el_capitan_ve_los_suyos(self):
-        _, _, cajon = self.cajon(self.capi)
-        for texto in ('Mi equipo', 'Competición'):
+        _, barra, cajon = self.cajon(self.capi)
+        for texto in ('Mi equipo', 'Jugadores', 'Resultados', 'Competición'):  # los mismos en la barra y en el cajón
             self.assertIn(texto, cajon)
+            self.assertIn(texto, barra)
         for texto in ('Cambios', 'Inhabilitados', 'Administración'):
             self.assertNotIn(texto, cajon)
 

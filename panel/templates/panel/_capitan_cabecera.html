@@ -1,0 +1,11 @@
+{# Cabecera de las páginas del capitán: su equipo y, si capitanea varios, las pestañas para cambiar (el enlace `?equipo=` es relativo: se queda en la misma página). Recibe: equipo, equipos. #}
+<div class="lamina-cabecera">
+    {% if equipo.pais.bandera_url %}<img class="bandera" src="{{ equipo.pais.bandera_url }}" alt="">{% endif %}
+    <h1>{{ equipo.pais }}</h1>
+    <p class="subtitulo">{{ equipo.ciclo }} · {{ equipo.disciplina.nombre }} {{ equipo.get_genero_display|lower }}</p>
+    {% if equipos|length > 1 %}
+    <nav class="pestanas" aria-label="Mis equipos">
+      {% for e in equipos %}<a href="?equipo={{ e.id }}"{% if e == equipo %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>

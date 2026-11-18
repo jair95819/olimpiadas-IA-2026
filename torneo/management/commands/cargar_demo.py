@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from torneo import reglas
-from torneo.models import Ciclo, Disciplina, Equipo, FaseGrupo, Pais, Partido
+from torneo.models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
 
 # Cada país es un ciclo, el mismo en todos los deportes.
 CICLO_DE = {
@@ -20,9 +20,49 @@ def futbol(a, b, incidencias=()):
     return {'goles_a': a, 'goles_b': b, 'incidencias': list(incidencias)}
 
 
-def voley(parciales, fase='grupo'):
+NOMBRES = ['Carlos', 'Luis', 'Juan', 'Diego', 'Mateo', 'Andrés', 'Sergio', 'Pablo', 'Iván', 'Bruno', 'Hugo', 'Marco', 'Rafael', 'Tomás', 'Álvaro']
+APELLIDOS = ['Pérez', 'Gómez', 'Silva', 'Rojas', 'Díaz', 'Torres', 'Vargas', 'Ramos', 'Castro', 'Mendoza', 'Flores', 'Cruz', 'Reyes', 'Salas', 'Paredes']
+
+
+def plantel(equipo, semilla, cuantos=15):
+    """Jugadores con dorsal 1, 2, 3… y nombres que no se repiten dentro del equipo; `semilla` los distingue de otros equipos."""
+    return [
+        Jugador.objects.create(
+            equipo=equipo, dorsal=n, nombre=f'{NOMBRES[(n + semilla) % 15]} {APELLIDOS[(n * 4 + semilla) % 15]}',
+        )
+        for n in range(1, cuantos + 1)
+    ]
+
+
+def alinear(partido, *planteles, titulares=11):
+    """Los primeros `titulares` de cada plantel (11 en fútbol, 6 en vóley) salen a jugar; el resto, suplentes."""
+    for jugadores in planteles:
+        for n, j in enumerate(jugadores):
+            Alineacion.objects.create(partido=partido, jugador=j, titular=n < titulares)
+
+
+def registrar(partido, detalle):
+    """Las incidencias nombran a jugadores de la alineación, así que el detalle se guarda después de alinear."""
+    partido.detalle = detalle
+    partido.save()
+
+
+def voley(parciales, fase='grupo', incidencias=()):
     r = reglas.resumen_voley(parciales, fase)
-    return {'set_actual': r['set_actual'], 'sets_a': r['sets_a'], 'sets_b': r['sets_b'], 'parciales': parciales}
+    return {
+        'set_actual': r['set_actual'], 'sets_a': r['sets_a'], 'sets_b': r['sets_b'],
+        'parciales': parciales, 'incidencias': list(incidencias),
+    }
+
+
+def en_set(n, puntos_a, puntos_b, equipo, tipo, jugador=None, entra=None):
+    """Incidencia de vóley: el set y el marcador de ese set en ese momento."""
+    i = {'equipo': equipo, 'tipo': tipo, 'set': n, 'puntos_a': puntos_a, 'puntos_b': puntos_b}
+    if jugador is not None:
+        i['jugador'] = jugador.id
+    if entra is not None:
+        i['entra'] = entra.id
+    return i
 
 
 def sets(*puntos):
@@ -67,10 +107,19 @@ class Command(BaseCommand):
         fase(fut, 'masculino', 'Final', 'eliminatoria')
         br, ar, fr, mx = equipos(fut, 'masculino', 'Brasil', 'Argentina', 'Francia', 'México')
         pe, ch, es, jp = equipos(fut, 'masculino', 'Perú', 'Chile', 'España', 'Japón')
-        partido(grupo_a, br, ar, -30, 'finalizado', futbol(2, 1, [
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': 'Carlos Pérez'},
-            {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45, 'jugador': 'Luis Gómez'},
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': 'Juan Silva'},
+        # Con alineación: goles, tarjetas y cambios nombran a jugadores (el suplente que entra a los 70' anota el segundo gol;
+        # el expulsado ya tenía amarilla).
+        partido_alineado = partido(grupo_a, br, ar, -30, 'finalizado', futbol(0, 0))
+        jug_br, jug_ar = plantel(br, 0), plantel(ar, 5)
+        alinear(partido_alineado, jug_br, jug_ar)
+        registrar(partido_alineado, futbol(2, 1, [
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': jug_br[9].id},
+            {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 31, 'jugador': jug_ar[3].id},
+            {'equipo': 'B', 'tipo': 'CAMBIO', 'minuto': 46, 'jugador': jug_ar[9].id, 'entra': jug_ar[11].id},
+            {'equipo': 'B', 'tipo': 'PENAL', 'minuto': 52, 'jugador': jug_ar[8].id},
+            {'equipo': 'B', 'tipo': 'ROJA', 'minuto': 67, 'jugador': jug_ar[3].id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 70, 'jugador': jug_br[8].id, 'entra': jug_br[13].id},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': jug_br[13].id},
         ]))
         partido(grupo_a, fr, mx, -29, 'finalizado', futbol(1, 1))
         partido(grupo_a, ar, fr, -26, 'finalizado', {'walkover': 'A', 'notas_arbitro': 'Francia no llegó a la hora programada.'})
@@ -79,7 +128,14 @@ class Command(BaseCommand):
         partido(grupo_a, br, fr, -23, 'finalizado', futbol(2, 0))
         partido(grupo_b, pe, ch, -22, 'finalizado', futbol(1, 0))
         partido(grupo_b, es, jp, -21, 'finalizado', futbol(2, 2))
-        partido(grupo_b, pe, es, -2, 'en_vivo', futbol(0, 1, [{'equipo': 'B', 'tipo': 'GOL', 'minuto': 31, 'jugador': 'Kylian Díaz'}]))
+        en_vivo = partido(grupo_b, pe, es, -2, 'en_vivo', futbol(0, 0))
+        jug_pe, jug_es = plantel(pe, 2), plantel(es, 9)
+        alinear(en_vivo, jug_pe, jug_es)
+        registrar(en_vivo, futbol(0, 1, [
+            {'equipo': 'B', 'tipo': 'GOL', 'minuto': 31, 'jugador': jug_es[10].id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 35, 'jugador': jug_pe[6].id, 'entra': jug_pe[12].id},
+            {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 40, 'jugador': jug_pe[5].id},
+        ]))
         partido(grupo_b, ch, jp, 3, 'programado', futbol(0, 0))
         partido(grupo_b, pe, jp, 27, 'programado', futbol(0, 0))
         partido(grupo_b, ch, es, 28, 'programado', futbol(0, 0))
@@ -101,8 +157,30 @@ class Command(BaseCommand):
         partido(todos, ma_v, es_v, -23, 'finalizado', voley(sets((10, 20), (12, 20))))
         partido(todos, ma_v, jp_v, -22, 'finalizado', voley(sets((8, 20), (14, 20))))
         partido(todos, ma_v, it_v, -21, 'finalizado', voley(sets((20, 17), (14, 20), (9, 15))))
-        partido(semi, es_v, ma_v, -5, 'finalizado', voley(sets((25, 15), (25, 20)), 'eliminatoria'))
-        partido(semi, jp_v, it_v, -1, 'en_vivo', voley(sets((25, 22), (10, 8)), 'eliminatoria'))
+        # Con alineación (6 titulares y 6 suplentes) e incidencias: en vóley el «cuándo» es el set y el marcador de ese set.
+        # A es España y B Marruecos: Marruecos pide tiempo yendo abajo, cambia y recibe una amarilla; España ve una roja (punto rival)
+        # y un marroquí queda descalificado. En el partido en vivo, un japonés es expulsado del set.
+        semi_ya = partido(semi, es_v, ma_v, -5, 'finalizado', voley(sets((25, 15), (25, 20)), 'eliminatoria'))
+        jug_es_v, jug_ma_v = plantel(es_v, 3, 12), plantel(ma_v, 7, 12)
+        alinear(semi_ya, jug_es_v, jug_ma_v, titulares=6)
+        registrar(semi_ya, voley(sets((25, 15), (25, 20)), 'eliminatoria', [
+            en_set(1, 12, 6, 'B', 'TIEMPO'),
+            en_set(1, 14, 7, 'B', 'CAMBIO', jug_ma_v[3], jug_ma_v[8]),
+            en_set(1, 18, 9, 'B', 'AMARILLA', jug_ma_v[4]),
+            en_set(2, 14, 12, 'A', 'ROJA', jug_es_v[2]),
+            en_set(2, 18, 15, 'B', 'DESCALIFICACION', jug_ma_v[5]),
+            en_set(2, 20, 17, 'A', 'CAMBIO', jug_es_v[5], jug_es_v[9]),
+        ]))
+        semi_vivo = partido(semi, jp_v, it_v, -1, 'en_vivo', voley(sets((25, 22), (10, 8)), 'eliminatoria'))
+        jug_jp_v, jug_it_v = plantel(jp_v, 1, 12), plantel(it_v, 11, 12)
+        alinear(semi_vivo, jug_jp_v, jug_it_v, titulares=6)
+        registrar(semi_vivo, voley(sets((25, 22), (10, 8)), 'eliminatoria', [
+            en_set(1, 18, 14, 'B', 'TIEMPO'),
+            en_set(1, 20, 17, 'A', 'CAMBIO', jug_jp_v[1], jug_jp_v[7]),
+            en_set(2, 6, 5, 'B', 'AMARILLA', jug_it_v[1]),
+            en_set(2, 8, 8, 'A', 'EXPULSION', jug_jp_v[2]),
+            en_set(2, 9, 8, 'B', 'CAMBIO', jug_it_v[5], jug_it_v[10]),
+        ]))
 
         self.stdout.write(self.style.SUCCESS(
             f'Demo cargada: {Equipo.objects.count()} equipos y {Partido.objects.count()} partidos.'

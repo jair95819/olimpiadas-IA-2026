@@ -29,18 +29,19 @@
     {% endfor %}
   </fieldset>
 
+  {% for lista, filas in marcador.listas %}
   <div class="module">
-    <h2>{{ marcador.deporte.titulo }}</h2>
-    {{ marcador.filas.management_form }}
-    {{ marcador.filas.non_form_errors }}
+    <h2>{{ lista.titulo }}</h2>
+    {{ filas.management_form }}
+    {{ filas.non_form_errors }}
     <table style="width:100%">
       <thead>
         <tr>
-          {% for campo in marcador.filas.empty_form.visible_fields %}<th>{{ campo.label }}</th>{% endfor %}
+          {% for campo in filas.empty_form.visible_fields %}<th>{{ campo.label }}</th>{% endfor %}
         </tr>
       </thead>
       <tbody>
-        {% for fila in marcador.filas %}
+        {% for fila in filas %}
         <tr>
           {% for campo in fila.visible_fields %}
             <td>{{ campo.errors }}{{ campo }}</td>
@@ -49,9 +50,21 @@
         {% endfor %}
       </tbody>
     </table>
-    {% if marcador.ayuda %}<p class="help">{{ marcador.ayuda }}</p>{% endif %}
+    {% if lista.clave == 'parciales' and marcador.ayuda %}<p class="help">{{ marcador.ayuda }}</p>{% endif %}
+    {% if lista.clave == 'incidencias' %}
+      <p class="help">
+        {% if marcador.convocados %}
+          Los jugadores salen de la <a href="{% url 'admin:torneo_partido_alineacion' original.pk %}">alineación</a>;
+          sin jugador, la incidencia queda anónima. En un cambio, «Jugador» es el que sale y «Entra» el que entra.
+        {% else %}
+          Para nombrar jugadores en una incidencia, registra primero la <a href="{% url 'admin:torneo_partido_alineacion' original.pk %}">alineación</a>.
+        {% endif %}
+        {% if marcador.cuando_ayuda %}{{ marcador.cuando_ayuda }}{% endif %}
+      </p>
+    {% endif %}
     <p class="help">Hay filas vacías al final: llénalas y guarda para añadir más.</p>
   </div>
+  {% endfor %}
 
   <fieldset class="module aligned">
     <h2>Casos especiales</h2>

@@ -1,0 +1,32 @@
+import { AutoRefresh } from '@/components/AutoRefresh'
+import { PartidoCard } from '@/components/PartidoCard'
+import { api } from '@/lib/api'
+import { ordenFase } from '@/lib/llaves'
+
+export default async function Fixture({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
+  const { disciplina, genero } = await params
+  const [partidos, fases] = await Promise.all([
+    api.partidos({ disciplina, genero }),
+    api.fases({ disciplina, genero }),
+  ])
+  // Grupos primero, luego semifinal y final; dentro de cada etapa se conserva el orden de la API.
+  const orden = [...fases].sort((a, b) => ordenFase(a) - ordenFase(b))
+  const secciones = orden
+    .map((fase) => ({ fase, partidos: partidos.filter((p) => p.fase_grupo.id === fase.id) }))
+    .filter((s) => s.partidos.length)
+
+  if (!secciones.length) return <p className="vacio">Aún no hay partidos en esta categoría.</p>
+  return (
+    <>
+      <div className="grupos">
+        {secciones.map(({ fase, partidos }) => (
+          <section key={fase.id} className="grupo">
+            <h2>{fase.nombre}</h2>
+            <div className="partidos">{partidos.map((p) => <PartidoCard key={p.id} partido={p} />)}</div>
+          </section>
+        ))}
+      </div>
+      <AutoRefresh />
+    </>
+  )
+}

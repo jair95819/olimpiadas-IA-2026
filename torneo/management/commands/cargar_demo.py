@@ -135,13 +135,13 @@ class Command(BaseCommand):
         jug_br, jug_ar = plantel(br, 0), plantel(ar, 5)
         alinear(partido_alineado, jug_br, jug_ar)
         registrar(partido_alineado, futbol(2, 1, [
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': jug_br[9].id, 'asistencia': jug_br[7].id},
-            {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 31, 'jugador': jug_ar[3].id},
-            {'equipo': 'B', 'tipo': 'CAMBIO', 'minuto': 46, 'jugador': jug_ar[9].id, 'entra': jug_ar[11].id},
-            {'equipo': 'B', 'tipo': 'PENAL', 'minuto': 52, 'jugador': jug_ar[8].id},
-            {'equipo': 'B', 'tipo': 'ROJA', 'minuto': 67, 'jugador': jug_ar[3].id},
-            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 70, 'jugador': jug_br[8].id, 'entra': jug_br[13].id},
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': jug_br[13].id, 'asistencia': jug_br[10].id},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': jug_br[9].id, 'asistencia': jug_br[7].id},
+            {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 9, 'jugador': jug_ar[3].id},
+            {'equipo': 'B', 'tipo': 'CAMBIO', 'minuto': 16, 'jugador': jug_ar[9].id, 'entra': jug_ar[11].id},
+            {'equipo': 'B', 'tipo': 'PENAL', 'minuto': 18, 'jugador': jug_ar[8].id},
+            {'equipo': 'B', 'tipo': 'ROJA', 'minuto': 22, 'jugador': jug_ar[3].id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 24, 'jugador': jug_br[8].id, 'entra': jug_br[13].id},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 30, 'adicional': 2, 'jugador': jug_br[13].id, 'asistencia': jug_br[10].id},
         ]))
         verificar_ambos(partido_alineado)
         Jugador.objects.filter(pk=jug_ar[14].pk).update(habilitado=False)  # un lesionado, para la lista de inhabilitados
@@ -155,11 +155,20 @@ class Command(BaseCommand):
         en_vivo = partido(grupo_b, pe, es, -2, 'en_vivo', futbol(0, 0))
         jug_pe, jug_es = plantel(pe, 2), plantel(es, 9)
         alinear(en_vivo, jug_pe, jug_es)
-        registrar(en_vivo, futbol(0, 1, [
-            {'equipo': 'B', 'tipo': 'GOL', 'minuto': 31, 'jugador': jug_es[10].id, 'asistencia': jug_es[8].id},
-            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 35, 'jugador': jug_pe[6].id, 'entra': jug_pe[12].id},
-            {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 40, 'jugador': jug_pe[5].id},
-        ]))
+        # Reloj corriendo: el primer tiempo duró 15 minutos y el segundo empezó hace 3 (va por el 19'); si la demo se deja
+        # abierta, pasa a tiempo adicional (30+1', 30+2'…) hasta que la Mesa lo finalice.
+        inicio = timezone.now() - timedelta(minutes=19)
+        registrar(en_vivo, {
+            **futbol(0, 1, [
+                {'equipo': 'B', 'tipo': 'GOL', 'minuto': 9, 'jugador': jug_es[10].id, 'asistencia': jug_es[8].id},
+                {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 14, 'jugador': jug_pe[6].id, 'entra': jug_pe[12].id},
+                {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 17, 'jugador': jug_pe[5].id},
+            ]),
+            'reloj': {
+                'inicio_1t': inicio.isoformat(), 'fin_1t': (inicio + timedelta(minutes=15)).isoformat(),
+                'inicio_2t': (inicio + timedelta(minutes=16)).isoformat(), 'fin': None, 'adicional_1t': 0, 'adicional_2t': 2,
+            },
+        })
         verificar_ambos(en_vivo)
         # Perú (el capitán de la demo) envía un cambio: la Mesa lo ve en su buzón y lo registra con su minuto.
         CambioEnviado.objects.create(partido=en_vivo, equipo=pe, sale=jug_pe[2], entra=jug_pe[13])

@@ -8,9 +8,11 @@ por `Partido.save()`, que lo valida igual que cualquier otra vía.
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import formset_factory
+from django.utils import timezone
 
 from . import detalle as dj
 from . import reglas
+from . import reloj as reloj_futbol
 from .models import Partido
 
 
@@ -31,7 +33,10 @@ class FilaForm(forms.Form):
             self.fields['equipo'].choices = [EN_BLANCO, *lados]
 
 
-ETIQUETAS = {'EXPULSION': 'Expulsión', 'DESCALIFICACION': 'Descalificación', 'TIEMPO': 'Tiempo muerto'}
+ETIQUETAS = {
+    'EXPULSION': 'Expulsión', 'DESCALIFICACION': 'Descalificación', 'TIEMPO': 'Tiempo muerto',
+    'PENAL': 'Gol de penal', 'PENAL_SANCIONADO': 'Penal', 'ANULACION': 'Anulación',
+}
 
 
 class IncidenciaForm(FilaForm):
@@ -76,11 +81,20 @@ class IncidenciaForm(FilaForm):
 
 
 class IncidenciaFutbolForm(IncidenciaForm):
-    tipos = dj.INCIDENCIAS_FUTBOL
-    minuto = entero('Minuto', 0, 150)
+    tipos = dj.TIPOS_FUTBOL
+    # Al registrar con los botones el minuto sale del reloj; aquí se corrige a mano (dos tiempos de 15; lo que pase del 15 o del
+    # 30 es tiempo adicional).
+    minuto = entero('Minuto', 0, reloj_futbol.MINUTOS_DE_PARTIDO)
+    adicional = forms.IntegerField(
+        label='Adicional (solo pasado el 15 o el 30)', min_value=1, max_value=reloj_futbol.MAX_ADICIONAL, required=False,
+    )
     # Solo en un gol: quien dio el pase. Alimenta la tabla de asistencias.
     asistencia = forms.TypedChoiceField(label='Asistencia (solo en un gol)', choices=[], required=False, coerce=int, empty_value=None)
-    field_order = ['equipo', 'tipo', 'minuto', 'jugador', 'entra', 'asistencia']
+    # Anular con los botones deja la incidencia marcada y anota una ANULACION; aquí se pueden corregir a mano (no se pierden al guardar).
+    anulada = forms.BooleanField(label='Anulada', required=False)
+    anula = forms.ChoiceField(label='Anula (solo en una anulación)', choices=[('', '———'), *((t, ETIQUETAS.get(t, t.capitalize())) for t in dj.INCIDENCIAS_FUTBOL)], required=False)
+    razon = forms.ChoiceField(label='Razón (solo en una anulación)', choices=[('', '———'), *dj.RAZONES_ANULACION.items()], required=False)
+    field_order = ['equipo', 'tipo', 'minuto', 'adicional', 'jugador', 'entra', 'asistencia', 'anulada', 'anula', 'razon']
 
 
 class IncidenciaVoleyForm(IncidenciaForm):
@@ -116,7 +130,7 @@ class Lista:
         self.formset = formset_factory(fila, extra=2, can_delete=True)
 
     def armar(self, filas):
-        filas = [{k: v for k, v in f.items() if v not in ('', None)} for f in filas]
+        filas = [{k: v for k, v in f.items() if v not in ('', None) and v is not False} for f in filas]  # sin vacíos ni casillas sin marcar (el 0 sí cuenta)
         return sorted(filas, key=self.ordenar)
 
 
@@ -141,7 +155,7 @@ class Voley(Deporte):
 
 DEPORTES = {
     'futbol': Deporte(FutbolForm, [
-        Lista('incidencias', IncidenciaFutbolForm, 'Incidencias', 'f', ordenar=lambda f: f['minuto']),
+        Lista('incidencias', IncidenciaFutbolForm, 'Incidencias', 'f', ordenar=lambda f: (f['minuto'], f.get('adicional', 0))),
     ]),
     'voley': Voley(VoleyForm, [
         Lista('parciales', ParcialForm, 'Parciales por set', 'f', ordenar=lambda f: f['set']),
@@ -244,6 +258,13 @@ class Marcador:
                 for mensaje in e.messages:
                     self.general.add_error(None, mensaje)
                 return False
+            if self.partido.tipo_deporte == 'futbol':
+                # El reloj no se edita aquí: se conserva, ajustado al estado que se eligió (en vivo lo tiene corriendo, finalizado
+                # detenido, programado ninguno).
+                antes = None if dj.es_walkover(self.partido.detalle) else self.partido.detalle.get('reloj')
+                marcas = reloj_futbol.alinear(antes, g['estado'], timezone.now())
+                if marcas:
+                    detalle['reloj'] = marcas
 
         p = self.partido
         p.estado, p.detalle = g['estado'], detalle

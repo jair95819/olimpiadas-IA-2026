@@ -1,5 +1,6 @@
 """Operaciones de la Mesa de Control sobre un partido: iniciar, anotar goles e incidencias con un botón, sumar puntos
-de vóley, finalizar, validar a los jugadores escaneando su DNI o código y registrar los cambios que envían los capitanes.
+de vóley, llevar el reloj de fútbol (dos tiempos de 15 minutos, `torneo/reloj.py`), finalizar, validar a los jugadores
+escaneando su DNI o código y registrar los cambios que envían los capitanes.
 
 Cada operación arma el nuevo `detalle` a partir del actual y lo guarda con `Partido.save()`, que lo valida igual que
 cualquier otra vía (formas del JSON, reglas de vóley, jugadores en la alineación…). Si algo falla lanza
@@ -16,6 +17,7 @@ from django.utils import timezone
 
 from . import detalle as dj
 from . import reglas
+from . import reloj as reloj_futbol
 from .models import Alineacion, CambioEnviado, Jugador, Partido, VerificacionAlineacion
 
 GOLES = ('GOL', 'PENAL')  # suman al equipo que los hace; el AUTOGOL suma al rival
@@ -33,31 +35,80 @@ def _en_vivo(partido):
         raise ValidationError('Este partido se resolvió por walkover: se corrige en «Edición completa».')
 
 
-def iniciar(partido):
+def _con_reloj(partido, cambiar):
+    """Aplica `cambiar(reloj)` al reloj del partido de fútbol y deja el resultado en su `detalle` (sin guardar)."""
+    d = deepcopy(partido.detalle)
+    d['reloj'] = cambiar(d['reloj'])
+    partido.detalle = d
+
+
+def iniciar(partido, ahora=None):
+    """Pone el partido en vivo. En fútbol, empieza a correr el primer tiempo."""
     if partido.estado != Partido.Estado.PROGRAMADO:
         raise ValidationError('Solo un partido programado se puede iniciar.')
     partido.estado = Partido.Estado.EN_VIVO
+    if partido.tipo_deporte == 'futbol':
+        d = deepcopy(partido.detalle) or dj.plantilla('futbol')
+        d['reloj'] = reloj_futbol.nuevo(ahora or timezone.now())
+        partido.detalle = d
     partido.save()
 
 
-def finalizar(partido, desempate=None):
-    """Termina el partido. `desempate` ('A' o 'B') solo cuenta si el resultado queda empatado (penales en eliminatoria)."""
+def finalizar(partido, desempate=None, ahora=None):
+    """Termina el partido (y detiene el reloj, en fútbol). `desempate` ('A' o 'B') solo cuenta si el resultado queda empatado
+    (penales en eliminatoria)."""
     if partido.estado != Partido.Estado.EN_VIVO:
         raise ValidationError('Solo un partido en vivo se puede finalizar.')
     partido.estado = Partido.Estado.FINALIZADO
     partido.ganador = None  # se completa solo si el resultado decide
     if desempate in dj.LADOS and not dj.es_walkover(partido.detalle) and dj.lado_ganador(partido.tipo_deporte, partido.detalle) is None:
         partido.ganador = partido._equipo_del_lado(desempate)
+    if partido.tipo_deporte == 'futbol' and partido.detalle.get('reloj'):
+        _con_reloj(partido, lambda r: reloj_futbol.finalizar(r, ahora or timezone.now()))
     partido.save()
 
 
-def reabrir(partido):
+def reabrir(partido, ahora=None):
     if partido.estado != Partido.Estado.FINALIZADO:
         raise ValidationError('Solo un partido finalizado se puede reabrir.')
     if dj.es_walkover(partido.detalle):
         raise ValidationError('Un walkover se corrige en «Edición completa».')
     partido.estado = Partido.Estado.EN_VIVO
     partido.ganador = None
+    if partido.tipo_deporte == 'futbol' and partido.detalle.get('reloj'):
+        _con_reloj(partido, lambda r: reloj_futbol.reanudar(r, ahora or timezone.now()))
+    partido.save()
+
+
+# --- reloj de fútbol -------------------------------------------------------
+
+def _reloj_en_vivo(partido):
+    """El reloj solo se toca con un partido de fútbol en vivo que lo tenga."""
+    _en_vivo(partido)
+    if partido.tipo_deporte != 'futbol':
+        raise ValidationError('El reloj es de fútbol: el vóley se juega por sets.')
+    if not partido.detalle.get('reloj'):
+        raise ValidationError('Este partido no tiene reloj: se corrige en «Edición completa».')
+
+
+def finalizar_primer_tiempo(partido, ahora=None):
+    _reloj_en_vivo(partido)
+    _con_reloj(partido, lambda r: reloj_futbol.finalizar_primer_tiempo(r, ahora or timezone.now()))
+    partido.save()
+
+
+def iniciar_segundo_tiempo(partido, ahora=None):
+    _reloj_en_vivo(partido)
+    _con_reloj(partido, lambda r: reloj_futbol.iniciar_segundo_tiempo(r, ahora or timezone.now()))
+    partido.save()
+
+
+def tiempo_adicional(partido, tiempo, delta):
+    """Sube o baja un minuto el tiempo adicional que anunció el árbitro para el tiempo 1 o 2."""
+    _reloj_en_vivo(partido)
+    if tiempo not in (1, 2):
+        raise ValidationError('Elige el tiempo (1 o 2).')
+    _con_reloj(partido, lambda r: reloj_futbol.con_adicional(r, tiempo, r[f'adicional_{tiempo}t'] + delta))
     partido.save()
 
 
@@ -78,23 +129,53 @@ def set_en_juego(detalle, fase_tipo):
     return ultimo['set'], ultimo['puntos_a'], ultimo['puntos_b']
 
 
-def ultimo_minuto(detalle):
-    """El minuto de la última incidencia de fútbol (0 si no hay): sirve de valor inicial al anotar la siguiente."""
-    if dj.es_walkover(detalle):
-        return 0
-    return max((i['minuto'] for i in detalle.get('incidencias', ()) if 'minuto' in i), default=0)
-
-
 def _orden(i):
-    return (i['set'], i['puntos_a'] + i['puntos_b']) if 'set' in i else (i['minuto'],)
+    return (i['set'], i['puntos_a'] + i['puntos_b']) if 'set' in i else (i['minuto'], i.get('adicional', 0))
 
 
-def agregar_incidencia(partido, lado, tipo, jugador=None, entra=None, asistencia=None, minuto=None):
-    """Anota una incidencia. En fútbol los goles (y el autogol, al rival) suben el marcador; en vóley el set y el
-    marcador del set salen de los puntos ya jugados."""
+def _minuto_del_reloj(d, ahora=None):
+    """{'minuto': 8} o {'minuto': 15, 'adicional': 2}: el momento del reloj del detalle `d` para una incidencia nueva."""
+    if not d.get('reloj'):
+        raise ValidationError('Este partido no tiene reloj, así que no hay minuto que anotar: se corrige en «Edición completa».')
+    minuto, adicional = reloj_futbol.minuto(d['reloj'], ahora or timezone.now())
+    return {'minuto': minuto, **({'adicional': adicional} if adicional else {})}
+
+
+# Quien anota (gol, gol de penal o autogol) o da la asistencia tiene que estar en la cancha; un suplente que no ha entrado
+# solo puede ser amonestado (tarjetas) o entrar con un cambio.
+SOLO_EN_CANCHA = ('GOL', 'PENAL', 'AUTOGOL')
+
+
+def _validar_quien_juega(partido, lado, tipo, jugador, asistencia):
+    cancha, _ = cancha_y_banca(partido, partido._equipo_del_lado(lado))
+    en_cancha = {j.id for j in cancha}
+    if any(quien is not None and quien not in en_cancha for quien in (jugador, asistencia)):
+        raise ValidationError(
+            'Solo un jugador que está en la cancha puede anotar o dar la asistencia: un suplente que no ha entrado solo puede ser amonestado.'
+        )
+
+
+def _validar_cambio(partido, lado, sale, entra):
+    """Un cambio saca a alguien que está en la cancha y mete a un suplente disponible (de la banca; en fútbol, que no haya
+    salido ya). Se mira con los cambios ya registrados."""
+    cancha, banca = cancha_y_banca(partido, partido._equipo_del_lado(lado))
+    if sale not in {j.id for j in cancha}:
+        raise ValidationError('Solo puede salir un jugador que está en la cancha.')
+    if entra not in {j.id for j in banca}:
+        raise ValidationError('Solo puede entrar un suplente disponible: uno de la banca que no haya jugado ya (en fútbol, quien salió no vuelve).')
+
+
+def agregar_incidencia(partido, lado, tipo, jugador=None, entra=None, asistencia=None, minuto=None, ahora=None):
+    """Anota una incidencia. En fútbol los goles (y el autogol, al rival) suben el marcador y el minuto sale del reloj del
+    partido (con su tiempo adicional, si cayó ahí); `minuto` solo se pasa para fijarlo a mano. En vóley el set y el marcador
+    del set salen de los puntos ya jugados."""
     _en_vivo(partido)
     if lado not in dj.LADOS:
         raise ValidationError('Elige el equipo.')
+    if tipo == 'CAMBIO' and jugador is not None and entra is not None:
+        _validar_cambio(partido, lado, jugador, entra)  # si falta alguno, avisa la validación del detalle
+    elif tipo in SOLO_EN_CANCHA:
+        _validar_quien_juega(partido, lado, tipo, jugador, asistencia)
     d = deepcopy(partido.detalle)
     i = {'equipo': lado, 'tipo': tipo}
     for clave, valor in (('jugador', jugador), ('entra', entra), ('asistencia', asistencia)):
@@ -102,9 +183,7 @@ def agregar_incidencia(partido, lado, tipo, jugador=None, entra=None, asistencia
             i[clave] = valor
 
     if partido.tipo_deporte == 'futbol':
-        if minuto is None:
-            raise ValidationError('Indica el minuto.')
-        i['minuto'] = minuto
+        i.update({'minuto': minuto} if minuto is not None else _minuto_del_reloj(d, ahora))
         if tipo in GOLES:
             d[f'goles_{lado.lower()}'] += 1
         elif tipo == 'AUTOGOL':
@@ -121,13 +200,12 @@ def agregar_incidencia(partido, lado, tipo, jugador=None, entra=None, asistencia
 
 def token_de(i, indice):
     """Identifica una incidencia para quitarla: su lugar en la lista más su contenido, por si la lista cambió entre tanto."""
-    cuando = i['minuto'] if 'minuto' in i else f'{i["set"]}-{i["puntos_a"]}-{i["puntos_b"]}'
+    cuando = reloj_futbol.texto_de(i['minuto'], i.get('adicional', 0)) if 'minuto' in i else f'{i["set"]}-{i["puntos_a"]}-{i["puntos_b"]}'
     return f'{indice}:{i["equipo"]}:{i["tipo"]}:{cuando}'
 
 
-def quitar_incidencia(partido, token):
-    _en_vivo(partido)
-    d = deepcopy(partido.detalle)
+def _incidencia_del_token(d, token):
+    """(índice, incidencia) a la que apunta el token, o ValidationError si la lista cambió entre tanto."""
     try:
         indice = int(token.split(':', 1)[0])
         i = d['incidencias'][indice]
@@ -135,14 +213,54 @@ def quitar_incidencia(partido, token):
             raise ValueError
     except (ValueError, IndexError, AttributeError):
         raise ValidationError('La lista de incidencias cambió: recarga la página e inténtalo de nuevo.')
-    del d['incidencias'][indice]
+    return indice, i
+
+
+def _goles_que_suma(i):
+    """La clave del marcador a la que suma una incidencia de fútbol (el autogol, al rival), o None si no suma."""
+    if i['tipo'] in GOLES:
+        return f'goles_{i["equipo"].lower()}'
+    return f'goles_{OTRO[i["equipo"]].lower()}' if i['tipo'] == 'AUTOGOL' else None
+
+
+def quitar_incidencia(partido, token):
+    """Borra una incidencia de vóley. En fútbol las incidencias no se borran: se anulan (`anular_incidencia`)."""
+    _en_vivo(partido)
     if partido.tipo_deporte == 'futbol':
-        # Un gol quitado baja el marcador (sin pasar de 0, por si el marcador se ajustó a mano).
-        clave = f'goles_{i["equipo"].lower()}' if i['tipo'] in GOLES else f'goles_{OTRO[i["equipo"]].lower()}' if i['tipo'] == 'AUTOGOL' else None
-        if clave:
-            d[clave] = max(0, d[clave] - 1)
+        raise ValidationError('En fútbol una incidencia no se borra: se anula, y queda anotada como anulada.')
+    d = deepcopy(partido.detalle)
+    indice, _ = _incidencia_del_token(d, token)
+    del d['incidencias'][indice]
     partido.detalle = d
     partido.save()
+
+
+def anular_incidencia(partido, token, razon=None, ahora=None):
+    """Anula una incidencia de fútbol: queda marcada `anulada` (se ve tachada) y se anota una incidencia nueva
+    («Gol anulado», «Tarjeta amarilla anulada»…) en el minuto del reloj, con la razón si se dio. Un gol anulado baja el
+    marcador y deja de contar en las estadísticas. Devuelve la anulación anotada."""
+    _en_vivo(partido)
+    if partido.tipo_deporte != 'futbol':
+        raise ValidationError('Las anulaciones son de fútbol: en vóley la incidencia se quita.')
+    d = deepcopy(partido.detalle)
+    _, i = _incidencia_del_token(d, token)
+    if i['tipo'] == 'ANULACION' or i.get('anulada'):
+        raise ValidationError('Esa incidencia ya está anulada.')
+    if razon and razon not in dj.RAZONES_DE[i['tipo']]:
+        raise ValidationError('Esa razón no corresponde a lo que se anula.')
+    i['anulada'] = True
+    if (clave := _goles_que_suma(i)):
+        d[clave] = max(0, d[clave] - 1)  # sin pasar de 0, por si el marcador se ajustó a mano
+    anulacion = {'equipo': i['equipo'], 'tipo': 'ANULACION', 'anula': i['tipo'], **_minuto_del_reloj(d, ahora)}
+    if razon:
+        anulacion['razon'] = razon
+    if 'jugador' in i:
+        anulacion['jugador'] = i['jugador']
+    d['incidencias'].append(anulacion)
+    d['incidencias'].sort(key=_orden)
+    partido.detalle = d
+    partido.save()
+    return anulacion
 
 
 # --- vóley ----------------------------------------------------------------
@@ -308,14 +426,15 @@ def verificar(partido, equipo, usuario=None):
 # --- cambios enviados por los capitanes -----------------------------------
 
 @transaction.atomic
-def registrar_cambio(cambio, minuto=None):
-    """Pasa un cambio enviado a incidencia del partido (con su minuto en fútbol) y lo marca registrado."""
+def registrar_cambio(cambio, minuto=None, ahora=None):
+    """Pasa un cambio enviado a incidencia del partido y lo marca registrado. En fútbol queda en el minuto del reloj al
+    registrarlo (la Mesa lo corrige en «Edición completa» si hace falta)."""
     if cambio.estado != CambioEnviado.Estado.PENDIENTE:
         raise ValidationError('Ese cambio ya se atendió.')
     # El partido se lee de nuevo: el que cuelga del cambio puede traer un detalle viejo.
     partido = Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a', 'equipo_b').get(pk=cambio.partido_id)
     lado = 'A' if cambio.equipo_id == partido.equipo_a_id else 'B'
-    agregar_incidencia(partido, lado, 'CAMBIO', jugador=cambio.sale_id, entra=cambio.entra_id, minuto=minuto)
+    agregar_incidencia(partido, lado, 'CAMBIO', jugador=cambio.sale_id, entra=cambio.entra_id, minuto=minuto, ahora=ahora)
     cambio.estado = CambioEnviado.Estado.REGISTRADO
     cambio.save(update_fields=['estado'])
 
@@ -342,7 +461,7 @@ def cancha_y_banca(partido, equipo):
     if not dj.es_walkover(partido.detalle):
         lado = 'A' if equipo.id == partido.equipo_a_id else 'B'
         for i in partido.detalle.get('incidencias', ()):
-            if i['equipo'] == lado and i['tipo'] == 'CAMBIO':
+            if i['equipo'] == lado and i['tipo'] == 'CAMBIO' and not i.get('anulada'):
                 cancha.discard(i['jugador'])
                 cancha.add(i['entra'])
                 salieron.add(i['jugador'])

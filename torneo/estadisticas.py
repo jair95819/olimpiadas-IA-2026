@@ -1,7 +1,7 @@
 """Estadísticas de jugadores (goles, asistencias, tarjetas) sacadas de las incidencias de los partidos.
 
 No hay tabla propia: `Partido.detalle` es la fuente de verdad, así que se cuenta desde ahí. Solo cuentan las incidencias
-que nombran a un jugador; las anónimas no suman a nadie. Un AUTOGOL no es gol de quien lo comete.
+que nombran a un jugador (las anónimas y las anuladas no suman a nadie). Un AUTOGOL no es gol de quien lo comete.
 """
 
 from collections import Counter
@@ -25,6 +25,8 @@ def contadas(detalle):
     if dj.es_walkover(detalle):
         return
     for incidencia in detalle.get('incidencias', ()):
+        if incidencia.get('anulada'):
+            continue
         for nombre, (clave, tipos) in TABLAS.items():
             if incidencia['tipo'] in tipos and clave in incidencia:
                 yield nombre, incidencia[clave]
@@ -83,7 +85,7 @@ def resumen_de_plantel(equipo):
     for partido in partidos:
         if dj.es_walkover(partido.detalle):
             continue
-        entraron = {i['entra'] for i in partido.detalle.get('incidencias', ()) if i['tipo'] == 'CAMBIO'}
+        entraron = {i['entra'] for i in partido.detalle.get('incidencias', ()) if i['tipo'] == 'CAMBIO' and not i.get('anulada')}
         for a in partido.alineacion.all():
             if a.jugador_id in resumen and (a.titular or a.jugador_id in entraron):
                 resumen[a.jugador_id]['partidos'] += 1

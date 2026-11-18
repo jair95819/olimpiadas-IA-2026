@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
 from django.test import SimpleTestCase, TestCase
@@ -11,8 +13,8 @@ FUTBOL = {
     'goles_a': 2, 'goles_b': 1,
     'incidencias': [
         {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14},
-        {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45},
-        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89},
+        {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 12},
+        {'equipo': 'A', 'tipo': 'GOL', 'minuto': 29},
     ],
 }
 VOLEY = {
@@ -82,7 +84,7 @@ class DetalleTests(SimpleTestCase):
         self.assertEqual(dj.jugadores_en_incidencias(WALKOVER), set())
 
     def test_cambio_lleva_al_que_sale_y_al_que_entra(self):
-        cambio = {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': 4, 'entra': 9}
+        cambio = {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': 4, 'entra': 9}
         dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [cambio]})
         self.assertEqual(dj.jugadores_en_incidencias({**FUTBOL, 'incidencias': [cambio]}), {4, 9})
         malos = [
@@ -385,15 +387,65 @@ class MarcadorAdminTests(TestCase):
         r = self.client.post(url, self.datos(
             cabecera={'goles_a': 2, 'goles_b': 1},
             filas=[
-                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': ''},
-                {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 45, 'jugador': ''},
+                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 29, 'jugador': ''},
+                {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 12, 'jugador': ''},
             ],
         ))
         self.assertEqual(r.status_code, 302)
         p.refresh_from_db()
         self.assertEqual(p.detalle['goles_a'], 2)
-        self.assertEqual([i['minuto'] for i in p.detalle['incidencias']], [45, 89])
+        self.assertEqual([i['minuto'] for i in p.detalle['incidencias']], [12, 29])
         self.assertNotIn('jugador', p.detalle['incidencias'][0])  # sin jugador no se guarda la clave
+
+    def test_futbol_guarda_el_adicional_y_ordena_despues_del_minuto_15(self):
+        p, url = self.nuevo(self.futbol)
+        r = self.client.post(url, self.datos(
+            cabecera={'goles_a': 2, 'goles_b': 0},
+            filas=[
+                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 15, 'adicional': 2, 'jugador': ''},
+                {'equipo': 'A', 'tipo': 'GOL', 'minuto': 15, 'adicional': '', 'jugador': ''},
+            ],
+        ))
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 15},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 15, 'adicional': 2},
+        ])
+
+    def test_el_adicional_solo_pasado_el_15_o_el_30(self):
+        p, url = self.nuevo(self.futbol)
+        r = self.client.post(url, self.datos(
+            cabecera={'goles_a': 1, 'goles_b': 0}, filas=[{'equipo': 'A', 'tipo': 'GOL', 'minuto': 10, 'adicional': 2, 'jugador': ''}],
+        ))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'tiempo adicional')
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [])
+
+    def test_guardar_la_edicion_completa_conserva_el_reloj(self):
+        from . import reloj
+
+        inicio = timezone.now() - timedelta(minutes=5)
+        p, url = self.nuevo(self.futbol, estado='en_vivo', detalle={**dj.plantilla('futbol'), 'reloj': reloj.nuevo(inicio)})
+        r = self.client.post(url, self.datos('en_vivo', {'goles_a': 1, 'goles_b': 0}))
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['reloj'], reloj.nuevo(inicio))  # tal cual: el reloj no se edita aquí
+
+    def test_el_estado_elegido_a_mano_ajusta_el_reloj(self):
+        from . import reloj
+
+        p, url = self.nuevo(self.futbol)
+        self.client.post(url, self.datos('en_vivo', {'goles_a': 0, 'goles_b': 0}))
+        p.refresh_from_db()
+        self.assertEqual(reloj.periodo(p.detalle['reloj']), 'primer_tiempo')  # en vivo sin reloj: empieza a correr
+        self.client.post(url, self.datos('finalizado', {'goles_a': 1, 'goles_b': 0}))
+        p.refresh_from_db()
+        self.assertEqual(reloj.periodo(p.detalle['reloj']), 'terminado')
+        self.client.post(url, self.datos('programado', {'goles_a': 0, 'goles_b': 0}))
+        p.refresh_from_db()
+        self.assertNotIn('reloj', p.detalle)
 
     def test_finalizar_completa_ganador(self):
         p, url = self.nuevo(self.futbol)
@@ -586,7 +638,7 @@ class AlineacionTests(TestCase):
     # -- cambios: tanto el que sale como el que entra deben estar convocados en ese equipo
     def cambio(self, sale, entra):
         return {'goles_a': 0, 'goles_b': 0, 'incidencias': [
-            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': sale.id, 'entra': entra.id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': sale.id, 'entra': entra.id},
         ]}
 
     def test_cambio_entre_convocados_del_equipo_se_guarda(self):
@@ -769,31 +821,31 @@ class IncidenciasAdminTests(TestCase):
     # -- fútbol: cambios
     def test_futbol_guarda_un_cambio_con_los_dos_jugadores(self):
         p, j, url = self.partido(self.futbol, 'masculino')
-        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
                         goles_a=0, goles_b=0)
         self.assertEqual(r.status_code, 302)
         p.refresh_from_db()
         self.assertEqual(p.detalle['incidencias'], [
-            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id},
+            {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': j['a1'].id, 'entra': j['a2'].id},
         ])
         html = self.client.get(url).content.decode()  # al volver a abrir la pantalla, el cambio sigue ahí
         self.assertIn(f'<option value="{j["a2"].id}" selected>', html)
 
     def test_cambio_sin_el_que_entra_da_error_en_la_fila(self):
         p, j, url = self.partido(self.futbol, 'masculino')
-        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': ''}]},
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': j['a1'].id, 'entra': ''}]},
                         goles_a=0, goles_b=0)
         self.assertContains(r, 'Un cambio necesita al que sale')
 
     def test_solo_un_cambio_lleva_el_que_entra(self):
         p, j, url = self.partido(self.futbol, 'masculino')
-        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': j['a1'].id, 'entra': j['a2'].id}]},
                         goles_a=1, goles_b=0)
         self.assertContains(r, 'Solo un cambio lleva jugador que entra.')
 
     def test_el_que_entra_debe_ser_del_equipo_de_la_incidencia(self):
         p, j, url = self.partido(self.futbol, 'masculino')
-        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60, 'jugador': j['a1'].id, 'entra': j['b1'].id}]},
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20, 'jugador': j['a1'].id, 'entra': j['b1'].id}]},
                         goles_a=0, goles_b=0)
         self.assertContains(r, 'Ese jugador es del otro equipo.')
 
@@ -1099,9 +1151,9 @@ class EstadisticasTests(TestCase):
         p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
         self.alinear(p, self.ana, self.beto, self.carla)
         p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
-            self.gol('A', self.ana, 5), self.gol('A', self.ana, 30, 'PENAL'), self.gol('B', self.carla, 40),
-            self.gol('A', self.beto, 50, 'AUTOGOL'),  # un autogol no es gol de quien lo comete
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 60},  # anónimo: no suma a nadie
+            self.gol('A', self.ana, 5), self.gol('A', self.ana, 30, 'PENAL'), self.gol('B', self.carla, 20),
+            self.gol('A', self.beto, 25, 'AUTOGOL'),  # un autogol no es gol de quien lo comete
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 20},  # anónimo: no suma a nadie
         ]}
         p.save()
         self.assertEqual(self.nombres('goles'), [('Ana', 2, 1), ('Carla', 1, 2)])
@@ -1120,8 +1172,8 @@ class EstadisticasTests(TestCase):
         p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
         self.alinear(p, self.ana, self.beto, self.carla)
         p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
-            self.gol('A', self.ana, 5, 'AMARILLA'), self.gol('A', self.ana, 50, 'AMARILLA'),
-            self.gol('A', self.ana, 51, 'ROJA'), self.gol('B', self.carla, 60, 'AMARILLA'),
+            self.gol('A', self.ana, 5, 'AMARILLA'), self.gol('A', self.ana, 25, 'AMARILLA'),
+            self.gol('A', self.ana, 26, 'ROJA'), self.gol('B', self.carla, 27, 'AMARILLA'),
         ]}
         p.save()
         self.assertEqual(self.nombres('amarillas'), [('Ana', 2, 1), ('Carla', 1, 2)])
@@ -1195,7 +1247,7 @@ class ResumenDePlantelTests(TestCase):
         return r['partidos'], r['goles'], r['asistencias']
 
     def test_titular_y_suplente_que_entra_juegan_el_suplente_que_no_entra_no(self):
-        self.partido(incidencias=[{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60,
+        self.partido(incidencias=[{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 20,
                                    'jugador': self.titular.id, 'entra': self.suplente_que_entra.id}])
         self.assertEqual(self.datos(self.titular), (1, 0, 0))
         self.assertEqual(self.datos(self.suplente_que_entra), (1, 0, 0))

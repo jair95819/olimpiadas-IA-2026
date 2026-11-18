@@ -1,15 +1,26 @@
 """Operaciones de la Mesa de Control sobre un partido (torneo/gestion.py), la verificación de alineaciones y los
 cambios que envían los capitanes."""
 
+from datetime import datetime, timedelta
+from datetime import timezone as zona
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
 
-from . import gestion
+from . import detalle as dj
+from . import gestion, reloj
 from .alineacion import AlineacionForm
 from .models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Jugador, Partido, VerificacionAlineacion
 from .tests import crear_equipo
+
+
+T0 = datetime(2026, 11, 18, 17, 0, tzinfo=zona.utc)  # una hora fija para probar el reloj
+
+
+def en(minutos, segundos=0):
+    return T0 + timedelta(minutes=minutos, seconds=segundos)
 
 
 def convocar(partido, *jugadores, titular=True):
@@ -107,24 +118,24 @@ class GolesTests(FutbolBase):
 
     def test_penal_suma_y_el_autogol_suma_al_rival(self):
         p = self.en_vivo()
-        gestion.agregar_incidencia(p, 'A', 'PENAL', jugador=self.a1.id, minuto=30)
-        gestion.agregar_incidencia(self.releer(), 'A', 'AUTOGOL', jugador=self.a2.id, minuto=40)
+        gestion.agregar_incidencia(p, 'A', 'PENAL', jugador=self.a1.id, minuto=15)
+        gestion.agregar_incidencia(self.releer(), 'A', 'AUTOGOL', jugador=self.a2.id, minuto=25)
         d = self.releer().detalle
         self.assertEqual((d['goles_a'], d['goles_b']), (1, 1))  # el autogol de A lo suma B
 
     def test_tarjetas_y_cambios_no_tocan_el_marcador(self):
         p = self.en_vivo()
         gestion.agregar_incidencia(p, 'A', 'AMARILLA', jugador=self.a1.id, minuto=10)
-        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, minuto=60)
+        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, minuto=20)
         d = self.releer().detalle
         self.assertEqual((d['goles_a'], d['goles_b'], len(d['incidencias'])), (0, 0, 2))
 
     def test_las_incidencias_quedan_en_orden_de_minuto(self):
         p = self.en_vivo()
-        gestion.agregar_incidencia(p, 'A', 'GOL', minuto=50)
+        gestion.agregar_incidencia(p, 'A', 'GOL', minuto=28)
         gestion.agregar_incidencia(self.releer(), 'B', 'AMARILLA', minuto=10)
-        gestion.agregar_incidencia(self.releer(), 'A', 'ROJA', minuto=30)
-        self.assertEqual([i['minuto'] for i in self.releer().detalle['incidencias']], [10, 30, 50])
+        gestion.agregar_incidencia(self.releer(), 'A', 'ROJA', minuto=15)
+        self.assertEqual([i['minuto'] for i in self.releer().detalle['incidencias']], [10, 15, 28])
 
     def test_un_jugador_que_no_esta_convocado_se_rechaza_y_no_se_guarda_nada(self):
         p = self.en_vivo()
@@ -137,51 +148,19 @@ class GolesTests(FutbolBase):
         with self.assertRaises(ValidationError):
             gestion.agregar_incidencia(self.en_vivo(), 'A', 'GOL', jugador=self.b1.id, minuto=5)
 
-    def test_falta_el_minuto_o_esta_fuera_de_rango(self):
+    def test_un_minuto_fijado_a_mano_fuera_de_los_30_se_rechaza(self):
         p = self.en_vivo()
-        with self.assertRaisesMessage(ValidationError, 'minuto'):
-            gestion.agregar_incidencia(p, 'A', 'GOL')
         with self.assertRaises(ValidationError):
-            gestion.agregar_incidencia(p, 'A', 'GOL', minuto=999)
+            gestion.agregar_incidencia(p, 'A', 'GOL', minuto=31)
+        self.assertEqual(self.releer().detalle['incidencias'], [])
 
     def test_un_cambio_pide_los_dos_jugadores(self):
         with self.assertRaises(ValidationError):
-            gestion.agregar_incidencia(self.en_vivo(), 'A', 'CAMBIO', jugador=self.a1.id, minuto=60)
+            gestion.agregar_incidencia(self.en_vivo(), 'A', 'CAMBIO', jugador=self.a1.id, minuto=20)
 
     def test_tipo_que_no_existe(self):
         with self.assertRaises(ValidationError):
             gestion.agregar_incidencia(self.en_vivo(), 'A', 'PATADA', minuto=5)
-
-    def test_quitar_un_gol_baja_el_marcador(self):
-        p = self.en_vivo()
-        gestion.agregar_incidencia(p, 'A', 'GOL', jugador=self.a1.id, minuto=10)
-        gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a2.id, minuto=20)
-        i = self.releer().detalle['incidencias'][0]
-        gestion.quitar_incidencia(self.releer(), gestion.token_de(i, 0))
-        d = self.releer().detalle
-        self.assertEqual((d['goles_a'], [x['minuto'] for x in d['incidencias']]), (1, [20]))
-
-    def test_quitar_un_autogol_baja_al_rival(self):
-        p = self.en_vivo()
-        gestion.agregar_incidencia(p, 'A', 'AUTOGOL', jugador=self.a1.id, minuto=10)
-        gestion.quitar_incidencia(self.releer(), gestion.token_de(self.releer().detalle['incidencias'][0], 0))
-        d = self.releer().detalle
-        self.assertEqual((d['goles_a'], d['goles_b'], d['incidencias']), (0, 0, []))
-
-    def test_quitar_con_la_lista_cambiada_se_rechaza(self):
-        p = self.en_vivo()
-        gestion.agregar_incidencia(p, 'A', 'GOL', minuto=10)
-        with self.assertRaisesMessage(ValidationError, 'cambió'):
-            gestion.quitar_incidencia(self.releer(), '0:B:GOL:10')  # el token no coincide con lo que hay
-        with self.assertRaisesMessage(ValidationError, 'cambió'):
-            gestion.quitar_incidencia(self.releer(), 'basura')
-        self.assertEqual(self.releer().detalle['goles_a'], 1)
-
-    def test_minuto_inicial_es_el_de_la_ultima_incidencia(self):
-        p = self.en_vivo()
-        self.assertEqual(gestion.ultimo_minuto(p.detalle), 0)
-        gestion.agregar_incidencia(p, 'A', 'GOL', minuto=37)
-        self.assertEqual(gestion.ultimo_minuto(self.releer().detalle), 37)
 
     def test_con_walkover_no_se_anota(self):
         p = Partido.objects.create(
@@ -190,6 +169,249 @@ class GolesTests(FutbolBase):
         )
         with self.assertRaises(ValidationError):
             gestion.agregar_incidencia(p, 'A', 'GOL', minuto=1)
+
+
+class QuienPuedeHacerQueTests(FutbolBase):
+    """Solo juegan (anotan, asisten, hacen un cambio) los que están en la cancha; un suplente solo puede ser amonestado."""
+
+    def test_un_suplente_no_anota_ni_da_asistencias(self):
+        gestion.iniciar(self.p, ahora=T0)
+        for tipo in ('GOL', 'PENAL', 'AUTOGOL'):
+            with self.subTest(tipo=tipo), self.assertRaisesMessage(ValidationError, 'solo puede ser amonestado'):
+                gestion.agregar_incidencia(self.releer(), 'A', tipo, jugador=self.a3.id, ahora=en(2))  # A3 es suplente
+        with self.assertRaisesMessage(ValidationError, 'solo puede ser amonestado'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a1.id, asistencia=self.a3.id, ahora=en(2))
+        d = self.releer().detalle
+        self.assertEqual((d['goles_a'], d['goles_b'], d['incidencias']), (0, 0, []))  # nada se guardó
+
+    def test_un_suplente_si_puede_ser_amonestado_o_expulsado(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'AMARILLA', jugador=self.a3.id, ahora=en(2))
+        gestion.agregar_incidencia(self.releer(), 'A', 'ROJA', jugador=self.a3.id, ahora=en(3))
+        self.assertEqual([i['tipo'] for i in self.releer().detalle['incidencias']], ['AMARILLA', 'ROJA'])
+
+    def test_un_titular_si_anota_y_asiste(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a1.id, asistencia=self.a2.id, ahora=en(2))
+        gestion.agregar_incidencia(self.releer(), 'A', 'PENAL', jugador=self.a2.id, ahora=en(3))
+        gestion.agregar_incidencia(self.releer(), 'A', 'AUTOGOL', jugador=self.a1.id, ahora=en(4))
+        self.assertEqual(self.releer().detalle['goles_a'], 2)
+        self.assertEqual(self.releer().detalle['goles_b'], 1)
+
+    def test_el_suplente_que_entra_por_un_cambio_ya_puede_anotar_y_el_que_salio_ya_no(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(5))
+        gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a3.id, ahora=en(6))  # entró: ya está en la cancha
+        with self.assertRaisesMessage(ValidationError, 'solo puede ser amonestado'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a1.id, ahora=en(7))  # salió
+        self.assertEqual(self.releer().detalle['goles_a'], 1)
+
+    def test_un_cambio_anulado_devuelve_al_titular_a_la_cancha(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(5))
+        token = gestion.token_de(self.releer().detalle['incidencias'][0], 0)
+        gestion.anular_incidencia(self.releer(), token, ahora=en(6))
+        gestion.agregar_incidencia(self.releer(), 'A', 'GOL', jugador=self.a1.id, ahora=en(7))  # volvió a estar en la cancha
+        self.assertEqual(self.releer().detalle['goles_a'], 1)
+
+    def test_un_gol_anonimo_sigue_valiendo(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'GOL', ahora=en(2))
+        self.assertEqual(self.releer().detalle['goles_a'], 1)
+
+    def test_en_un_cambio_sale_un_titular_y_entra_un_suplente(self):
+        gestion.iniciar(self.p, ahora=T0)
+        with self.assertRaisesMessage(ValidationError, 'está en la cancha'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a3.id, entra=self.a1.id, ahora=en(2))  # al revés
+        with self.assertRaisesMessage(ValidationError, 'suplente disponible'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a2.id, ahora=en(2))  # entra otro titular
+        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(3))
+        with self.assertRaisesMessage(ValidationError, 'está en la cancha'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(4))  # A1 ya salió
+        self.assertEqual(len(self.releer().detalle['incidencias']), 1)
+
+    def test_en_futbol_quien_salio_no_vuelve_a_entrar(self):
+        gestion.iniciar(self.p, ahora=T0)
+        gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(3))
+        with self.assertRaisesMessage(ValidationError, 'suplente disponible'):
+            gestion.agregar_incidencia(self.releer(), 'A', 'CAMBIO', jugador=self.a3.id, entra=self.a1.id, ahora=en(4))
+
+
+class AnulacionesTests(FutbolBase):
+    """Anular no borra: la incidencia queda marcada y se anota una nueva («Gol anulado»…) con su razón."""
+
+    def anotar(self, tipo='GOL', lado='A', **datos):
+        gestion.agregar_incidencia(self.releer(), lado, tipo, **datos)
+
+    def token(self, indice=0):
+        return gestion.token_de(self.releer().detalle['incidencias'][indice], indice)
+
+    def test_anular_un_gol_baja_el_marcador_lo_deja_marcado_y_anota_la_anulacion(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(jugador=self.a1.id, ahora=en(7, 20))
+        self.anotar(jugador=self.a2.id, ahora=en(9))
+        anulacion = gestion.anular_incidencia(self.releer(), self.token(0), 'FUERA_DE_JUEGO', ahora=en(10, 30))
+        d = self.releer().detalle
+        self.assertEqual(d['goles_a'], 1)
+        self.assertEqual(anulacion, {'equipo': 'A', 'tipo': 'ANULACION', 'anula': 'GOL', 'minuto': 11, 'razon': 'FUERA_DE_JUEGO', 'jugador': self.a1.id})
+        self.assertEqual(
+            d['incidencias'],
+            [
+                {'equipo': 'A', 'tipo': 'GOL', 'jugador': self.a1.id, 'minuto': 8, 'anulada': True},
+                {'equipo': 'A', 'tipo': 'GOL', 'jugador': self.a2.id, 'minuto': 10},
+                anulacion,
+            ],
+        )
+
+    def test_la_razon_es_opcional(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(ahora=en(3))
+        anulacion = gestion.anular_incidencia(self.releer(), self.token(), ahora=en(4))
+        self.assertNotIn('razon', anulacion)
+        self.assertNotIn('jugador', anulacion)  # el gol era anónimo
+
+    def test_un_autogol_anulado_baja_al_rival(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar('AUTOGOL', jugador=self.a1.id, ahora=en(2))
+        self.assertEqual(self.releer().detalle['goles_b'], 1)
+        gestion.anular_incidencia(self.releer(), self.token(), 'VAR', ahora=en(3))
+        d = self.releer().detalle
+        self.assertEqual((d['goles_a'], d['goles_b']), (0, 0))
+
+    def test_tarjetas_y_penal_no_tocan_el_marcador(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar('AMARILLA', jugador=self.a1.id, ahora=en(2))
+        self.anotar('PENAL_SANCIONADO', ahora=en(3))
+        gestion.anular_incidencia(self.releer(), self.token(0), 'VAR', ahora=en(4))
+        gestion.anular_incidencia(self.releer(), self.token(1), 'VAR', ahora=en(5))
+        d = self.releer().detalle
+        self.assertEqual((d['goles_a'], d['goles_b']), (0, 0))
+        self.assertEqual([i.get('anula') for i in d['incidencias'] if i['tipo'] == 'ANULACION'], ['AMARILLA', 'PENAL_SANCIONADO'])
+
+    def test_el_penal_sancionado_no_suma_pero_el_gol_de_penal_si(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar('PENAL_SANCIONADO', ahora=en(2))
+        self.assertEqual(self.releer().detalle['goles_a'], 0)
+        self.anotar('PENAL', jugador=self.a1.id, ahora=en(2, 20))
+        self.assertEqual(self.releer().detalle['goles_a'], 1)
+
+    def test_el_penal_es_del_equipo_y_no_lleva_jugador(self):
+        gestion.iniciar(self.p, ahora=T0)
+        with self.assertRaisesMessage(ValidationError, 'no lleva «jugador»'):
+            self.anotar('PENAL_SANCIONADO', jugador=self.a1.id, ahora=en(2))
+        self.assertEqual(self.releer().detalle['incidencias'], [])
+        self.anotar('PENAL_SANCIONADO', lado='B', ahora=en(3))
+        self.assertEqual(self.releer().detalle['incidencias'], [{'equipo': 'B', 'tipo': 'PENAL_SANCIONADO', 'minuto': 4}])
+
+    def test_las_razones_dependen_de_lo_que_se_anula(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar('AMARILLA', jugador=self.a1.id, ahora=en(2))
+        self.anotar('GOL', ahora=en(3))
+        with self.assertRaisesMessage(ValidationError, 'no corresponde'):
+            gestion.anular_incidencia(self.releer(), self.token(0), 'FUERA_DE_JUEGO')  # a una tarjeta no se le anula por fuera de juego
+        with self.assertRaisesMessage(ValidationError, 'no corresponde'):
+            gestion.anular_incidencia(self.releer(), self.token(1), 'INVENTADA')
+        for razon in ('FALTA_PREVIA', 'MANO', 'FUERA_DE_JUEGO', 'VAR'):
+            self.assertIn(razon, dj.RAZONES_DE['GOL'])
+        self.assertEqual(self.releer().detalle['goles_a'], 1)  # nada se guardó
+
+    def test_no_se_anula_dos_veces_ni_una_anulacion(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(ahora=en(3))
+        gestion.anular_incidencia(self.releer(), self.token(0), ahora=en(4))
+        with self.assertRaisesMessage(ValidationError, 'ya está anulada'):
+            gestion.anular_incidencia(self.releer(), self.token(0))
+        with self.assertRaisesMessage(ValidationError, 'ya está anulada'):
+            gestion.anular_incidencia(self.releer(), self.token(1))  # la anulación
+        self.assertEqual(self.releer().detalle['goles_a'], 0)  # y el marcador no baja de más
+
+    def test_con_la_lista_cambiada_se_rechaza(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(ahora=en(3))
+        with self.assertRaisesMessage(ValidationError, 'cambió'):
+            gestion.anular_incidencia(self.releer(), '0:B:GOL:4\'')  # el token no coincide con lo que hay
+        with self.assertRaisesMessage(ValidationError, 'cambió'):
+            gestion.anular_incidencia(self.releer(), 'basura')
+        self.assertEqual(self.releer().detalle['goles_a'], 1)
+
+    def test_en_futbol_no_se_borra_una_incidencia(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(ahora=en(3))
+        with self.assertRaisesMessage(ValidationError, 'se anula'):
+            gestion.quitar_incidencia(self.releer(), self.token())
+
+    def test_solo_con_el_partido_en_vivo(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(ahora=en(3))
+        token = self.token()
+        gestion.finalizar(self.releer(), ahora=en(5))
+        with self.assertRaisesMessage(ValidationError, 'reábrelo'):
+            gestion.anular_incidencia(self.releer(), token)
+
+    def test_un_cambio_anulado_no_cambia_quien_esta_en_la_cancha(self):
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar('CAMBIO', jugador=self.a1.id, entra=self.a3.id, ahora=en(5))
+        cancha, banca = gestion.cancha_y_banca(self.releer(), self.a)
+        self.assertEqual({j.id for j in cancha}, {self.a2.id, self.a3.id})
+        gestion.anular_incidencia(self.releer(), self.token(), ahora=en(6))
+        cancha, banca = gestion.cancha_y_banca(self.releer(), self.a)
+        self.assertEqual({j.id for j in cancha}, {self.a1.id, self.a2.id})
+        self.assertEqual({j.id for j in banca}, {self.a3.id})  # y vuelve a poder entrar
+
+    def test_una_incidencia_anulada_no_cuenta_en_las_estadisticas(self):
+        from . import estadisticas
+
+        gestion.iniciar(self.p, ahora=T0)
+        self.anotar(jugador=self.a1.id, asistencia=self.a2.id, ahora=en(3))
+        self.anotar('AMARILLA', jugador=self.a2.id, ahora=en(4))
+        self.assertEqual([f['total'] for f in estadisticas.estadisticas()['goles']], [1])
+        gestion.anular_incidencia(self.releer(), self.token(0), 'VAR', ahora=en(5))
+        gestion.anular_incidencia(self.releer(), self.token(1), 'VAR', ahora=en(6))
+        e = estadisticas.estadisticas()
+        self.assertEqual((e['goles'], e['asistencias'], e['amarillas']), ([], [], []))
+
+    def test_las_anulaciones_se_pueden_corregir_en_la_edicion_completa_sin_perderse(self):
+        # la validación de la forma: una anulación dice qué anula y una incidencia anulada es `true`
+        base = {'goles_a': 0, 'goles_b': 0}
+        dj.validar_detalle('futbol', {**base, 'incidencias': [
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'anulada': True},
+            {'equipo': 'A', 'tipo': 'ANULACION', 'minuto': 4, 'anula': 'GOL', 'razon': 'MANO'},
+        ]})
+        for malo in (
+            {'equipo': 'A', 'tipo': 'ANULACION', 'minuto': 4},                                    # no dice qué anula
+            {'equipo': 'A', 'tipo': 'ANULACION', 'minuto': 4, 'anula': 'GOLAZO'},
+            {'equipo': 'A', 'tipo': 'ANULACION', 'minuto': 4, 'anula': 'GOL', 'razon': 'ME_GUSTA'},
+            {'equipo': 'A', 'tipo': 'ANULACION', 'minuto': 4, 'anula': 'GOL', 'anulada': True},   # una anulación no se anula
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'anula': 'GOL'},                          # solo una anulación lleva anula
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'razon': 'MANO'},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'anulada': False},
+        ):
+            with self.subTest(malo=malo), self.assertRaises(ValidationError):
+                dj.validar_detalle('futbol', {**base, 'incidencias': [malo]})
+
+
+class HitosDelRelojTests(FutbolBase):
+    """Las incidencias llevan el inicio y el fin de cada tiempo (los hitos del reloj)."""
+
+    def test_los_hitos_siguen_las_marcas_del_reloj(self):
+        r = reloj.nuevo(T0)
+        self.assertEqual([h['clave'] for h in reloj.hitos(r)], ['INICIO_1T'])
+        r = reloj.finalizar_primer_tiempo(r, en(15, 40))
+        r = reloj.iniciar_segundo_tiempo(r, en(20))
+        r = reloj.finalizar(r, en(36))
+        hitos = reloj.hitos(r)
+        self.assertEqual(
+            [(h['etiqueta'], h['texto']) for h in hitos],
+            [('Inicio del partido', '00:00'), ('Fin del primer tiempo', '15+00:40'), ('Inicio del segundo tiempo', '15:00'), ('Fin del partido', '30+01:00')],
+        )
+        self.assertEqual([h['peso'] for h in hitos], [-1, 1, -1, 1])
+
+    def test_sin_reloj_no_hay_hitos(self):
+        self.assertEqual(reloj.hitos(None), [])
+        self.assertEqual(reloj.hitos({**reloj.nuevo(T0), 'inicio_1t': None}), [])
+
+    def test_si_termino_en_el_primer_tiempo_el_fin_marca_donde_se_detuvo(self):
+        self.assertEqual(reloj.hitos(reloj.finalizar(reloj.nuevo(T0), en(9, 30)))[-1]['texto'], '09:30')
 
 
 class VoleyTests(TestCase):
@@ -372,19 +594,20 @@ class CambiosEnviadosTests(FutbolBase):
     def test_registrar_lo_pasa_a_incidencia_con_su_minuto(self):
         p = self.en_vivo()
         c = CambioEnviado.objects.create(partido=p, equipo=self.a, sale=self.a1, entra=self.a3)
-        gestion.registrar_cambio(c, minuto=65)
+        gestion.registrar_cambio(c, minuto=25)
         c.refresh_from_db()
         self.assertEqual(c.estado, 'registrado')
         self.assertEqual(
             self.releer().detalle['incidencias'],
-            [{'equipo': 'A', 'tipo': 'CAMBIO', 'jugador': self.a1.id, 'entra': self.a3.id, 'minuto': 65}],
+            [{'equipo': 'A', 'tipo': 'CAMBIO', 'jugador': self.a1.id, 'entra': self.a3.id, 'minuto': 25}],
         )
 
     def test_si_no_se_puede_registrar_el_cambio_sigue_pendiente(self):
         p = self.en_vivo()
         c = CambioEnviado.objects.create(partido=p, equipo=self.a, sale=self.a1, entra=self.a3)
+        gestion.finalizar(self.releer())  # el partido ya terminó: no se puede registrar
         with self.assertRaises(ValidationError):
-            gestion.registrar_cambio(c)  # sin minuto
+            gestion.registrar_cambio(c)
         c.refresh_from_db()
         self.assertEqual(c.estado, 'pendiente')
         self.assertEqual(self.releer().detalle['incidencias'], [])
@@ -405,7 +628,8 @@ class CambiosEnviadosTests(FutbolBase):
         a, b = crear_equipo(voley, 5, 'mixto'), crear_equipo(voley, 6, 'mixto')
         j1, j2 = (Jugador.objects.create(equipo=a, nombre=f'V{n}', dorsal=n) for n in (1, 2))
         p = Partido.objects.create(fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=timezone.now(), estado='en_vivo')
-        convocar(p, j1, j2)
+        convocar(p, j1)
+        convocar(p, j2, titular=False)  # entra el suplente
         for _ in range(5):
             gestion.punto_voley(Partido.objects.get(pk=p.pk), 'A', 1)
         c = CambioEnviado.objects.create(partido=p, equipo=a, sale=j1, entra=j2)

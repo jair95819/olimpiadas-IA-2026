@@ -1,0 +1,40 @@
+/*
+  Menú del celular: botón de hamburguesa y cajón lateral. Mismo diseño que el menú del Livescore
+  (frontend/app/globals.css) y compartido por el panel y el admin. Cuándo se ve el botón lo decide cada barra
+  (panel.css y admin.css); el cajón se abre y cierra con cajon.js.
+*/
+.burger { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; }
+.burger span { display: block; width: 24px; height: 3px; border-radius: 2px; background: var(--lima); }
+.burger:hover { background: var(--bosque-800); }
+
+.cajon-fondo { position: fixed; inset: 0; z-index: 40; background: rgba(8, 24, 6, 0.6); animation: aparecer 0.2s ease-out; }
+.cajon { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(88vw, 360px); overflow-y: auto; background: var(--bosque-950); border-left: 4px solid var(--lima); box-shadow: -20px 0 40px rgba(0, 0, 0, 0.35); color: #fff; font-family: var(--fuente-texto); font-size: 1rem; line-height: 1.4; animation: entrar 0.25s ease-out; }
+.cajon[hidden], .cajon-fondo[hidden] { display: none; }
+@keyframes entrar { from { transform: translateX(100%); } }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cajon, .cajon-fondo { animation: none; } }
+
+.cajon .cajon-cabecera { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.cajon .cajon-cabecera span { font-family: var(--fuente-titulo); font-size: 1.3rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--lima); }
+.cajon .cajon-cerrar { position: relative; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; }
+.cajon .cajon-cerrar::before, .cajon .cajon-cerrar::after { content: ''; position: absolute; left: 10px; right: 10px; top: calc(50% - 1.5px); height: 3px; border-radius: 2px; background: var(--lima); }
+.cajon .cajon-cerrar::before { transform: rotate(45deg); }
+.cajon .cajon-cerrar::after { transform: rotate(-45deg); }
+.cajon .cajon-cerrar:hover { background: var(--bosque-800); }
+
+/* Quién está dentro */
+.cajon .cajon-usuario { display: flex; align-items: center; gap: 0.7rem; margin: 0; padding: 0.9rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); font-weight: 700; }
+.cajon .cajon-usuario .perfil-inicial { display: grid; place-items: center; flex-shrink: 0; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--lima); color: var(--bosque-950); font-family: var(--fuente-titulo); font-size: 1.1rem; }
+.cajon .cajon-usuario small { display: block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+
+.cajon .cajon-nav { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 1rem 2rem; }
+.cajon .cajon-grupo { margin: 0.9rem 0 0; padding: 0 0.4rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lima); }
+.cajon .cajon-enlace { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; padding: 0.85rem 1rem; border: 0; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); color: #fff; font: inherit; font-size: 0.92rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; text-decoration: none; cursor: pointer; }
+.cajon .cajon-enlace:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.cajon .cajon-enlace[aria-current='page'] { color: var(--lima); }
+.cajon .cajon-fila { display: flex; gap: 0.4rem; }
+.cajon .cajon-fila .cajon-enlace { flex: 1; }
+.cajon .cajon-mas { display: grid; place-items: center; flex-shrink: 0; width: 3rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); color: var(--lima); font-size: 1.4rem; font-weight: 800; line-height: 1; text-decoration: none; }
+.cajon .cajon-mas:hover { background: var(--lima); color: var(--bosque-950); }
+.cajon form { margin: 0; }
+.cajon .insignia { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--lima); color: var(--bosque-950); font-size: 0.72rem; font-weight: 800; letter-spacing: 0; }

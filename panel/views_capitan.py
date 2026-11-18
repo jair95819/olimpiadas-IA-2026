@@ -173,9 +173,16 @@ def cambio(request, pk):
 
 # --- La competición (solo lectura) ----------------------------------------
 
+# (clave, título, secundaria): en el celular las secundarias se ocultan (la diferencia ya resume goles, sets y puntos), como en el Livescore.
 COLUMNAS = {
-    'futbol': [('pts', 'PTS'), ('pj', 'PJ'), ('g', 'PG'), ('e', 'PE'), ('p', 'PP'), ('gf', 'GF'), ('gc', 'GC'), ('dg', 'DF')],
-    'voley': [('pts', 'PTS'), ('pj', 'PJ'), ('g', 'PG'), ('p', 'PP'), ('sf', 'SF'), ('sc', 'SC'), ('ds', 'DS'), ('pf', 'PF'), ('pc', 'PC'), ('dp', 'DP')],
+    'futbol': [
+        ('pts', 'PTS', False), ('pj', 'PJ', False), ('g', 'PG', False), ('e', 'PE', False), ('p', 'PP', False),
+        ('gf', 'GF', True), ('gc', 'GC', True), ('dg', 'DF', False),
+    ],
+    'voley': [
+        ('pts', 'PTS', False), ('pj', 'PJ', False), ('g', 'PG', False), ('p', 'PP', False), ('sf', 'SF', True), ('sc', 'SC', True),
+        ('ds', 'DS', False), ('pf', 'PF', True), ('pc', 'PC', True), ('dp', 'DP', False),
+    ],
 }
 VISTAS = [('partidos', 'Partidos'), ('tablas', 'Tablas'), ('eliminatoria', 'Eliminatoria')]
 
@@ -203,10 +210,16 @@ def competicion(request):
                 if f.tipo == FaseGrupo.Tipo.GRUPO:
                     columnas = COLUMNAS[f.disciplina.tipo]
                     filas = [
-                        {'fila': fila, 'celdas': [fila[k] for k, _ in columnas], 'mia': fila['equipo'].id in mias}
+                        {
+                            'fila': fila, 'mia': fila['equipo'].id in mias,
+                            'celdas': [{'valor': fila[k], 'pts': k == 'pts', 'opc': opc} for k, _, opc in columnas],
+                        }
                         for fila in posiciones(f)
                     ]
-                    contexto['tablas'].append({'fase': f, 'columnas': [t for _, t in columnas], 'filas': filas})
+                    contexto['tablas'].append({
+                        'fase': f, 'filas': filas,
+                        'columnas': [{'titulo': t, 'pts': k == 'pts', 'opc': opc} for k, t, opc in columnas],
+                    })
         else:
             solo_eliminatoria = vista == 'eliminatoria'
             partidos = list(PARTIDOS.filter(fase_grupo__in=fases))

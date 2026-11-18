@@ -59,16 +59,16 @@
         <div class="tabla-scroll">
           <table class="plantel plantel-capitan">
             <thead>
-              <tr><th></th><th class="izq">Jugador</th><th>PJ</th>{% if equipo.disciplina.tipo == 'futbol' %}<th>G</th><th>A</th>{% endif %}<th class="izq">Estado</th><th></th></tr>
+              <tr><th></th><th class="izq">Jugador</th><th class="opc">PJ</th>{% if equipo.disciplina.tipo == 'futbol' %}<th class="opc">G</th><th class="opc">A</th>{% endif %}<th class="izq">Estado</th><th></th></tr>
             </thead>
             <tbody>
               {% for f in plantel %}
               <tr{% if not f.jugador.habilitado %} class="baja"{% endif %}>
                 <td>{{ f.jugador.dorsal|default:"–" }}</td>
                 <td class="izq">{{ f.jugador.nombre }}</td>
-                <td>{{ f.partidos }}</td>
-                {% if equipo.disciplina.tipo == 'futbol' %}<td>{{ f.goles }}</td><td>{{ f.asistencias }}</td>{% endif %}
-                <td class="izq">{% if f.jugador.habilitado %}Disponible{% else %}<span class="etiqueta-baja">Inhabilitado</span>{% endif %}</td>
+                <td class="opc">{{ f.partidos }}</td>
+                {% if equipo.disciplina.tipo == 'futbol' %}<td class="opc">{{ f.goles }}</td><td class="opc">{{ f.asistencias }}</td>{% endif %}
+                <td class="izq">{% if f.jugador.habilitado %}<span class="opc">Disponible</span>{% else %}<span class="etiqueta-baja">Inhabilitado</span>{% endif %}</td>
                 <td>
                   <form method="post" action="{% url 'panel:capitan_jugador' f.jugador.pk %}" data-rapido>
                     {% csrf_token %}

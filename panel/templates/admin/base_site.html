@@ -9,6 +9,9 @@
 {% block extrastyle %}
 <link rel="stylesheet" href="{% static 'panel/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'panel/admin.css' %}">
+<link rel="stylesheet" href="{% static 'panel/cajon.css' %}">
+<script src="{% static 'panel/cajon.js' %}" defer></script>
+<script src="{% static 'panel/admin-movil.js' %}" defer></script>
 <link rel="icon" href="{% static 'brand/logo-transparente.png' %}">
 {% endblock %}
 
@@ -70,5 +73,46 @@
   {% endfor %}
   {% if rol == 'administrador' %}<a class="menu-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>{% endif %}
 </nav>
+
+{# Celular (bajo 1000px): las apps y el perfil pasan a un cajón lateral que abre el botón de hamburguesa, como en el Livescore. #}
+<button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="cajon" data-cajon-abrir data-cajon-desde="1000">
+  <span></span><span></span><span></span>
+</button>
+<div class="cajon-fondo" hidden data-cajon-cerrar></div>
+<aside id="cajon" class="cajon" role="dialog" aria-modal="true" aria-label="Menú" hidden>
+  <div class="cajon-cabecera">
+    <span>Menú</span>
+    <button type="button" class="cajon-cerrar" data-cajon-cerrar aria-label="Cerrar menú"></button>
+  </div>
+  <p class="cajon-usuario">
+    <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+    <span>{{ user.get_username }}{% if rol_nombre %}<small>{{ rol_nombre }}</small>{% endif %}</span>
+  </p>
+  <nav class="cajon-nav" aria-label="Administración">
+    {% for app in menu.apps %}
+      <p class="cajon-grupo">{{ app.name }}</p>
+      {% for m in app.models %}
+        <div class="cajon-fila">
+          {% if m.admin_url %}<a class="cajon-enlace" href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span class="cajon-enlace">{{ m.name }}</span>{% endif %}
+          {% if m.add_url %}<a class="cajon-mas" href="{{ m.add_url }}" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+        </div>
+      {% endfor %}
+    {% endfor %}
+    {% if rol == 'administrador' %}<a class="cajon-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>{% endif %}
+    <p class="cajon-grupo">Mi cuenta</p>
+    {% if perms.auth.change_user %}<a class="cajon-enlace" href="{% url 'admin:auth_user_change' user.pk %}">Mi perfil</a>{% endif %}
+    {% for m in menu.cuenta %}
+      <div class="cajon-fila">
+        <a class="cajon-enlace" href="{{ m.admin_url }}">{{ m.name }}</a>
+        {% if m.add_url %}<a class="cajon-mas" href="{{ m.add_url }}" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+      </div>
+    {% endfor %}
+    {% if user.has_usable_password %}<a class="cajon-enlace" href="{% url 'admin:password_change' %}">Cambiar contraseña</a>{% endif %}
+    <form method="post" action="{% url 'admin:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="cajon-enlace">Salir</button>
+    </form>
+  </nav>
+</aside>
 {% endif %}
 {% endblock %}

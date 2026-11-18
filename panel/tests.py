@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from torneo.models import Disciplina, FaseGrupo, Jugador, Partido
+from torneo.models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Jugador, Partido
 from torneo.tests import crear_equipo
 
 from . import roles
@@ -272,6 +272,26 @@ class AdminTemaTests(Datos):
         # Sin permiso sobre usuarios, «mi perfil» lleva a cambiar la contraseña, no a un 403.
         self.assertIn(f'class="perfil-enlace" href="{reverse("admin:password_change")}"', html)
 
+    def test_el_admin_trae_el_script_que_etiqueta_las_tablas_del_celular(self):
+        from django.contrib.staticfiles import finders
+
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('admin:torneo_partido_changelist')), '/static/panel/admin-movil.js')
+        self.assertIsNotNone(finders.find('panel/admin-movil.js'))
+
+    def test_el_css_del_admin_acomoda_las_tablas_en_el_celular(self):
+        """Bajo 768px las filas de las listas y de los inlines en tabla son tarjetas con la etiqueta de cada columna
+        (que pone admin-movil.js) y el botón «Añadir» deja lugar a su ícono. Lo visual se revisa en el navegador."""
+        from pathlib import Path
+
+        css = (RAIZ / 'panel/static/panel/admin.css').read_text()
+        self.assertIn('@media (max-width: 767px)', css)
+        for pieza in ('#result_list tbody tr', 'td[data-etiqueta]::before', '.tabular.inline-related tr.form-row', '.object-tools a.addlink:link'):
+            self.assertIn(pieza, css)
+        js = (RAIZ / 'panel/static/panel/admin-movil.js').read_text()
+        self.assertIn("'#result_list, .tabular.inline-related table'", js)
+        self.assertTrue(Path(RAIZ / 'panel/static/panel/admin-movil.js').exists())
+
     def test_el_login_del_admin_tambien_lleva_el_tema(self):
         self.assertContains(self.client.get(reverse('admin:login')), 'panel/admin.css')
 
@@ -302,3 +322,99 @@ class IdentidadTests(TestCase):
                 self.assertEqual(publico.get(nombre), valor)
         faltan = {n for n, v in publico.items() if 'url(' not in v} - sin_rutas.keys()
         self.assertEqual(faltan, set(), 'El panel no copió estos tokens del Livescore.')
+
+
+class CajonDelCelularTests(Datos):
+    """Bajo 900px (1000px en el admin) las opciones pasan a un cajón lateral con una hamburguesa, como en el Livescore."""
+
+    def cajon(self, usuario, nombre='panel:inicio'):
+        self.client.force_login(usuario)
+        html = self.client.get(reverse(nombre), follow=True).content.decode()
+        barra = re.search(r'<nav class="menu".*?</nav>', html, re.S)
+        cajon = re.search(r'<aside id="cajon".*?</aside>', html, re.S)
+        return html, barra and barra.group(0), cajon.group(0)
+
+    def test_trae_el_boton_y_el_cajon_cerrado(self):
+        html, _, cajon = self.cajon(self.mesa)
+        self.assertIn('class="burger"', html)
+        self.assertIn('aria-controls="cajon"', html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertIn('data-cajon-abrir', html)
+        self.assertIn('class="cajon-fondo" hidden', html)
+        self.assertIn('hidden>', cajon.split('>')[0] + '>')  # el <aside> arranca oculto
+        self.assertIn('/static/panel/cajon.js', html)
+        self.assertIn('/static/panel/cajon.css', html)
+
+    def test_la_mesa_ve_en_el_cajon_lo_mismo_que_en_la_barra(self):
+        _, barra, cajon = self.cajon(self.mesa)
+        for texto in ('Partidos', 'Cambios', 'Inhabilitados'):
+            self.assertIn(texto, barra)
+            self.assertIn(texto, cajon)
+        for texto in ('Mi equipo', 'Competición', 'Administración'):
+            self.assertNotIn(texto, cajon)
+        self.assertIn('mesa', cajon)
+        self.assertIn('Mesa de Control', cajon)  # quién está dentro y con qué rol
+
+    def test_el_capitan_ve_los_suyos(self):
+        _, _, cajon = self.cajon(self.capi)
+        for texto in ('Mi equipo', 'Competición'):
+            self.assertIn(texto, cajon)
+        for texto in ('Cambios', 'Inhabilitados', 'Administración'):
+            self.assertNotIn(texto, cajon)
+
+    def test_el_administrador_ve_tambien_la_administracion(self):
+        _, _, cajon = self.cajon(self.admin, 'panel:mesa')
+        for texto in ('Partidos', 'Cambios', 'Inhabilitados', 'Administración'):
+            self.assertIn(texto, cajon)
+
+    def test_el_cajon_trae_cambiar_la_clave_y_salir(self):
+        _, _, cajon = self.cajon(self.mesa)
+        self.assertIn(reverse('panel:clave'), cajon)
+        self.assertIn(f'action="{reverse("panel:salir")}"', cajon)
+        self.assertIn('Salir', cajon)
+
+    def test_los_cambios_por_registrar_salen_tambien_en_el_cajon(self):
+        a1 = Jugador.objects.create(equipo=self.a, nombre='Uno', dorsal=1)
+        a2 = Jugador.objects.create(equipo=self.a, nombre='Dos', dorsal=2)
+        Alineacion.objects.create(partido=self.propio, jugador=a1)
+        Alineacion.objects.create(partido=self.propio, jugador=a2, titular=False)
+        CambioEnviado.objects.create(partido=self.propio, equipo=self.a, sale=a1, entra=a2)
+        _, barra, cajon = self.cajon(self.mesa)
+        self.assertIn('class="insignia"', barra)
+        self.assertIn('class="insignia"', cajon)
+
+    def test_sin_sesion_no_hay_boton_ni_cajon(self):
+        html = self.client.get(reverse('panel:entrar')).content.decode()
+        self.assertNotIn('class="burger"', html)
+        self.assertNotIn('id="cajon"', html)
+
+    def test_los_archivos_del_cajon_existen(self):
+        from django.contrib.staticfiles import finders
+
+        for archivo in ('panel/cajon.js', 'panel/cajon.css'):
+            self.assertIsNotNone(finders.find(archivo), archivo)
+
+    def test_el_admin_trae_su_cajon_con_apps_modelos_y_cuenta(self):
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('admin:index')).content.decode()
+        cajon = re.search(r'<aside id="cajon".*?</aside>', html, re.S).group(0)
+        self.assertIn('data-cajon-desde="1000"', html)
+        self.assertIn('/static/panel/cajon.js', html)
+        for texto in ('Torneo', 'Panel de acceso', 'Partidos', 'Equipos', 'Capitanes', 'Mesa de Control', 'Mi perfil', 'Usuarios', 'Grupos', 'Cambiar contraseña', 'Salir'):
+            self.assertIn(texto, cajon)
+        self.assertNotIn('Autenticación', cajon)  # usuarios y grupos cuelgan de «Mi cuenta», como en el perfil
+        self.assertIn(reverse('admin:torneo_partido_add'), cajon)  # el «+» de añadir
+        self.assertIn(f'action="{reverse("admin:logout")}"', cajon)
+
+    def test_el_cajon_del_admin_solo_ofrece_lo_que_el_usuario_puede(self):
+        from django.contrib.auth.models import Permission
+
+        limitado = Usuario.objects.create_user('limitado', password='x', is_staff=True)
+        limitado.user_permissions.add(Permission.objects.get(codename='view_partido'))
+        self.client.force_login(limitado)
+        html = self.client.get(reverse('admin:index')).content.decode()
+        cajon = re.search(r'<aside id="cajon".*?</aside>', html, re.S).group(0)
+        self.assertIn('Partidos', cajon)
+        self.assertNotIn('Equipos', cajon)
+        self.assertNotIn('Mesa de Control', cajon)
+        self.assertNotIn(reverse('admin:torneo_partido_add'), cajon)

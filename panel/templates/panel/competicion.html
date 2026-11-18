@@ -25,13 +25,13 @@
           <h2>{{ t.fase.nombre }}</h2>
           <div class="tabla-scroll">
             <table class="tabla-posiciones">
-              <thead><tr><th>POS</th><th class="izq">PAÍS</th>{% for c in t.columnas %}<th{% if c == 'PTS' %} class="pts"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+              <thead><tr><th>POS</th><th class="izq">PAÍS</th>{% for c in t.columnas %}<th class="{% if c.pts %}pts{% endif %}{% if c.opc %} opc{% endif %}">{{ c.titulo }}</th>{% endfor %}</tr></thead>
               <tbody>
                 {% for f in t.filas %}
                 <tr{% if f.mia %} class="propia"{% endif %}>
                   <td>{{ f.fila.posicion }}{% if f.fila.empate_pendiente %}*{% endif %}</td>
                   <td class="izq"><div class="celda-equipo">{% if f.fila.equipo.pais.bandera_url %}<img src="{{ f.fila.equipo.pais.bandera_url }}" alt="">{% endif %}<span>{{ f.fila.equipo.pais }}</span><small>· {{ f.fila.equipo.ciclo }}</small></div></td>
-                  {% for v in f.celdas %}<td{% if forloop.first %} class="pts"{% endif %}>{{ v }}</td>{% endfor %}
+                  {% for c in f.celdas %}<td class="{% if c.pts %}pts{% endif %}{% if c.opc %} opc{% endif %}">{{ c.valor }}</td>{% endfor %}
                 </tr>
                 {% endfor %}
               </tbody>

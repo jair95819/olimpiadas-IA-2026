@@ -51,7 +51,9 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 .submenu .separador { height: 1px; margin: 0.3rem 0.4rem; background: rgba(255, 255, 255, 0.16); }
 /* Cambios por registrar: número en una bolita */
 .insignia { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: 0.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--lima); color: var(--bosque-950); font-size: 0.72rem; font-weight: 800; letter-spacing: 0; }
-@media (max-width: 699px) { .perfil-nombre { display: none; } .menu { margin-left: 0; width: 100%; } }
+/* Celular (bajo 900px, como el Livescore): el menú pasa a un cajón lateral que abre el botón de hamburguesa (cajon.css / cajon.js) */
+@media (max-width: 899px) { .barra .menu { display: none; } .barra .burger { display: flex; } } /* `.barra` le da más peso que cajon.css, que se carga después */
+@media (max-width: 419px) { .marca small { display: none; } }
 
 /* Pastillas y chips */
 .chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.2; text-transform: uppercase; }
@@ -457,3 +459,22 @@ main.contenedor > .pestanas { justify-content: flex-start; margin: 0 0 1rem; }
 .camara-video video { width: 100% !important; border-radius: 12px; }
 .camara-estado { margin: 0.6rem 0; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
 .camara[hidden], .camara [hidden] { display: none; }
+
+/* Celular (bajo 560px): lo ancho se acomoda en vez de cortarse */
+@media (max-width: 560px) {
+  /* Las columnas secundarias (goles a favor y en contra, sets y puntos; partidos, goles y asistencias del plantel) se ocultan */
+  .tabla-posiciones .opc, .plantel-capitan .opc { display: none; }
+  .plantel-capitan th, .plantel-capitan td { padding-inline: 0.3rem; white-space: normal; }
+  .plantel-capitan td:first-child { width: 2rem; }
+  .plantel-capitan .boton { padding: 0.25rem 0.6rem; font-size: 0.7rem; }
+  /* Tablas de posiciones: menos aire para que quepan las columnas que quedan */
+  .lamina-cuerpo .grupo { padding-inline: 0.6rem; }
+  .tabla-posiciones th, .tabla-posiciones td { padding-inline: 0.2rem; }
+  .tabla-posiciones th { font-size: 0.65rem; letter-spacing: 0; }
+  .tabla-posiciones td { font-size: 0.9rem; }
+  .tabla-posiciones .celda-equipo { gap: 0.3rem; font-size: 0.9rem; }
+  /* El rol de cada jugador en la alineación: el selector más angosto deja lugar al nombre */
+  .jugador-fila { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding-inline: 0.4rem; }
+  .jugador-fila select { min-width: 6.8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
+  .jugador-fila label { font-size: 0.9rem; }
+}

@@ -9,7 +9,9 @@
   <link rel="icon" href="{% static 'brand/logo-transparente.png' %}">
   <link rel="stylesheet" href="{% static 'panel/tokens.css' %}">
   <link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+  <link rel="stylesheet" href="{% static 'panel/cajon.css' %}">
   <script src="{% static 'panel/panel.js' %}" defer></script>
+  <script src="{% static 'panel/cajon.js' %}" defer></script>
 </head>
 <body>
   {# Misma barra que la del admin: marca (con su pastilla) a la izquierda; opciones y perfil juntos a la derecha. #}
@@ -22,19 +24,9 @@
       </a>
       {% if user.is_authenticated %}
       {% with ruta=request.resolver_match.url_name %}
+      {# Escritorio: enlaces en la barra. Celular (bajo 900px): botón de hamburguesa con un cajón lateral con los mismos enlaces. #}
       <nav class="menu" aria-label="Principal">
-        {% if rol == 'mesa' or rol == 'administrador' %}
-          <a class="menu-enlace" href="{% url 'panel:mesa' %}"{% if ruta == 'mesa' or ruta == 'partido' or ruta == 'marcador' or ruta == 'alineacion' %} aria-current="page"{% endif %}>Partidos</a>
-          <a class="menu-enlace" href="{% url 'panel:cambios' %}"{% if ruta == 'cambios' %} aria-current="page"{% endif %}>Cambios{% if cambios_pendientes %} <span class="insignia" title="Cambios por registrar">{{ cambios_pendientes }}</span>{% endif %}</a>
-          <a class="menu-enlace" href="{% url 'panel:inhabilitados' %}"{% if ruta == 'inhabilitados' %} aria-current="page"{% endif %}>Inhabilitados</a>
-        {% endif %}
-        {% if rol == 'capitan' %}
-          <a class="menu-enlace" href="{% url 'panel:capitan' %}"{% if ruta == 'capitan' or ruta == 'capitan_partido' %} aria-current="page"{% endif %}>Mi equipo</a>
-          <a class="menu-enlace" href="{% url 'panel:competicion' %}"{% if ruta == 'competicion' %} aria-current="page"{% endif %}>Competición</a>
-        {% endif %}
-        {% if rol == 'administrador' %}
-          <a class="menu-enlace" href="{% url 'admin:index' %}">Administración</a>
-        {% endif %}
+        {% include "panel/_menu_enlaces.html" with clase="menu-enlace" %}
         <div class="menu-item perfil">
           <a class="perfil-enlace" href="{% url 'panel:clave' %}" title="Mi cuenta">
             <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
@@ -53,6 +45,30 @@
           </ul>
         </div>
       </nav>
+
+      <button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="cajon" data-cajon-abrir>
+        <span></span><span></span><span></span>
+      </button>
+      <div class="cajon-fondo" hidden data-cajon-cerrar></div>
+      <aside id="cajon" class="cajon" role="dialog" aria-modal="true" aria-label="Menú" hidden>
+        <div class="cajon-cabecera">
+          <span>Menú</span>
+          <button type="button" class="cajon-cerrar" data-cajon-cerrar aria-label="Cerrar menú"></button>
+        </div>
+        <p class="cajon-usuario">
+          <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
+          <span>{{ user.get_username }}{% if rol_nombre %}<small>{{ rol_nombre }}</small>{% endif %}</span>
+        </p>
+        <nav class="cajon-nav" aria-label="Secciones">
+          {% include "panel/_menu_enlaces.html" with clase="cajon-enlace" %}
+          <p class="cajon-grupo">Mi cuenta</p>
+          <a class="cajon-enlace" href="{% url 'panel:clave' %}">Cambiar contraseña</a>
+          <form method="post" action="{% url 'panel:salir' %}">
+            {% csrf_token %}
+            <button type="submit" class="cajon-enlace">Salir</button>
+          </form>
+        </nav>
+      </aside>
       {% endwith %}
       {% endif %}
     </div>

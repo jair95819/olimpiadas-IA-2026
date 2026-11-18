@@ -341,11 +341,20 @@ class CompeticionTests(CapitanBase):
         (tabla,) = r.context['tablas']
         self.assertEqual(tabla['fase'].nombre, 'Grupo A')
         primero = tabla['filas'][0]
-        self.assertEqual((primero['fila']['equipo'], primero['fila']['posicion'], primero['celdas'][0]), (self.a, 1, 3))  # ganó: 3 puntos
+        self.assertEqual((primero['fila']['equipo'], primero['fila']['posicion'], primero['celdas'][0]['valor']), (self.a, 1, 3))  # ganó: 3 puntos
         self.assertTrue(primero['mia'])
         self.assertFalse(tabla['filas'][-1]['mia'])
         self.assertContains(r, 'class="propia"')
         self.assertContains(r, 'DF')
+
+    def test_las_columnas_secundarias_se_marcan_para_ocultarlas_en_el_celular(self):
+        r = self.client.get(reverse('panel:competicion'), {'vista': 'tablas'})
+        (tabla,) = r.context['tablas']
+        self.assertEqual([c['titulo'] for c in tabla['columnas'] if c['opc']], ['GF', 'GC'])  # fútbol
+        self.assertEqual([c['titulo'] for c in tabla['columnas'] if c['pts']], ['PTS'])
+        self.assertContains(r, '<th class=" opc">GF</th>')
+        self.assertContains(r, '<th class="pts">PTS</th>')
+        self.assertContains(r, '<td class="pts">3</td>')
 
     def test_eliminatoria_lista_solo_las_fases_de_eliminatoria(self):
         r = self.client.get(reverse('panel:competicion'), {'vista': 'eliminatoria'})

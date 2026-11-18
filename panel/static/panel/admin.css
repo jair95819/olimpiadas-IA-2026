@@ -50,12 +50,13 @@ a:not([role='button'], #header a, #nav-sidebar a, #content-main.app-list a, .obj
 /* Barra superior: la misma del Livescore */
 /* Como `.barra .contenedor` del Livescore: el contenido centrado en --ancho (1100px) con espacio a los lados.
    El header de Django no tiene contenedor interno, así que ese margen se calcula en el padding. */
-#header { position: relative; z-index: 100; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0.7rem max(1rem, calc(50% - var(--ancho) / 2 + 1rem)); border-bottom: 4px solid var(--lima); }
+/* `#container >` le da más peso que el responsive.css de Django, que bajo 1024px apila la cabecera en columna. */
+#container > #header { position: relative; z-index: 100; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.4rem 1rem; padding: 0.7rem max(1rem, calc(50% - var(--ancho) / 2 + 1rem)); border-bottom: 4px solid var(--lima); }
 /* Marca a la izquierda; las opciones (apps y perfil) juntas a la derecha, como el menú del Livescore */
 #header #branding { order: 1; }
 #header .menu-admin { order: 2; margin-left: auto; }
 #header .perfil-admin { order: 3; }
-#site-name { margin: 0; }
+#container > #header #site-name { margin: 0; }
 #site-name a { display: inline-flex; align-items: center; gap: 0.75rem; }
 #site-name img { height: 44px; width: auto; }
 #site-name span { font-family: var(--fuente-titulo); font-size: 1.15rem; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; color: var(--lima); }
@@ -138,5 +139,56 @@ body.login .submit-row input { width: 100%; padding: 0.65rem; }
 .perfil-inicial { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--lima); color: var(--bosque-950); font-family: var(--fuente-titulo); font-size: 1rem; letter-spacing: 0; }
 .perfil-nombre { letter-spacing: 0.04em; text-transform: none; }
 .submenu .submenu-titulo { display: block; padding: 0.35rem 0.8rem 0.45rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tiza); }
-@media (max-width: 999px) { #header .menu-admin { order: 4; width: 100%; margin-left: 0; } #header .perfil-admin { margin-left: auto; } .perfil-nombre { display: none; } }
+/* Celular (bajo 1000px): las apps y el perfil pasan a un cajón lateral que abre el botón de hamburguesa (cajon.css / cajon.js) */
+#header .burger { order: 5; margin-left: auto; }
+@media (max-width: 999px) { #header .menu-admin, #header .perfil-admin { display: none; } #header .burger { display: flex; } }
+@media (max-width: 479px) { #site-name small { display: none; } }
 #header a:hover, #header a:focus { text-decoration: none; }
+/* Dentro de #header, Django pinta todos los enlaces con su color de cabecera: el «+» del cajón conserva el lima */
+#header .cajon .cajon-mas { color: var(--lima); }
+#header .cajon .cajon-mas:hover { color: var(--bosque-950); }
+#header .cajon .cajon-enlace[aria-current='page'] { color: var(--lima); }
+
+/* El botón «Añadir …»: el ícono de Django va a la derecha y mi relleno le quitaba el lugar (se encimaba con el texto) */
+.object-tools a.addlink:link, .object-tools a.addlink:visited { padding-right: 2.4rem; }
+
+/* ---------------------------------------------------------------------------------------------
+   Celular (bajo 768px, el punto de Django): lo ancho se acomoda en vez de cortarse.
+   --------------------------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  /* El campo de un modelo relacionado (con sus íconos de editar, añadir, borrar y ver) cabe en la fila: los flex no se
+     encogían por debajo del ancho natural del campo, y el campo cede lugar a los íconos */
+  #content .flex-container { min-width: 0; max-width: 100%; }
+  #content .related-widget-wrapper { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+  #content .related-widget-wrapper > select { flex: 1 1 0; width: auto; min-width: 0; max-width: 100%; }
+
+  /* Listas: cada fila es una tarjeta con «etiqueta: valor» (las etiquetas las pone admin-movil.js) */
+  #changelist .results { overflow: visible; }
+  #result_list { display: block; width: 100%; border: 0; background: transparent; }
+  #result_list thead, #result_list tbody { display: block; }
+  /* El encabezado queda en una barra con «Seleccionar todos»: los títulos de las columnas ya van en cada tarjeta */
+  #result_list thead tr { display: flex; align-items: center; margin-bottom: 0.5rem; padding: 0.5rem 0.8rem; border-radius: 12px; background: var(--bosque-950); }
+  #result_list thead th { display: none; }
+  #result_list thead th.action-checkbox-column { display: flex; align-items: center; gap: 0.5rem; width: auto; padding: 0; border: 0; background: transparent; }
+  #result_list thead th.action-checkbox-column::after { content: 'Seleccionar todos'; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+  #result_list tbody tr { display: block; position: relative; margin: 0 0 0.6rem; padding: 0.55rem 0.8rem; border: 2px solid var(--linea); border-radius: 12px; background: var(--superficie); }
+  #result_list tbody tr.row2 { background: var(--darkened-bg); }
+  #result_list tbody td, #result_list tbody th { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; width: auto; padding: 0.2rem 0; border: 0; background: transparent; text-align: right; white-space: normal; }
+  #result_list tbody td[data-etiqueta]::before { content: attr(data-etiqueta); flex: 0 0 34%; max-width: 34%; text-align: left; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--body-quiet-color); }
+  /* La primera columna (el objeto) es el título de la tarjeta; la casilla de acción, su esquina */
+  #result_list tbody th { justify-content: flex-start; padding-right: 2.4rem; text-align: left; font-size: 1.05rem; }
+  #result_list tbody td.action-checkbox { position: absolute; top: 0.55rem; right: 0.8rem; padding: 0; }
+
+  /* Inlines en tabla (por ejemplo, los jugadores de un equipo): una tarjeta por fila, con la etiqueta sobre cada campo */
+  .tabular.inline-related table, .tabular.inline-related tbody { display: block; width: 100%; }
+  .tabular.inline-related thead { display: none; }
+  .tabular.inline-related tr.form-row { display: block; margin: 0.5rem; padding: 0.5rem 0.7rem; border: 2px solid var(--linea); border-radius: 12px; background: var(--superficie); }
+  .tabular.inline-related tr.empty-form { display: none; }
+  .tabular.inline-related td { display: block; width: auto; padding: 0.25rem 0; border: 0; }
+  .tabular.inline-related td.original { display: none; }
+  .tabular.inline-related td[data-etiqueta]::before { content: attr(data-etiqueta); display: block; margin-bottom: 0.15rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--body-quiet-color); }
+  .tabular.inline-related td.delete { display: flex; align-items: center; gap: 0.5rem; }
+  .tabular.inline-related td.delete[data-etiqueta]::before { order: 2; margin: 0; }
+  .tabular.inline-related td input[type='text'], .tabular.inline-related td input[type='number'], .tabular.inline-related td select { width: 100%; max-width: none; }
+  .tabular.inline-related tr.add-row td { display: block; padding: 0.5rem 0.7rem; }
+}

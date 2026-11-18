@@ -199,7 +199,7 @@ class SeparacionDeRolesTests(Datos):
     def test_mesa_lista_todos_los_partidos_con_sus_botones(self):
         r = self.ir(self.mesa, 'panel:mesa')
         self.assertEqual(
-            {p.pk for s in r.context['secciones'] for p in s['partidos']}, {self.propio.pk, self.ajeno.pk},
+            {p.pk for p in r.context['proximos']}, {self.propio.pk, self.ajeno.pk},
         )
         # Cada tarjeta lleva a la gestión de su partido
         self.assertContains(r, reverse('panel:partido', args=[self.propio.pk]))

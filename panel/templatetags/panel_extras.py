@@ -1,13 +1,19 @@
+import json
+
 from django import template
+from django.utils import timezone
 
 from torneo import detalle as dj
+from torneo import reloj
+from torneo.gestion import set_en_juego
 
 register = template.Library()
 
 
 @register.simple_tag
 def marcador(partido):
-    """Lo que va entre los dos equipos: «vs» si no empezó, «2 - 1», o «W.O.» en un walkover."""
+    """Lo que va entre los dos equipos: «vs» si no empezó, «2 - 1», o «W.O.» en un walkover. En vóley en vivo, los puntos del set
+    en juego y, debajo, los sets ganados."""
     if partido.estado == 'programado':
         return {'texto': 'vs', 'nota': ''}
     d = partido.detalle
@@ -15,8 +21,28 @@ def marcador(partido):
         return {'texto': 'W.O.', 'nota': ''}
     if partido.tipo_deporte == 'futbol':
         return {'texto': f'{d["goles_a"]} - {d["goles_b"]}', 'nota': ''}
-    nota = f'Set {d["set_actual"]}' if partido.estado == 'en_vivo' else ''
-    return {'texto': f'{d["sets_a"]} - {d["sets_b"]}', 'nota': nota}
+    if partido.estado == 'en_vivo':
+        # En juego: lo principal son los puntos del set en que van y lo secundario los sets ganados.
+        n, a, b = set_en_juego(d, partido.fase_grupo.tipo)
+        return {'texto': f'{a} - {b}', 'nota': f'Set {n} · Sets {d["sets_a"]} - {d["sets_b"]}'}
+    return {'texto': f'{d["sets_a"]} - {d["sets_b"]}', 'nota': ''}
+
+
+@register.simple_tag
+def reloj_partido(partido):
+    """El reloj de un partido de fútbol en vivo para pintarlo: el período, el minuto («23'», «15+2'», «Entretiempo») y
+    `datos`, lo que `panel.js` necesita para seguir el reloj segundo a segundo sin volver a pedir la página. None si no hay."""
+    if partido.estado != 'en_vivo' or partido.tipo_deporte != 'futbol' or dj.es_walkover(partido.detalle):
+        return None
+    marcas = partido.detalle.get('reloj')
+    if not marcas:
+        return None
+    ahora = timezone.now()
+    return {
+        **reloj.estado(marcas, ahora),
+        'adicional_1t': marcas['adicional_1t'], 'adicional_2t': marcas['adicional_2t'],
+        'datos': json.dumps({'reloj': marcas, 'ahora': int(ahora.timestamp() * 1000)}),
+    }
 
 
 # Barra del admin: las apps en este orden y, dentro, los modelos que más se usan primero.

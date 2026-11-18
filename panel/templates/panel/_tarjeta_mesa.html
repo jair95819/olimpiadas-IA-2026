@@ -1,0 +1,2 @@
+{# Tarjeta de un partido en las listas de la Mesa: lleva a su gestión si ya tiene los dos equipos. Recibe: p (y `todos`: se ve el deporte). #}
+{% if p.tiene_equipos %}{% url 'panel:partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace avisos=True con_deporte=todos %}{% else %}{% include "panel/_partido.html" with avisos=True con_deporte=todos %}{% endif %}

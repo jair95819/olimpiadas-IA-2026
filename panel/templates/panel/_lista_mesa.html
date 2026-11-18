@@ -1,0 +1,23 @@
+{# Una lista de la Mesa: los primeros 3 partidos a la vista y el resto tras «Ver más». Recibe: titulo, nota, id, partidos, vacio. #}
+<section class="lista-mesa">
+  <h2 class="seccion-titulo">{{ titulo }}</h2>
+  {% if nota %}<p class="seccion-nota">{{ nota }}</p>{% endif %}
+  <div class="grupo">
+    {% if partidos %}
+      <div class="partidos dos-columnas">
+        {% for p in partidos|slice:":3" %}{% include "panel/_tarjeta_mesa.html" %}{% endfor %}
+      </div>
+      {% if partidos|length > 3 %}
+        {# El `id` deja que la página se actualice sola sin cerrar la lista que se está viendo (panel.js) #}
+        <details class="ver-mas" id="mas-{{ id }}">
+          <summary><span class="si-cerrado">Ver más ({{ partidos|length|add:"-3" }})</span><span class="si-abierto">Ver menos</span></summary>
+          <div class="partidos dos-columnas">
+            {% for p in partidos|slice:"3:" %}{% include "panel/_tarjeta_mesa.html" %}{% endfor %}
+          </div>
+        </details>
+      {% endif %}
+    {% else %}
+      <p class="vacio">{{ vacio }}</p>
+    {% endif %}
+  </div>
+</section>

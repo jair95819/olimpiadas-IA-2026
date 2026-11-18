@@ -7,11 +7,15 @@
   <div class="lamina-cabecera">
     <h1>Mesa de Control</h1>
     <p class="subtitulo">Gestión de partidos</p>
-    {% if categorias %}
-    <nav class="pestanas" aria-label="Categorías">
-      {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
-    </nav>
-    {% endif %}
+    {# Deporte: Todos por defecto. En el celular la fila se desliza y una flecha tenue avisa que hay más opciones. #}
+    <div class="desliza" data-desliza>
+      <button type="button" class="desliza-flecha izq" data-desliza-paso="-1" aria-label="Ver las opciones anteriores" tabindex="-1"></button>
+      <nav class="toggle" aria-label="Deporte">
+        <a href="{% url 'panel:mesa' %}"{% if not elegida %} aria-current="page"{% endif %}>Todos</a>
+        {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+      </nav>
+      <button type="button" class="desliza-flecha der" data-desliza-paso="1" aria-label="Ver más opciones" tabindex="-1"></button>
+    </div>
   </div>
   <div class="lamina-cuerpo">
     {% if cambios_pendientes %}
@@ -20,24 +24,16 @@
       </a>
     {% endif %}
 
-    {% if en_vivo %}
-      {% include "panel/_seccion.html" with titulo="En vivo" partidos=en_vivo href_mesa=True con_deporte=True %}
-    {% endif %}
-
-    {% if secciones %}
-      <h2 class="seccion-titulo">{{ elegida.nombre }}</h2>
-      <div class="grupos">
-        {% for s in secciones %}
-          <section class="grupo">
-            <h2>{{ s.fase.nombre }}</h2>
-            <div class="partidos">
-              {% for p in s.partidos %}{% if p.tiene_equipos %}{% url 'panel:partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace avisos=True %}{% else %}{% include "panel/_partido.html" with avisos=True %}{% endif %}{% endfor %}
-            </div>
-          </section>
-        {% endfor %}
-      </div>
+    {% if hay_partidos %}
+      {% if en_vivo %}
+        {% include "panel/_lista_mesa.html" with titulo="En vivo" id="en-vivo" partidos=en_vivo %}
+      {% endif %}
+      {% include "panel/_lista_mesa.html" with titulo="Próximos" nota="Los más cercanos van primero: valida a sus jugadores antes de que empiecen." id="proximos" partidos=proximos vacio="No hay partidos por jugar." %}
+      {% if finalizados %}
+        {% include "panel/_lista_mesa.html" with titulo="Finalizados" id="finalizados" partidos=finalizados %}
+      {% endif %}
     {% else %}
-      <p class="vacio">Aún no hay partidos en esta categoría.</p>
+      <p class="vacio">Aún no hay partidos{% if elegida %} en esta categoría{% endif %}.</p>
     {% endif %}
   </div>
   <p class="lamina-pie">Toca un partido para gestionarlo</p>

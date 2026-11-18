@@ -5,7 +5,7 @@
   {% if con_deporte %}<span class="partido-deporte">{% include "panel/_icono_deporte.html" with tipo=p.tipo_deporte tam=14 %} {{ p.fase_grupo.disciplina.nombre }} {{ p.fase_grupo.get_genero_display|lower }}</span>{% endif %}
   <div class="partido-meta">
     <span>{{ p.fase_grupo.nombre }} · {{ p.fecha_hora|date:"D j M, H:i" }}{% if p.sede %} · <span class="meta-sede">{% include "panel/_icono_sede.html" with tam=12 %} {{ p.sede }}</span>{% endif %}</span>
-    {% if p.estado == 'en_vivo' %}<span class="estado vivo">En vivo</span>{% elif p.estado == 'finalizado' %}<span class="estado">Finalizado</span>{% endif %}
+    {% if p.estado == 'en_vivo' %}{% reloj_partido p as rj %}<span class="estado vivo">En vivo{% if rj %} · <span data-reloj="{{ rj.datos }}"><span data-reloj-texto>{{ rj.texto }}</span></span>{% endif %}</span>{% elif p.estado == 'finalizado' %}<span class="estado">Finalizado</span>{% endif %}
   </div>
   <div class="partido-equipos">
     {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}

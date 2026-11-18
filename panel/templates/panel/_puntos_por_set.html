@@ -1,0 +1,20 @@
+{# Puntos por set de un partido de vóley: encabezado (Equipo, 1er, 2do y 3er set) y una fila por equipo. Recibe: p, tabla_sets. #}
+<h2>Puntos por set</h2>
+<table class="tabla-sets">
+  <thead>
+    <tr>
+      <th scope="col">Equipo</th>
+      {% for f in tabla_sets %}<th scope="col"{% if f.actual %} class="actual"{% endif %}>{% if f.set == 1 %}1er{% elif f.set == 2 %}2do{% else %}3er{% endif %} set</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">{% if p.equipo_a.pais.bandera_url %}<img src="{{ p.equipo_a.pais.bandera_url }}" alt="">{% endif %}{{ p.equipo_a.pais }}</th>
+      {% for f in tabla_sets %}<td class="{% if f.ganador == 'A' %}gana {% endif %}{% if f.actual %}actual {% endif %}{% if f.a is None %}vacio{% endif %}"><span>{{ f.a|default_if_none:"–" }}</span></td>{% endfor %}
+    </tr>
+    <tr>
+      <th scope="row">{% if p.equipo_b.pais.bandera_url %}<img src="{{ p.equipo_b.pais.bandera_url }}" alt="">{% endif %}{{ p.equipo_b.pais }}</th>
+      {% for f in tabla_sets %}<td class="{% if f.ganador == 'B' %}gana {% endif %}{% if f.actual %}actual {% endif %}{% if f.b is None %}vacio{% endif %}"><span>{{ f.b|default_if_none:"–" }}</span></td>{% endfor %}
+    </tr>
+  </tbody>
+</table>

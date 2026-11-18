@@ -12,6 +12,7 @@
 {# Marcador: el mismo panel oscuro del partido en el Livescore #}
 <div class="panel">
   <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
+  {% include "panel/_reloj.html" %}
   <div class="partido-equipos">
     {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
     <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
@@ -77,7 +78,7 @@
       </div>
       <button type="submit" class="boton principal">Enviar a la Mesa</button>
     </form>
-    <p class="ayuda">La Mesa de Control recibe el aviso y lo registra en el partido con su minuto.</p>
+    <p class="ayuda">La Mesa de Control recibe el aviso y lo registra en el partido, en el minuto del reloj.</p>
   {% else %}
     <p class="ayuda">Para enviar cambios tu alineación necesita titulares y suplentes convocados.</p>
   {% endif %}

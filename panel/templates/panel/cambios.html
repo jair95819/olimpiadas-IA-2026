@@ -23,7 +23,6 @@
             {% if c.partido.estado == 'en_vivo' %}
             <form method="post" action="{% url 'panel:accion' c.partido.pk %}" data-rapido class="cambio-botones">
               {% csrf_token %}<input type="hidden" name="cambio" value="{{ c.pk }}"><input type="hidden" name="next" value="{% url 'panel:cambios' %}">
-              {% if c.pide_minuto %}<label class="minuto">Min. <input type="number" name="minuto" min="0" max="150" required inputmode="numeric"></label>{% endif %}
               <button type="submit" name="accion" value="cambio_registrar" class="boton principal">Registrar</button>
               <button type="submit" name="accion" value="cambio_descartar" class="boton" formnovalidate>Descartar</button>
             </form>

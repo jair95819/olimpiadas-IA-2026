@@ -1,7 +1,0 @@
-{# Cabecera (lámina) de las pantallas de un partido de la Mesa. Recibe: partido, actual, titulo. #}
-<div class="lamina-cabecera">
-  <a class="volver" href="{% url 'panel:partido' partido.pk %}">← Gestión del partido</a>
-  <h1>{{ titulo }}</h1>
-  {% include "panel/_etiquetas_partido.html" %}
-  {% include "panel/_pestanas_partido.html" %}
-</div>

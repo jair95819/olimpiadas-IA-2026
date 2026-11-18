@@ -16,7 +16,7 @@ from torneo.marcador import Marcador
 from torneo.models import CambioEnviado, FaseGrupo, Jugador, Partido, VerificacionAlineacion
 
 from . import roles
-from .presentacion import ETIQUETAS, contexto_gestion, contexto_validacion
+from .presentacion import ETIQUETAS, ETIQUETAS_ANULADA, contexto_gestion, contexto_validacion
 from .roles import rol_requerido
 
 PARTIDOS = Partido.objects.select_related(
@@ -108,26 +108,27 @@ def con_avisos(partidos):
     return partidos
 
 
+def a_validar_primero(partido):
+    """Orden de «Próximos»: primero los que ya tienen sus dos equipos (se pueden validar), por hora; los «por definir» al final."""
+    return (not partido.tiene_equipos, partido.fecha_hora)
+
+
 @rol_requerido(roles.MESA)
 def mesa(request):
+    """Partidos de la Mesa: En vivo, Próximos (los más cercanos, para validar a sus jugadores) y Finalizados.
+    Sin categoría elegida se ven todas («Todos»)."""
     todas = categorias()
-    en_vivo = con_avisos(PARTIDOS.filter(estado=Partido.Estado.EN_VIVO))
-    # Sin elegir, se abre la categoría que está jugando; si no hay ninguna en vivo, la primera.
-    de_en_vivo = (en_vivo[0].fase_grupo.disciplina_id, en_vivo[0].fase_grupo.genero) if en_vivo else None
     elegida = next(
-        (c for c in todas if str(c['disciplina']) == request.GET.get('disciplina') and c['genero'] == request.GET.get('genero')),
-        next((c for c in todas if (c['disciplina'], c['genero']) == de_en_vivo), todas[0] if todas else None),
+        (c for c in todas if str(c['disciplina']) == request.GET.get('disciplina') and c['genero'] == request.GET.get('genero')), None,
     )
-    secciones = []
+    partidos = PARTIDOS.order_by('fecha_hora', 'id')
     if elegida:
-        partidos = con_avisos(PARTIDOS.filter(fase_grupo__disciplina_id=elegida['disciplina'], fase_grupo__genero=elegida['genero']))
-        fases = sorted(
-            FaseGrupo.objects.filter(disciplina_id=elegida['disciplina'], genero=elegida['genero']), key=lambda f: (orden_fase(f), f.nombre),
-        )
-        secciones = [{'fase': f, 'partidos': [p for p in partidos if p.fase_grupo_id == f.id]} for f in fases]
-        secciones = [s for s in secciones if s['partidos']]
+        partidos = partidos.filter(fase_grupo__disciplina_id=elegida['disciplina'], fase_grupo__genero=elegida['genero'])
+    partidos = con_avisos(partidos)
+    estados = por_estado(partidos)
     return render(request, 'panel/mesa.html', {
-        'categorias': todas, 'elegida': elegida, 'en_vivo': en_vivo, 'secciones': secciones,
+        'categorias': todas, 'elegida': elegida, 'todos': elegida is None, 'hay_partidos': bool(partidos),
+        'en_vivo': estados['en_vivo'], 'proximos': sorted(estados['proximos'], key=a_validar_primero), 'finalizados': estados['finalizados'],
     })
 
 
@@ -190,20 +191,43 @@ def _a_reabrir(request, partido):
     return 'Partido reabierto.'
 
 
+def _a_primer_tiempo(request, partido):
+    gestion.finalizar_primer_tiempo(partido)
+    return 'Primer tiempo finalizado.'
+
+
+def _a_segundo_tiempo(request, partido):
+    gestion.iniciar_segundo_tiempo(partido)
+    return 'Segundo tiempo iniciado.'
+
+
+def _a_adicional(request, partido):
+    delta = -1 if request.POST.get('delta') == '-1' else 1
+    tiempo = _entero(request.POST.get('tiempo'), 'tiempo', True)
+    gestion.tiempo_adicional(partido, tiempo, delta)
+    return f'Tiempo adicional del {tiempo}.º tiempo: +{partido.detalle["reloj"][f"adicional_{tiempo}t"]} min.'
+
+
 def _a_incidencia(request, partido):
     p = request.POST
     tipo = p.get('tipo')
     gestion.agregar_incidencia(
         partido, p.get('lado'), tipo,
         jugador=_entero(p.get('jugador'), 'jugador'), entra=_entero(p.get('entra'), 'entra'),
-        asistencia=_entero(p.get('asistencia'), 'asistencia'), minuto=_entero(p.get('minuto'), 'minuto'),
+        asistencia=_entero(p.get('asistencia'), 'asistencia'),  # el minuto sale del reloj del partido
     )
     return f'Registrado: {ETIQUETAS.get(tipo, "incidencia").lower()}.'
 
 
 def _a_quitar(request, partido):
-    gestion.quitar_incidencia(partido, request.POST.get('token', ''))
+    gestion.quitar_incidencia(partido, request.POST.get('token', ''))  # vóley: en fútbol se anula
     return 'Incidencia quitada.'
+
+
+def _a_anular(request, partido):
+    token = request.POST.get('token', '')
+    anulacion = gestion.anular_incidencia(partido, token, request.POST.get('razon') or None)
+    return f'{ETIQUETAS_ANULADA[anulacion["anula"]]}.'
 
 
 def _a_punto(request, partido):
@@ -240,7 +264,7 @@ def _cambio(request, partido):
 
 def _a_cambio_registrar(request, partido):
     cambio = _cambio(request, partido)
-    gestion.registrar_cambio(cambio, minuto=_entero(request.POST.get('minuto'), 'minuto'))
+    gestion.registrar_cambio(cambio)
     return f'Cambio de {cambio.equipo.pais} registrado.'
 
 
@@ -252,7 +276,8 @@ def _a_cambio_descartar(request, partido):
 
 ACCIONES = {
     'iniciar': _a_iniciar, 'finalizar': _a_finalizar, 'reabrir': _a_reabrir,
-    'incidencia': _a_incidencia, 'quitar': _a_quitar, 'punto': _a_punto,
+    'primer_tiempo': _a_primer_tiempo, 'segundo_tiempo': _a_segundo_tiempo, 'adicional': _a_adicional,
+    'incidencia': _a_incidencia, 'quitar': _a_quitar, 'anular': _a_anular, 'punto': _a_punto,
     'escanear': _a_escanear, 'quitar_validacion': _a_quitar_validacion, 'quitar_verificacion': _a_quitar_verificacion,
     'cambio_registrar': _a_cambio_registrar, 'cambio_descartar': _a_cambio_descartar,
 }
@@ -326,8 +351,6 @@ def cambios(request):
         'partido__fase_grupo__disciplina', 'partido__equipo_a__pais', 'partido__equipo_b__pais', 'equipo__pais', 'sale', 'entra',
     )
     pendientes = list(base.filter(estado=CambioEnviado.Estado.PENDIENTE))
-    for c in pendientes:
-        c.pide_minuto = c.partido.tipo_deporte == 'futbol'
     return render(request, 'panel/cambios.html', {
         'pendientes': pendientes,
         'atendidos': base.exclude(estado=CambioEnviado.Estado.PENDIENTE).order_by('-enviado_en')[:15],

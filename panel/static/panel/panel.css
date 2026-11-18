@@ -176,9 +176,20 @@ select { width: auto; min-width: 8rem; }
 .guardar .boton { min-width: 14rem; padding-block: 0.65rem; font-size: 0.95rem; }
 
 /* Mensajes */
-.mensajes { margin: 0 0 1rem; padding: 0; list-style: none; }
-.mensajes li { margin-bottom: 0.5rem; padding: 0.7rem 1rem; border-left: 6px solid var(--lima-titulo); border-radius: 0 var(--radio-chico) var(--radio-chico) 0; background: #fff; color: var(--tinta); font-weight: 700; }
-.mensajes li.error { border-left-color: var(--roja); color: var(--roja); }
+/* Avisos: pop-ups arriba a la derecha (panel.js los cierra: los de éxito solos a los 5 s, los de error con la ×) */
+.avisos { position: fixed; z-index: 90; top: 4.75rem; right: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; pointer-events: none; }
+.aviso-flotante { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 0.75rem; width: min(100%, 26rem); padding: 0.75rem 0.6rem 0.75rem 1rem; border-left: 6px solid var(--lima-titulo); border-radius: 0 var(--radio-chico) var(--radio-chico) 0; background: #fff; color: var(--tinta); font-weight: 700; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); pointer-events: auto; animation: aviso-entra 0.25s ease-out; transition: opacity 0.25s, transform 0.25s; }
+.aviso-flotante span { flex: 1; min-width: 0; }
+.aviso-flotante.error { border-left-color: var(--roja); color: var(--roja); }
+.aviso-flotante.warning { border-left-color: var(--amarilla); }
+.aviso-flotante.sale { opacity: 0; transform: translateY(-8px); }
+.aviso-cerrar { flex-shrink: 0; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; opacity: 0.6; }
+.aviso-cerrar:hover { opacity: 1; background: rgba(0, 0, 0, 0.08); }
+/* La barrita que se va vaciando: lo que falta para que se cierre solo */
+.aviso-flotante[data-cierra]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--lima-titulo); transform-origin: left; animation: aviso-cuenta 5s linear forwards; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes aviso-cuenta { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .aviso-flotante, .aviso-flotante[data-cierra]::after { animation: none; } }
 .aviso { border-left: 6px solid var(--lima-titulo); background: var(--superficie); color: var(--tinta); padding: 0.8rem 1rem; margin: 1rem 0; border-radius: 0 var(--radio-chico) var(--radio-chico) 0; }
 
 /* Finalizados: plegados, son la lista más larga */
@@ -235,8 +246,6 @@ a.aviso-chip:hover { background: rgba(255, 255, 255, 0.1); }
 .panel .lado img { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .partido-sede { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0 0 1.1rem; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lima); }
 .partido-sede.sin-sede { color: #b9cf9a; font-weight: 700; }
-.set-en-juego { margin: 1rem 0 0; text-align: center; font-weight: 700; color: var(--tiza); }
-.set-en-juego strong { font-family: var(--fuente-titulo); font-size: 1.6rem; font-weight: 400; color: #fff; }
 
 /* Iniciar / finalizar y estado de las alineaciones */
 .barra-estado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1.25rem; }
@@ -330,11 +339,6 @@ h2 { color: var(--bosque-700); }
 .lista .quitar button { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tinta-suave); font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .lista .quitar button:hover { background: var(--roja); color: #fff; }
 .partido-detalle .vacio { padding: 0.5rem 0; }
-.tabla-puntos { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; background: var(--superficie); border-radius: var(--radio-chico); overflow: hidden; }
-.tabla-puntos th, .tabla-puntos td { padding: 0.55rem 0.7rem; text-align: right; border-bottom: 1px solid var(--linea); }
-.tabla-puntos th:first-child, .tabla-puntos td:first-child { text-align: left; }
-.tabla-puntos th { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--bosque-950); color: var(--lima); border-bottom: 0; }
-.tabla-puntos tbody tr:last-child td { border-bottom: 0; }
 .tabla-scroll { overflow-x: auto; border-radius: var(--radio-chico); border: 2px solid var(--linea); }
 .lamina .tabla-scroll { border: 0; }
 
@@ -357,7 +361,61 @@ dialog.dialogo select, dialog.dialogo input { max-width: none; }
 .jugador-fila .etiqueta-baja { margin-left: 0.4rem; }
 
 /* Fuera de la lámina (la gestión de un partido), las pestañas van a la izquierda, bajo las etiquetas, como en el Livescore */
-main.contenedor > .pestanas { justify-content: flex-start; margin: 0 0 1rem; }
+main.contenedor > .desliza { margin: 0 0 1rem; }
+main.contenedor > .desliza > nav > :first-child { margin-left: 0; }
+
+/* Filas que se deslizan (pestañas de un partido, deporte de la Mesa): siempre una sola fila. Si no caben (celular) se desliza con el dedo
+   y, hacia el lado donde hay más, la fila se desvanece y una flecha tenue lo avisa (panel.js pone `mas-izq` / `mas-der`). */
+.desliza { position: relative; }
+.desliza > nav { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0.5rem; margin: -6px 0; padding: 6px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.desliza > nav::-webkit-scrollbar { display: none; }
+.desliza > nav > * { flex: 0 0 auto; white-space: nowrap; }
+.desliza > nav > :first-child { margin-left: auto; } /* si caben, centradas; si no, arrancan en el borde sin cortar la primera */
+.desliza > nav > :last-child { margin-right: auto; }
+.desliza.mas-der:not(.mas-izq) > nav { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+.desliza.mas-izq:not(.mas-der) > nav { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
+.desliza.mas-izq.mas-der > nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.desliza-flecha { position: absolute; top: 0; bottom: 0; z-index: 1; display: none; place-items: center; width: 2.4rem; padding: 0; border: 0; background: none; color: var(--bosque-700); opacity: 0.6; cursor: pointer; }
+.desliza-flecha:hover { opacity: 1; }
+.desliza-flecha::before { content: ''; width: 0.6rem; height: 0.6rem; border: solid currentColor; border-width: 0 3px 3px 0; border-radius: 1px; }
+.desliza-flecha.izq { left: 0; }
+.desliza-flecha.izq::before { transform: rotate(135deg); }
+.desliza-flecha.der { right: 0; }
+.desliza-flecha.der::before { transform: rotate(-45deg); }
+.desliza.mas-izq .desliza-flecha.izq, .desliza.mas-der .desliza-flecha.der { display: grid; }
+@keyframes empuja-der { 50% { translate: 4px 0; } }
+@keyframes empuja-izq { 50% { translate: -4px 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .desliza.mas-der .desliza-flecha.der::before { animation: empuja-der 1.8s ease-in-out infinite; }
+  .desliza.mas-izq .desliza-flecha.izq::before { animation: empuja-izq 1.8s ease-in-out infinite; }
+}
+
+/* Toggle de deporte de la Mesa: una pastilla con las opciones dentro; la elegida va en oscuro */
+.lamina-cabecera .desliza { margin-top: 0.9rem; }
+.desliza > nav.toggle { width: fit-content; max-width: 100%; margin: 0 auto; padding: 4px; gap: 2px; border-radius: 999px; background: var(--superficie); border: 2px solid var(--linea); }
+.toggle a { padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.88rem; font-weight: 700; color: var(--bosque-700); }
+.toggle a:hover { background: rgba(37, 97, 23, 0.1); }
+.toggle a:focus-visible { outline-offset: -2px; }
+.toggle a[aria-current='page'] { background: var(--bosque-950); color: var(--lima); }
+
+/* Listas de la Mesa (En vivo, Próximos, Finalizados): 3 a la vista y el resto tras «Ver más» */
+.seccion-nota { margin: -0.3rem 0 0.8rem; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
+.lista-mesa .partido { margin-bottom: 0; }
+details.ver-mas { margin-top: 0.8rem; }
+details.ver-mas > summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: fit-content; margin: 0 auto; padding: 0.45rem 1.3rem; border: 2px solid var(--lima); border-radius: 999px; color: var(--lima); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; list-style: none; cursor: pointer; }
+details.ver-mas > summary::-webkit-details-marker { display: none; }
+details.ver-mas > summary::after { content: ''; width: 0.45rem; height: 0.45rem; margin-top: -0.2rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.ver-mas[open] > summary::after { margin-top: 0.15rem; transform: rotate(-135deg); }
+details.ver-mas > summary:hover { background: var(--lima); color: var(--bosque-950); }
+details.ver-mas[open] > summary { margin-bottom: 0.8rem; }
+details.ver-mas .si-abierto, details.ver-mas[open] .si-cerrado { display: none; }
+details.ver-mas[open] .si-abierto { display: inline; }
+
+/* Alineación validada: el nombre del equipo con un check verde a su derecha (sin validar: un aviso amarillo) */
+.verificacion-equipo { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.9rem; border: 2px solid var(--linea); border-radius: 999px; background: #fff; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bosque-950); }
+.verificacion-equipo:hover { border-color: var(--bosque-700); }
+.check-validada { display: inline-flex; padding: 3px; border-radius: 50%; background: var(--forma-g); color: #fff; vertical-align: middle; }
+.boton.reabrir { margin: 0 0 0.8rem; padding: 0.3rem 0.9rem; font-size: 0.75rem; }
 
 /* ---------------------------------------------------------------------------------------------
    Capitán
@@ -478,3 +536,60 @@ main.contenedor > .pestanas { justify-content: flex-start; margin: 0 0 1rem; }
   .jugador-fila select { min-width: 6.8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
   .jugador-fila label { font-size: 0.9rem; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Reloj del partido (fútbol): justo bajo la sede, en el panel oscuro. Se mueve solo (panel.js).
+   --------------------------------------------------------------------------------------------- */
+.partido-sede:has(+ .reloj-partido) { margin-bottom: 0.4rem; }
+.reloj-partido { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0.2rem 0.6rem; margin: 0 0 1.1rem; color: #fff; }
+.reloj-periodo { padding: 0.05rem 0.55rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+.reloj-texto { font-family: var(--fuente-titulo); font-size: 1.9rem; font-weight: 400; line-height: 1; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; color: #fff; }
+.reloj-anuncio { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #b9cf9a; }
+.estado.vivo [data-reloj] { font-variant-numeric: tabular-nums; }
+
+/* Tiempo adicional que anuncia el árbitro (Mesa): un contador por tiempo, con el que está en juego destacado */
+.tiempo-adicional { margin: 0 0 1rem; padding: 1rem; border-radius: var(--radio); background: var(--panel); color: #fff; }
+.tiempo-adicional h2 { margin: 0 0 0.7rem; font-size: 1.3rem; color: var(--lima); }
+.tiempo-adicional .nota { margin: 0.7rem 0 0; font-size: 0.8rem; text-align: left; }
+.adicionales { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem; }
+.adicional { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 0.7rem; border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 14px; }
+.adicional.actual { border-color: var(--lima); }
+.adicional-nombre { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tiza); }
+.stepper { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+.stepper .accion, .stepper .accion.punto, .stepper .accion.menos { width: 2.8rem; min-height: 2.8rem; padding: 0; font-size: 1.4rem; }
+.stepper .accion[disabled] { opacity: 0.35; pointer-events: none; }
+.adicional-valor { min-width: 3.6rem; text-align: center; font-family: var(--fuente-titulo); font-size: 1.5rem; color: #fff; }
+.adicional-valor small { font-family: var(--fuente-texto); font-size: 0.7rem; font-weight: 700; color: var(--tiza); }
+
+/* ---------------------------------------------------------------------------------------------
+   Incidencias de fútbol: anuladas, anulaciones, penal y los hitos del reloj (inicio y fin de cada tiempo)
+   --------------------------------------------------------------------------------------------- */
+.lista li.anulada .incidencia-fila > div > strong, .lista li.anulada .incidencia-fila > div > .suave:not(.razon) { text-decoration: line-through; text-decoration-thickness: 2px; }
+.lista li.anulada > span:first-child, .lista li.anulada .incidencia { opacity: 0.55; }
+.sello-anulada { display: inline-block; margin-left: 0.2rem; padding: 0 0.5rem; border: 2px solid var(--roja); border-radius: 999px; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--roja); vertical-align: middle; }
+.lista .razon { font-size: 0.82rem; font-weight: 700; }
+.incidencia-anulacion { color: var(--roja); }
+.lista li.hito { background: var(--superficie-suave, rgba(37, 97, 23, 0.08)); }
+.lista li.hito strong { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bosque-700); }
+.lista li.hito .incidencia { color: var(--bosque-700); }
+.quitar-x { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tinta-suave); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.quitar-x:hover { background: var(--roja); color: #fff; }
+.lista:not(.con-set) li { grid-template-columns: 5rem 1fr auto; } /* cabe «15+00:40» */
+
+/* Puntos por set (vóley): una fila de encabezado (Equipo, 1er, 2do y 3er set) y una fila por equipo con su bandera. Cada set es una
+   casilla redonda: el ganador de un set terminado en lima y el set en juego con el borde lima. */
+.tabla-sets { width: 100%; margin: 0 0 1.25rem; padding: 0.4rem; border-collapse: separate; border-spacing: 0.4rem; overflow: visible; border-radius: var(--radio); background: var(--bosque-950); font-variant-numeric: tabular-nums; text-align: center; }
+.tabla-sets th, .tabla-sets td { padding: 0; border: 0; background: transparent; text-align: center; }
+.tabla-sets thead th { padding: 0.3rem 0.1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
+.tabla-sets thead th.actual { color: var(--lima); }
+.tabla-sets th[scope='row'] { width: 24%; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
+.tabla-sets th[scope='row'] img { display: block; width: 44px; height: 30px; margin: 0 auto 0.2rem; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.tabla-sets a { color: inherit; }
+.tabla-sets td > span { display: grid; place-items: center; min-height: 3.2rem; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 14px; font-family: var(--fuente-titulo); font-size: 1.7rem; line-height: 1; color: #fff; }
+.tabla-sets td.vacio > span { opacity: 0.4; }
+.tabla-sets td.actual > span { border-color: var(--lima); }
+.tabla-sets td.gana > span { border-color: var(--lima); background: var(--lima); color: var(--bosque-950); }
+
+/* Alineación y Edición completa usan el mismo marco que Gestión y Validación: paneles oscuros apilados con aire entre ellos */
+main.contenedor form > .grupo + .grupo, main.contenedor form > .grupos + .aviso { margin-top: 1.25rem; }
+main.contenedor form > .aviso { margin-bottom: 0; }

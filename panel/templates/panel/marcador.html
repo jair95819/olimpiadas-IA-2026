@@ -2,66 +2,66 @@
 {% block titulo %}Marcador · {{ partido }}{% endblock %}
 
 {% block contenido %}
-{% with p=partido actual="marcador" titulo="Edición completa" %}
-<div class="lamina">
-  {% include "panel/_cabecera_partido.html" %}
-  <div class="lamina-cuerpo">
-    <form method="post">
-      {% csrf_token %}
-      {{ marcador.general.non_field_errors }}
+{% with p=partido %}
+{# Mismo diseño que Gestión y Validación: volver, etiquetas, pestañas y los paneles oscuros #}
+<a class="volver" href="{% url 'panel:partido' p.pk %}">← Gestión del partido</a>
+{% include "panel/_etiquetas_partido.html" with partido=p %}
+{% include "panel/_pestanas_partido.html" with partido=p actual="marcador" %}
 
-      <section class="grupo">
-        {% include "panel/_partido.html" %}
-        {% for campo in marcador.general %}{% if campo.name == 'estado' %}{% include "panel/_campo.html" %}{% endif %}{% endfor %}
-      </section>
+<form method="post">
+  {% csrf_token %}
+  {{ marcador.general.non_field_errors }}
 
-      <section class="grupo">
-        <h2>Resultado</h2>
-        {% for campo in marcador.cabecera %}{% include "panel/_campo.html" %}{% empty %}
-          <p class="ayuda">Se calcula de los parciales de abajo.</p>
-        {% endfor %}
-      </section>
+  <section class="grupo">
+    {% include "panel/_partido.html" %}
+    {% for campo in marcador.general %}{% if campo.name == 'estado' %}{% include "panel/_campo.html" %}{% endif %}{% endfor %}
+  </section>
 
-      {% for lista, filas in marcador.listas %}
-      <section class="grupo">
-        <h2>{{ lista.titulo }}</h2>
-        {{ filas.management_form }}
-        {{ filas.non_form_errors }}
-        <div class="tabla-scroll">
-          <table class="filas">
-            <thead><tr>{% for campo in filas.empty_form.visible_fields %}<th>{{ campo.label }}</th>{% endfor %}</tr></thead>
-            <tbody>
-              {% for fila in filas %}
-              <tr>{% for campo in fila.visible_fields %}<td>{{ campo.errors }}{{ campo }}</td>{% endfor %}</tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% if lista.clave == 'parciales' and marcador.ayuda %}<p class="ayuda">{{ marcador.ayuda }}</p>{% endif %}
-        {% if lista.clave == 'incidencias' %}
-          <p class="ayuda">
-            {% if marcador.convocados %}
-              Los jugadores salen de la <a href="{% url 'panel:alineacion' partido.pk %}">alineación</a>;
-              sin jugador, la incidencia queda anónima. En un cambio, «Jugador» es el que sale y «Entra» el que entra.{% if partido.tipo_deporte == 'futbol' %} En un gol, «Asistencia» es quien dio el pase.{% endif %}
-            {% else %}
-              Para nombrar jugadores en una incidencia, registra primero la <a href="{% url 'panel:alineacion' partido.pk %}">alineación</a>.
-            {% endif %}
-            {% if marcador.cuando_ayuda %}{{ marcador.cuando_ayuda }}{% endif %}
-          </p>
+  <section class="grupo">
+    <h2>Resultado</h2>
+    {% for campo in marcador.cabecera %}{% include "panel/_campo.html" %}{% empty %}
+      <p class="ayuda">Se calcula de los parciales de abajo.</p>
+    {% endfor %}
+  </section>
+
+  {% for lista, filas in marcador.listas %}
+  <section class="grupo">
+    <h2>{{ lista.titulo }}</h2>
+    {{ filas.management_form }}
+    {{ filas.non_form_errors }}
+    <div class="tabla-scroll">
+      <table class="filas">
+        <thead><tr>{% for campo in filas.empty_form.visible_fields %}<th>{{ campo.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for fila in filas %}
+          <tr>{% for campo in fila.visible_fields %}<td>{{ campo.errors }}{{ campo }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if lista.clave == 'parciales' and marcador.ayuda %}<p class="ayuda">{{ marcador.ayuda }}</p>{% endif %}
+    {% if lista.clave == 'incidencias' %}
+      <p class="ayuda">
+        {% if marcador.convocados %}
+          Los jugadores salen de la <a href="{% url 'panel:alineacion' partido.pk %}">alineación</a>;
+          sin jugador, la incidencia queda anónima. En un cambio, «Jugador» es el que sale y «Entra» el que entra.{% if partido.tipo_deporte == 'futbol' %} En un gol, «Asistencia» es quien dio el pase.{% endif %}
+        {% else %}
+          Para nombrar jugadores en una incidencia, registra primero la <a href="{% url 'panel:alineacion' partido.pk %}">alineación</a>.
         {% endif %}
-        <p class="ayuda">Hay filas vacías al final: llénalas y guarda para añadir más.</p>
-      </section>
-      {% endfor %}
+        {% if marcador.cuando_ayuda %}{{ marcador.cuando_ayuda }}{% endif %}
+      </p>
+    {% endif %}
+    <p class="ayuda">Hay filas vacías al final: llénalas y guarda para añadir más.</p>
+  </section>
+  {% endfor %}
 
-      <section class="grupo">
-        <h2>Casos especiales</h2>
-        {% for campo in marcador.general %}{% if campo.name != 'estado' %}{% include "panel/_campo.html" %}{% endif %}{% endfor %}
-        <p class="ayuda">Si eliges un ganador por walkover, se ignora el resultado de arriba.</p>
-      </section>
+  <section class="grupo">
+    <h2>Casos especiales</h2>
+    {% for campo in marcador.general %}{% if campo.name != 'estado' %}{% include "panel/_campo.html" %}{% endif %}{% endfor %}
+    <p class="ayuda">Si eliges un ganador por walkover, se ignora el resultado de arriba.</p>
+  </section>
 
-      <div class="guardar"><button type="submit" class="boton principal">Guardar marcador</button></div>
-    </form>
-  </div>
-</div>
+  <div class="guardar"><button type="submit" class="boton principal">Guardar marcador</button></div>
+</form>
 {% endwith %}
 {% endblock %}

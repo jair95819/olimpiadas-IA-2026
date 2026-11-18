@@ -10,21 +10,105 @@
   - La cámara (`[data-camara]`): lee los códigos de barras con la cámara del equipo (librería html5-qrcode, incluida en
     `vendor/` y cargada solo al usarla) y manda cada lectura por el mismo camino que el lector de teclado. Necesita una conexión
     segura (https o localhost): los navegadores no dejan abrir la cámara desde una dirección http de la red local.
+  - Las filas `[data-desliza]` (pestañas de un partido, deporte de la Mesa) van siempre en una sola fila: si no caben se deslizan
+    y una flecha tenue (`mas-izq` / `mas-der`) avisa que hay más opciones hacia ese lado. La opción elegida queda a la vista.
+  - Las listas «Ver más» (`<details id>`) siguen abiertas cuando la página se actualiza sola.
+  - Los relojes de fútbol (`[data-reloj]`, con sus marcas y la hora del servidor) se mueven cada segundo: dos tiempos de 15
+    minutos con segundos (07:32) y, pasado el tiempo sin que la Mesa lo finalice, tiempo adicional (15+00:30…). Es la misma regla de
+    `torneo/reloj.py` y `frontend/lib/reloj.ts`.
+  - Los avisos (`.aviso-flotante`) son pop-ups: los de éxito se cierran solos a los 5 segundos y los de error o advertencia
+    esperan a que se cierren con la ×. Se pasan a un contenedor fuera del <main>, así la actualización automática no los quita.
+  - En el cuadro de una incidencia, quien sale en un Cambio y quien anota o asiste (gol, gol de penal, autogol) solo se elige entre los que están
+    en la cancha (`data-cancha`); «Entra» viene ya filtrado a la banca. Las tarjetas se ofrecen a todos los convocados.
+  - La × de una incidencia de fútbol (`[data-anular]`) abre el cuadro de anular, con las razones que corresponden a lo que se anula.
   Sin este archivo los formularios siguen funcionando como envíos normales; solo las ventanas de incidencia y el lector lo necesitan.
 */
 (() => {
+  const SOLO_EN_CANCHA = ['GOL', 'PENAL', 'AUTOGOL', 'CAMBIO']
   const ETIQUETA_JUGADOR = {
     GOL: 'Goleador', PENAL: 'Goleador', AUTOGOL: 'Jugador que anotó en contra', CAMBIO: 'Sale',
   }
 
-  /** Reemplaza el <main> por el de la respuesta (misma estructura, datos nuevos). */
+  /** Reemplaza el <main> por el de la respuesta (misma estructura, datos nuevos), sin cerrar las listas «Ver más» abiertas
+   * ni mover las filas que se deslizan. */
   function reemplazarMain(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const nuevo = doc.querySelector('main')
     if (!nuevo) throw new Error('respuesta sin contenido')
+    const abiertas = [...document.querySelectorAll('details[id][open]')].map((d) => d.id)
+    const desplazadas = [...document.querySelectorAll('[data-desliza] > nav')].map((n) => n.scrollLeft)
     document.querySelector('main').replaceWith(nuevo)
     document.title = doc.title
+    abiertas.forEach((id) => document.getElementById(id)?.setAttribute('open', ''))
+    iniciarDeslizables(desplazadas)
+    mostrarAvisos()
     enfocarLector()
+  }
+
+  // --- Avisos (pop-ups) ---------------------------------------------------------
+
+  function contenedorDeAvisos() {
+    let caja = document.getElementById('avisos')
+    if (!caja) {
+      caja = document.createElement('div')
+      caja.id = 'avisos'
+      caja.className = 'avisos'
+      caja.setAttribute('role', 'status')
+      document.body.append(caja)
+    }
+    return caja
+  }
+
+  /** Hace que un aviso se pueda cerrar con la × y, si trae `data-cierra` (ms), que se cierre solo. */
+  function programarAviso(aviso) {
+    if (aviso.dataset.listo) return
+    aviso.dataset.listo = '1'
+    const cerrar = () => {
+      aviso.classList.add('sale')
+      setTimeout(() => aviso.remove(), 250)
+    }
+    aviso.querySelector('.aviso-cerrar')?.addEventListener('click', cerrar)
+    const ms = Number(aviso.dataset.cierra)
+    if (ms) setTimeout(cerrar, ms)
+  }
+
+  /** Pasa los avisos que trae la página al contenedor fijo y los programa. */
+  function mostrarAvisos() {
+    document.querySelectorAll('main .avisos').forEach((trae) => {
+      trae.querySelectorAll('.aviso-flotante').forEach((aviso) => {
+        contenedorDeAvisos().append(aviso)
+        programarAviso(aviso)
+      })
+      trae.remove()
+    })
+  }
+
+  // --- Filas que se deslizan ---------------------------------------------------
+
+  /** Marca cada fila `[data-desliza]` con `mas-izq` / `mas-der` según le quede por mostrar a cada lado, y conecta sus flechas.
+   * `posiciones` (opcional) devuelve cada fila a donde estaba; si no, deja a la vista la opción elegida. */
+  function iniciarDeslizables(posiciones = []) {
+    document.querySelectorAll('[data-desliza]').forEach((caja, n) => {
+      const fila = caja.querySelector('nav')
+      if (!fila || caja.dataset.listo) return
+      caja.dataset.listo = '1'
+      const medir = () => {
+        const sobra = fila.scrollWidth - fila.clientWidth
+        caja.classList.toggle('mas-izq', fila.scrollLeft > 4)
+        caja.classList.toggle('mas-der', fila.scrollLeft < sobra - 4)
+      }
+      const elegida = fila.querySelector('[aria-current]')
+      if (posiciones[n] !== undefined) fila.scrollLeft = posiciones[n]
+      else if (elegida) fila.scrollLeft = elegida.offsetLeft - (fila.clientWidth - elegida.offsetWidth) / 2
+      fila.addEventListener('scroll', medir, { passive: true })
+      new ResizeObserver(medir).observe(fila) // al girar el celular o cambiar el ancho (y al primer pintado)
+      caja.querySelectorAll('[data-desliza-paso]').forEach((flecha) => {
+        flecha.addEventListener('click', () => {
+          fila.scrollBy({ left: Number(flecha.dataset.deslizaPaso) * fila.clientWidth * 0.7, behavior: 'smooth' })
+        })
+      })
+      medir()
+    })
   }
 
   let camaraActiva = false
@@ -111,16 +195,18 @@
   })
 
   function avisar(texto) {
-    const main = document.querySelector('main')
-    main.querySelector('.mensajes')?.remove()
-    const lista = document.createElement('ul')
-    lista.className = 'mensajes'
-    lista.setAttribute('role', 'alert')
-    const li = document.createElement('li')
-    li.className = 'error'
-    li.textContent = texto
-    lista.append(li)
-    main.prepend(lista)
+    const aviso = document.createElement('div')
+    aviso.className = 'aviso-flotante error'
+    const mensaje = document.createElement('span')
+    mensaje.textContent = texto
+    const cerrar = document.createElement('button')
+    cerrar.type = 'button'
+    cerrar.className = 'aviso-cerrar'
+    cerrar.setAttribute('aria-label', 'Cerrar aviso')
+    cerrar.textContent = '×'
+    aviso.append(mensaje, cerrar)
+    contenedorDeAvisos().append(aviso)
+    programarAviso(aviso)
   }
 
   function abrirIncidencia(boton) {
@@ -128,6 +214,17 @@
     if (!dialogo) return
     const tipo = boton.dataset.tipo
     dialogo.querySelector('form').reset()
+    // En un cambio (el que sale), un gol, un gol de penal y un autogol solo cuentan los que están en la cancha, igual que
+    // para la asistencia; en lo demás (tarjetas) se ofrecen todos los convocados: un suplente solo puede ser amonestado.
+    const filtrar = (select, soloEnCancha) => {
+      select.todas ||= [...select.options]
+      select.replaceChildren(...select.todas.filter((o) => !soloEnCancha || !o.value || o.dataset.cancha === '1'))
+      select.value = ''
+    }
+    const quien = dialogo.querySelector('select[name=jugador]')
+    filtrar(quien, SOLO_EN_CANCHA.includes(tipo))
+    const pase = dialogo.querySelector('select[name=asistencia]')
+    if (pase) filtrar(pase, true)
     dialogo.querySelector('[name=tipo]').value = tipo
     dialogo.querySelector('[data-titulo]').textContent = boton.dataset.titulo
     const etiqueta = dialogo.querySelector('[data-etiqueta-jugador]')
@@ -145,9 +242,27 @@
     dialogo.querySelector('input[name=minuto], select:not(:disabled)')?.focus()
   }
 
+  /** El cuadro de anular una incidencia de fútbol: solo ofrece las razones que corresponden a lo que se anula. */
+  function abrirAnulacion(boton) {
+    const dialogo = document.getElementById('dlg-anular')
+    if (!dialogo) return
+    dialogo.querySelector('[name=token]').value = boton.dataset.token
+    dialogo.querySelector('[data-titulo]').textContent = boton.dataset.titulo
+    const permitidas = (boton.dataset.razones || '').split(' ').filter(Boolean)
+    const select = dialogo.querySelector('select[name=razon]')
+    select.todas ||= [...select.options] // la primera es «Sin razón»
+    select.replaceChildren(...select.todas.filter((o, n) => n === 0 || permitidas.includes(o.value)))
+    select.value = ''
+    select.disabled = !permitidas.length
+    dialogo.querySelector('[data-razones-campo]').hidden = !permitidas.length
+    dialogo.showModal()
+  }
+
   document.addEventListener('click', (e) => {
     const incidencia = e.target.closest('[data-dialogo]')
     if (incidencia) return abrirIncidencia(incidencia)
+    const anular = e.target.closest('[data-anular]')
+    if (anular) return abrirAnulacion(anular)
     const abrir = e.target.closest('[data-abrir]')
     if (abrir) return document.getElementById(abrir.dataset.abrir)?.showModal()
     const cerrar = e.target.closest('[data-cerrar]')
@@ -303,7 +418,51 @@
     if (camaraActiva) lector?.stop().catch(() => {})
   })
 
-  document.addEventListener('DOMContentLoaded', enfocarLector)
+  // --- Relojes de fútbol -------------------------------------------------------
+
+  const MINUTOS_POR_TIEMPO = 15
+
+  /** El texto del reloj en `ahora` (ms): «07:32», «15+00:30» (tiempo adicional) o «Entretiempo». Misma regla que `torneo/reloj.py`. */
+  function textoDelReloj(r, ahora) {
+    const hora = (t) => (t ? Date.parse(t) : null)
+    if (!r.inicio_1t) return ''
+    if (!r.inicio_2t && r.fin_1t && !r.fin) return 'Entretiempo'
+    const segundo = !!r.inicio_2t
+    const desde = hora(segundo ? r.inicio_2t : r.inicio_1t)
+    const hasta = (segundo ? hora(r.fin) : hora(r.fin_1t) ?? hora(r.fin)) ?? ahora
+    const base = segundo ? MINUTOS_POR_TIEMPO : 0
+    const segundos = Math.max(0, Math.floor((hasta - desde) / 1000))
+    const dos = (n) => String(n).padStart(2, '0')
+    if (segundos < MINUTOS_POR_TIEMPO * 60) {
+      const total = base * 60 + segundos
+      return `${dos(Math.floor(total / 60))}:${dos(total % 60)}`
+    }
+    const extra = segundos - MINUTOS_POR_TIEMPO * 60
+    return `${base + MINUTOS_POR_TIEMPO}+${dos(Math.floor(extra / 60))}:${dos(extra % 60)}`
+  }
+
+  function moverRelojes() {
+    document.querySelectorAll('[data-reloj]').forEach((reloj) => {
+      try {
+        // La hora del servidor viene con la página: el reloj no depende de que este equipo tenga la hora bien puesta.
+        reloj.datosDelReloj ||= { ...JSON.parse(reloj.dataset.reloj), llegada: Date.now() }
+        const { reloj: marcas, ahora, llegada } = reloj.datosDelReloj
+        const texto = reloj.querySelector('[data-reloj-texto]')
+        const nuevo = textoDelReloj(marcas, ahora + (Date.now() - llegada))
+        if (texto && nuevo && texto.textContent !== nuevo) texto.textContent = nuevo
+      } catch {
+        /* datos ilegibles: se queda el texto que trajo el servidor */
+      }
+    })
+  }
+  setInterval(moverRelojes, 1000)
+
+  document.addEventListener('DOMContentLoaded', () => {
+    iniciarDeslizables()
+    mostrarAvisos()
+    moverRelojes()
+    enfocarLector()
+  })
 
   // Páginas que se actualizan solas, salvo que la persona esté escribiendo o tenga una ventana abierta.
   let ultimo = Date.now()

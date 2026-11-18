@@ -53,11 +53,10 @@
   <div class="grupos validacion-equipos">
     {% for l in lados %}
     <section class="grupo">
-      <h2>{{ l.equipo.pais }} <span class="etapa">{{ l.validados }}/{{ l.total }} validados</span></h2>
+      <h2>{{ l.equipo.pais }}{% if l.verificacion %} <span class="check-validada" role="img" aria-label="Alineación validada" title="Alineación validada">{% include "panel/_icono_check.html" with tam=18 %}</span>{% endif %} <span class="etapa">{{ l.validados }}/{{ l.total }} validados</span></h2>
       <div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ l.porcentaje }}"><span style="width: {{ l.porcentaje }}%"></span></div>
       {% if l.verificacion %}
-        <p class="verificacion ok"><strong>Alineación validada.</strong> Lista para jugar.
-          <button type="submit" form="reabrir-{{ l.lado }}" class="boton">Reabrir alineación</button></p>
+        <button type="submit" form="reabrir-{{ l.lado }}" class="boton reabrir">Reabrir alineación</button>
       {% elif not l.total %}
         <p class="verificacion">Todavía no hay alineación enviada: el capitán debe registrarla.</p>
       {% else %}

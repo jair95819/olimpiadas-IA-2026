@@ -7,6 +7,10 @@
     <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" aria-hidden="true"><rect class="carta-amarilla" x="4" y="2.5" width="11" height="17" rx="2" /><rect class="carta-roja" x="9" y="5" width="11" height="17" rx="2" /></svg>
   {% elif tipo == 'DESCALIFICACION' %}
     <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" aria-hidden="true"><rect class="carta-amarilla" x="2.5" y="4" width="8.5" height="16" rx="1.8" /><rect class="carta-roja" x="13" y="4" width="8.5" height="16" rx="1.8" /></svg>
+  {% elif tipo == 'PENAL_SANCIONADO' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15V6.5h18V15" /><circle cx="12" cy="19" r="2" fill="currentColor" stroke="none" /></svg>
+  {% elif tipo == 'ANULACION' %}
+    <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
   {% elif tipo == 'TIEMPO' %}
     <svg viewBox="0 0 24 24" width="{{ tamano }}" height="{{ tamano }}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7.5" stroke-width="2" /><path d="M12 10.5V14l2.5 1.5M9.5 2.5h5" /></svg>
   {% elif tipo == 'CAMBIO' %}

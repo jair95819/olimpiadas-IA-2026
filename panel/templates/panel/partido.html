@@ -13,21 +13,25 @@
 {# Marcador: el mismo panel oscuro del partido en el Livescore #}
 <div class="panel">
   <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
+  {% include "panel/_reloj.html" %}
   <div class="partido-equipos">
     {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
     <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
     {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
   </div>
-  {% if set_en_juego and p.estado == 'en_vivo' %}
-    <p class="set-en-juego">Set {{ set_en_juego.0 }} · <strong>{{ set_en_juego.1 }} - {{ set_en_juego.2 }}</strong></p>
-  {% endif %}
 </div>
 
 {# Estado del partido y de sus alineaciones #}
+{% reloj_partido p as rj %}
 <div class="barra-estado">
   <div class="verificaciones">
     {% for l in lados %}
-      <a href="{% url 'panel:validacion' p.pk %}" class="aviso-chip {% if l.verificacion %}ok{% else %}falta{% endif %}">{{ l.equipo.pais }}: alineación {% if l.verificacion %}validada{% else %}sin validar{% endif %}</a>
+      {# Validada: el nombre con un check verde a su derecha. Sin validar: el nombre y un aviso amarillo. Los dos llevan a la pestaña Validación. #}
+      <a href="{% url 'panel:validacion' p.pk %}" class="verificacion-equipo">
+        <span class="verificacion-nombre">{{ l.equipo.pais }}</span>
+        {% if l.verificacion %}<span class="check-validada" role="img" aria-label="Alineación validada" title="Alineación validada">{% include "panel/_icono_check.html" with tam=14 %}</span>
+        {% else %}<span class="aviso-chip falta">Sin validar</span>{% endif %}
+      </a>
     {% endfor %}
   </div>
   <div class="estado-botones">
@@ -42,7 +46,19 @@
         <button type="button" class="boton principal grande" data-abrir="dlg-iniciar">Iniciar partido</button>
       {% endif %}
     {% elif p.estado == 'en_vivo' %}
-      <button type="button" class="boton principal grande" data-abrir="dlg-finalizar">Finalizar partido</button>
+      {# Fútbol: el reloj manda. Primer tiempo → finalizarlo; entretiempo → iniciar el segundo; en todo momento se puede finalizar el partido. #}
+      {% if rj.periodo == 'primer_tiempo' %}
+        <button type="button" class="boton principal grande" data-abrir="dlg-tiempo">Finalizar primer tiempo</button>
+        <button type="button" class="boton grande" data-abrir="dlg-finalizar">Finalizar partido</button>
+      {% elif rj.periodo == 'entretiempo' %}
+        <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+          {% csrf_token %}<input type="hidden" name="accion" value="segundo_tiempo">
+          <button type="submit" class="boton principal grande">Iniciar segundo tiempo</button>
+        </form>
+        <button type="button" class="boton grande" data-abrir="dlg-finalizar">Finalizar partido</button>
+      {% else %}
+        <button type="button" class="boton principal grande" data-abrir="dlg-finalizar">Finalizar partido</button>
+      {% endif %}
     {% else %}
       {% if not walkover %}
       <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
@@ -62,6 +78,26 @@
 
   {# Botones: goles, tarjetas, cambios y puntos #}
   {% if p.estado == 'en_vivo' %}
+  {% if rj %}
+  {# Tiempo adicional que anuncia el árbitro: se ve en el reloj; quien detiene el tiempo es la Mesa con «Finalizar» #}
+  <section class="tiempo-adicional" aria-label="Tiempo adicional">
+    <h2>Tiempo adicional</h2>
+    <div class="adicionales">
+      {% for tiempo, minutos in adicionales %}
+      <div class="adicional{% if tiempo == tiempo_actual %} actual{% endif %}">
+        <span class="adicional-nombre">{{ tiempo }}.º tiempo</span>
+        <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido class="stepper">
+          {% csrf_token %}<input type="hidden" name="accion" value="adicional"><input type="hidden" name="tiempo" value="{{ tiempo }}">
+          <button type="submit" name="delta" value="-1" class="accion menos" aria-label="Un minuto menos en el {{ tiempo }}.º tiempo"{% if not minutos %} disabled{% endif %}>−</button>
+          <output class="adicional-valor">+{{ minutos }}<small> min</small></output>
+          <button type="submit" name="delta" value="1" class="accion punto" aria-label="Un minuto más en el {{ tiempo }}.º tiempo">+</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="nota">Los minutos que dé el árbitro. El reloj pasa a tiempo adicional (15+1', 15+2'…) y sigue hasta que finalices el tiempo.</p>
+  </section>
+  {% endif %}
   <section class="controles">
     {% for l in lados %}
     <div class="controles-equipo">
@@ -101,12 +137,11 @@
         <div class="cambio-texto">
           <strong>{{ c.equipo.pais }}</strong>
           <span class="cambio"><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="sale" tam=14 %} {{ c.sale.dorsal|default:"–" }} {{ c.sale.nombre }}</span><span>{% include "panel/_icono_incidencia.html" with tipo="CAMBIO" papel="entra" tam=14 %} {{ c.entra.dorsal|default:"–" }} {{ c.entra.nombre }}</span></span>
-          <small>Enviado {{ c.enviado_en|date:"H:i" }}</small>
+          <small>Enviado {{ c.enviado_en|date:"H:i" }}{% if p.tipo_deporte == 'futbol' and p.estado == 'en_vivo' %} · se anota con el minuto del reloj{% endif %}</small>
         </div>
         {% if p.estado == 'en_vivo' %}
         <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido class="cambio-botones">
           {% csrf_token %}<input type="hidden" name="cambio" value="{{ c.pk }}">
-          {% if p.tipo_deporte == 'futbol' %}<label class="minuto">Min. <input type="number" name="minuto" min="0" max="150" value="{{ minuto_inicial }}" required></label>{% endif %}
           <button type="submit" name="accion" value="cambio_registrar" class="boton principal">Registrar</button>
           <button type="submit" name="accion" value="cambio_descartar" class="boton" formnovalidate>Descartar</button>
         </form>
@@ -118,14 +153,8 @@
   </section>
   {% endif %}
 
-  {% if p.tipo_deporte == 'voley' and parciales %}
-    <h2>Puntos por set</h2>
-    <div class="tabla-scroll">
-      <table class="tabla-puntos">
-        <thead><tr><th>Set</th><th>{{ p.equipo_a.pais }}</th><th>{{ p.equipo_b.pais }}</th></tr></thead>
-        <tbody>{% for x in parciales %}<tr><td>{{ x.set }}</td><td>{{ x.puntos_a }}</td><td>{{ x.puntos_b }}</td></tr>{% endfor %}</tbody>
-      </table>
-    </div>
+  {% if tabla_sets %}
+    {% include "panel/_puntos_por_set.html" %}
   {% endif %}
 
   {# Alineaciones e incidencias: lo mismo que ve el público, con el botón de quitar #}
@@ -145,28 +174,28 @@
           <label><span data-etiqueta-jugador>Jugador</span></label>
           <select name="jugador" data-req="CAMBIO">
             <option value="">— Sin jugador —</option>
-            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+            {# data-cancha: en un cambio, un gol, un penal o un autogol solo cuentan los que están en la cancha (panel.js filtra la lista) #}
+            {% for j in l.jugadores %}<option value="{{ j.pk }}"{% if j.pk in l.en_cancha %} data-cancha="1"{% endif %}>{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
           </select>
         </div>
         <div class="campo" data-solo="GOL" hidden>
           <label>Asistencia</label>
           <select name="asistencia">
             <option value="">— Sin asistencia —</option>
-            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+            {% for j in l.jugadores %}<option value="{{ j.pk }}"{% if j.pk in l.en_cancha %} data-cancha="1"{% endif %}>{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
           </select>
         </div>
+        <p class="nota" data-solo="GOL PENAL AUTOGOL" hidden>Solo se ofrecen los jugadores que están en la cancha: un suplente que no ha entrado solo puede ser amonestado.</p>
         <div class="campo" data-solo="CAMBIO" hidden>
           <label>Entra</label>
           <select name="entra" data-req="CAMBIO">
             <option value="">— Elige —</option>
-            {% for j in l.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+            {% for j in l.banca %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
           </select>
+          {% if not l.banca %}<p class="nota">No hay suplentes disponibles para entrar.</p>{% endif %}
         </div>
         {% if p.tipo_deporte == 'futbol' %}
-          <div class="campo">
-            <label for="minuto-{{ l.lado }}">Minuto</label>
-            <input id="minuto-{{ l.lado }}" type="number" name="minuto" min="0" max="150" value="{{ minuto_inicial }}" required inputmode="numeric">
-          </div>
+          <p class="nota">Se anota con el minuto del reloj del partido.</p>
         {% elif set_en_juego %}
           <p class="nota">Se anota en el set {{ set_en_juego.0 }}, con el marcador del momento ({{ set_en_juego.1 }}-{{ set_en_juego.2 }}).</p>
         {% endif %}
@@ -178,6 +207,45 @@
       </form>
     </dialog>
     {% endfor %}
+
+    {% if p.tipo_deporte == 'futbol' %}
+    <dialog id="dlg-anular" class="dialogo">
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="anular">
+        <input type="hidden" name="token" value="">
+        <h2>Anular <span data-titulo></span></h2>
+        <div class="campo" data-razones-campo>
+          <label for="razon-anular">Razón</label>
+          <select id="razon-anular" name="razon">
+            <option value="">— Sin razón —</option>
+            {% for clave, texto in razones %}<option value="{{ clave }}">{{ texto }}</option>{% endfor %}
+          </select>
+        </div>
+        <p class="nota">No se borra: queda anotada como anulada, con el minuto del reloj. Un gol anulado baja el marcador y no cuenta en las estadísticas.</p>
+        <div class="dialogo-botones">
+          <button type="submit" class="boton principal">Anular</button>
+          <button type="button" class="boton" data-cerrar>Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
+
+    {% if rj.periodo == 'primer_tiempo' %}
+    <dialog id="dlg-tiempo" class="dialogo">
+      <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="primer_tiempo">
+        <h2>Finalizar primer tiempo</h2>
+        <p>{{ p.equipo_a.pais }} <strong>{{ m.texto }}</strong> {{ p.equipo_b.pais }}</p>
+        <p class="nota">El reloj se detiene en el entretiempo hasta que inicies el segundo tiempo.</p>
+        <div class="dialogo-botones">
+          <button type="submit" class="boton principal">Finalizar primer tiempo</button>
+          <button type="button" class="boton" data-cerrar>Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
 
     <dialog id="dlg-finalizar" class="dialogo">
       <form method="post" action="{% url 'panel:accion' p.pk %}" data-rapido>

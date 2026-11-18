@@ -74,8 +74,9 @@
     </div>
   </header>
   <main class="contenedor"{% block refrescar %}{% endblock %}>
+    {# Avisos: pop-ups que no mueven la página. Los de éxito se cierran solos a los 5 segundos; los de error o advertencia esperan a que se cierren (panel.js). #}
     {% block mensajes %}{% if messages %}
-      <ul class="mensajes" role="status">{% for m in messages %}<li{% if m.tags %} class="{{ m.tags }}"{% endif %}>{{ m }}</li>{% endfor %}</ul>
+      <div class="avisos" role="status">{% for m in messages %}<div class="aviso-flotante {{ m.tags }}"{% if m.level < 30 %} data-cierra="5000"{% endif %}><span>{{ m }}</span><button type="button" class="aviso-cerrar" aria-label="Cerrar aviso">×</button></div>{% endfor %}</div>
     {% endif %}{% endblock %}
     {% block contenido %}{% endblock %}
   </main>

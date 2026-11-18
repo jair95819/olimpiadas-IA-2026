@@ -1,0 +1,10 @@
+{% load panel_extras %}
+{# El reloj de un partido de fútbol en vivo, justo bajo la sede. Se mueve solo (panel.js). Recibe: p. #}
+{% reloj_partido p as rj %}
+{% if rj %}
+<div class="reloj-partido" data-reloj="{{ rj.datos }}" role="timer" aria-label="Reloj del partido">
+  {% if rj.periodo != 'entretiempo' %}<span class="reloj-periodo">{{ rj.etiqueta }}</span>{% endif %}
+  <strong class="reloj-texto" data-reloj-texto>{{ rj.texto }}</strong>
+  {% if rj.anunciado %}<span class="reloj-anuncio" title="Tiempo adicional que anunció el árbitro">Adicional +{{ rj.anunciado }}</span>{% endif %}
+</div>
+{% endif %}

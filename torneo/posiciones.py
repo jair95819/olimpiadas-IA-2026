@@ -86,7 +86,11 @@ def posiciones(fase):
         raise SinTabla('Solo las fases de grupo tienen tabla de posiciones.')
     regla = REGLAS[fase.disciplina.tipo]
 
-    partidos = list(fase.partidos.select_related('equipo_a__pais', 'equipo_a__ciclo', 'equipo_b__pais', 'equipo_b__ciclo'))
+    # Un partido con equipos por definir todavía no cuenta para la tabla.
+    partidos = list(
+        fase.partidos.filter(equipo_a__isnull=False, equipo_b__isnull=False)
+        .select_related('equipo_a__pais', 'equipo_a__ciclo', 'equipo_b__pais', 'equipo_b__ciclo')
+    )
     filas = {}
     for p in partidos:
         for equipo in (p.equipo_a, p.equipo_b):

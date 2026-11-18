@@ -78,7 +78,8 @@ class Command(BaseCommand):
         if Pais.objects.exists() or Partido.objects.exists():
             raise CommandError('La base ya tiene datos. Este comando es solo para una base de demo vacía (make demo-db).')
 
-        ahora = timezone.now()
+        # A la hora en punto: así los partidos «al mismo tiempo» (mismo instante) se ven como un horario redondo.
+        ahora = timezone.now().replace(minute=0, second=0, microsecond=0)
         paises = {n: Pais.objects.create(nombre=n) for n in CICLO_DE}
         ciclos = {i: Ciclo.objects.create(nombre=f'{i}.º ciclo', numero_orden=i) for i in range(1, 13)}
         fut = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
@@ -93,7 +94,11 @@ class Command(BaseCommand):
         def fase(disciplina, genero, nombre, tipo):
             return FaseGrupo.objects.create(disciplina=disciplina, genero=genero, nombre=nombre, tipo=tipo)
 
+        SEDES = {'futbol': 'Cancha de fútbol', 'voley': 'Coliseo'}
+
         def partido(fase, a, b, horas, estado, detalle, **extra):
+            # `a` y `b` pueden ser None: una semifinal o final con hora y sede que aún no sabe quién juega.
+            extra.setdefault('sede', SEDES[fase.disciplina.tipo])
             return Partido.objects.create(
                 fase_grupo=fase, equipo_a=a, equipo_b=b, fecha_hora=ahora + timedelta(hours=horas),
                 estado=estado, detalle=detalle, **extra,
@@ -103,8 +108,8 @@ class Command(BaseCommand):
         # así que en las llaves el 1.º y 2.º del A están definidos y los del B todavía no.
         grupo_a = fase(fut, 'masculino', 'Grupo A', 'grupo')
         grupo_b = fase(fut, 'masculino', 'Grupo B', 'grupo')
-        fase(fut, 'masculino', 'Semifinal', 'eliminatoria')
-        fase(fut, 'masculino', 'Final', 'eliminatoria')
+        semi_f = fase(fut, 'masculino', 'Semifinal', 'eliminatoria')
+        final_f = fase(fut, 'masculino', 'Final', 'eliminatoria')
         br, ar, fr, mx = equipos(fut, 'masculino', 'Brasil', 'Argentina', 'Francia', 'México')
         pe, ch, es, jp = equipos(fut, 'masculino', 'Perú', 'Chile', 'España', 'Japón')
         # Con alineación: goles, tarjetas y cambios nombran a jugadores (el suplente que entra a los 70' anota el segundo gol;
@@ -113,13 +118,13 @@ class Command(BaseCommand):
         jug_br, jug_ar = plantel(br, 0), plantel(ar, 5)
         alinear(partido_alineado, jug_br, jug_ar)
         registrar(partido_alineado, futbol(2, 1, [
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': jug_br[9].id},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 14, 'jugador': jug_br[9].id, 'asistencia': jug_br[7].id},
             {'equipo': 'B', 'tipo': 'AMARILLA', 'minuto': 31, 'jugador': jug_ar[3].id},
             {'equipo': 'B', 'tipo': 'CAMBIO', 'minuto': 46, 'jugador': jug_ar[9].id, 'entra': jug_ar[11].id},
             {'equipo': 'B', 'tipo': 'PENAL', 'minuto': 52, 'jugador': jug_ar[8].id},
             {'equipo': 'B', 'tipo': 'ROJA', 'minuto': 67, 'jugador': jug_ar[3].id},
             {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 70, 'jugador': jug_br[8].id, 'entra': jug_br[13].id},
-            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': jug_br[13].id},
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 89, 'jugador': jug_br[13].id, 'asistencia': jug_br[10].id},
         ]))
         partido(grupo_a, fr, mx, -29, 'finalizado', futbol(1, 1))
         partido(grupo_a, ar, fr, -26, 'finalizado', {'walkover': 'A', 'notas_arbitro': 'Francia no llegó a la hora programada.'})
@@ -132,13 +137,18 @@ class Command(BaseCommand):
         jug_pe, jug_es = plantel(pe, 2), plantel(es, 9)
         alinear(en_vivo, jug_pe, jug_es)
         registrar(en_vivo, futbol(0, 1, [
-            {'equipo': 'B', 'tipo': 'GOL', 'minuto': 31, 'jugador': jug_es[10].id},
+            {'equipo': 'B', 'tipo': 'GOL', 'minuto': 31, 'jugador': jug_es[10].id, 'asistencia': jug_es[8].id},
             {'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 35, 'jugador': jug_pe[6].id, 'entra': jug_pe[12].id},
             {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 40, 'jugador': jug_pe[5].id},
         ]))
         partido(grupo_b, ch, jp, 3, 'programado', futbol(0, 0))
+        # Los dos últimos del grupo B se juegan a la misma hora (en simultáneo).
         partido(grupo_b, pe, jp, 27, 'programado', futbol(0, 0))
-        partido(grupo_b, ch, es, 28, 'programado', futbol(0, 0))
+        partido(grupo_b, ch, es, 27, 'programado', futbol(0, 0))
+        # Semifinales y final ya programadas, sin equipos: se sabrán cuando terminen los grupos.
+        partido(semi_f, None, None, 50, 'programado', futbol(0, 0))
+        partido(semi_f, None, None, 50, 'programado', futbol(0, 0))
+        partido(final_f, None, None, 74, 'programado', futbol(0, 0), sede='Cancha principal')
 
         # Fútbol femenino: un solo partido, que es la final (definido por penales)
         unico = fase(fut, 'femenino', 'Final', 'eliminatoria')
@@ -149,7 +159,7 @@ class Command(BaseCommand):
         # semifinales 1.º vs 4.º y 2.º vs 3.º: una terminada y otra en vivo. La final espera a los ganadores.
         todos = fase(vol, 'mixto', 'Todos contra todos', 'grupo')
         semi = fase(vol, 'mixto', 'Semifinal', 'eliminatoria')
-        fase(vol, 'mixto', 'Final', 'eliminatoria')
+        final_v = fase(vol, 'mixto', 'Final', 'eliminatoria')
         es_v, jp_v, it_v, ma_v = equipos(vol, 'mixto', 'España', 'Japón', 'Italia', 'Marruecos')
         partido(todos, es_v, jp_v, -26, 'finalizado', voley(sets((20, 18), (15, 20), (15, 9))))
         partido(todos, jp_v, it_v, -25, 'finalizado', voley(sets((20, 12), (20, 9))))
@@ -181,6 +191,9 @@ class Command(BaseCommand):
             en_set(2, 8, 8, 'A', 'EXPULSION', jug_jp_v[2]),
             en_set(2, 9, 8, 'B', 'CAMBIO', jug_it_v[5], jug_it_v[10]),
         ]))
+
+        # La final espera a los ganadores de las semifinales: ya tiene hora y sede.
+        partido(final_v, None, None, 72, 'programado', voley([]), sede='Coliseo principal')
 
         self.stdout.write(self.style.SUCCESS(
             f'Demo cargada: {Equipo.objects.count()} equipos y {Partido.objects.count()} partidos.'

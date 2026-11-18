@@ -54,12 +54,13 @@ class EquipoDetalleSerializer(EquipoSerializer):
 
 class PartidoSerializer(serializers.ModelSerializer):
     fase_grupo = FaseGrupoSerializer(read_only=True)
-    equipo_a = EquipoSerializer(read_only=True)
-    equipo_b = EquipoSerializer(read_only=True)
+    # null mientras el partido tiene equipos por definir (una final ya programada, por ejemplo).
+    equipo_a = EquipoSerializer(read_only=True, allow_null=True)
+    equipo_b = EquipoSerializer(read_only=True, allow_null=True)
 
     class Meta:
         model = Partido
-        fields = ['id', 'fase_grupo', 'equipo_a', 'equipo_b', 'ganador', 'fecha_hora', 'estado', 'detalle']
+        fields = ['id', 'fase_grupo', 'equipo_a', 'equipo_b', 'ganador', 'fecha_hora', 'sede', 'estado', 'detalle']
 
 
 class PartidoDetalleSerializer(PartidoSerializer):

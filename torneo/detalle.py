@@ -16,12 +16,15 @@ LADOS = ('A', 'B')
 # Incidencias: `equipo` es el equipo del jugador involucrado (en AUTOGOL, el que lo comete).
 # `jugador` es el id de un `Jugador` de la alineación de ese equipo; sin él, la incidencia es anónima.
 # En un CAMBIO, `jugador` es el que sale y `entra` el que entra: los dos son obligatorios.
+# En un GOL (solo fútbol), `asistencia` es el jugador que dio el pase: opcional, del mismo equipo y distinto del goleador.
 # Que los jugadores estén en la alineación lo comprueba `Partido.clean()`: aquí no hay base de datos.
 # El «cuándo» depende del deporte: minuto en fútbol; en vóley, el set y el marcador de ese set en ese momento.
 INCIDENCIAS_FUTBOL = ('GOL', 'AUTOGOL', 'PENAL', 'AMARILLA', 'ROJA', 'CAMBIO')
 # Vóley: amarilla = amonestación; roja = penalización (punto para el rival); expulsión = fuera lo que queda del set;
 # descalificación = fuera lo que queda del partido; TIEMPO es del equipo, no lleva jugador.
 INCIDENCIAS_VOLEY = ('AMARILLA', 'ROJA', 'EXPULSION', 'DESCALIFICACION', 'CAMBIO', 'TIEMPO')
+
+CLAVES_DE_JUGADOR = ('jugador', 'entra', 'asistencia')
 
 PLANTILLAS = {
     'futbol': {'goles_a': 0, 'goles_b': 0, 'incidencias': []},
@@ -82,14 +85,21 @@ def _sin_repetidos(items, clave, nombre):
 def _validar_incidencia(i, tipos, momento):
     """`momento` = (claves, validar): las claves del «cuándo» de ese deporte y cómo comprobarlas."""
     claves, validar = momento
-    _objeto(i, 'incidencia', ['equipo', 'tipo', *claves], ['jugador', 'entra'])
+    _objeto(i, 'incidencia', ['equipo', 'tipo', *claves], ['jugador', 'entra', 'asistencia'])
     _lado(i['equipo'], 'incidencia.equipo')
     if i['tipo'] not in tipos:
         raise ValidationError(f'«incidencia.tipo» debe ser uno de {list(tipos)}.')
     validar(i)
-    for clave in ('jugador', 'entra'):
+    for clave in ('jugador', 'entra', 'asistencia'):
         if clave in i:
             _entero(i[clave], f'incidencia.{clave}', 1)
+    if 'asistencia' in i:
+        if i['tipo'] != 'GOL':
+            raise ValidationError('Solo un gol lleva «asistencia».')
+        if 'jugador' not in i:
+            raise ValidationError('Un gol con «asistencia» necesita al goleador («jugador»).')
+        if i['asistencia'] == i['jugador']:
+            raise ValidationError('El goleador y quien da la asistencia deben ser distintos.')
     if i['tipo'] == 'CAMBIO':
         if 'jugador' not in i or 'entra' not in i:
             raise ValidationError('Un cambio necesita «jugador» (el que sale) y «entra» (el que entra).')
@@ -168,10 +178,10 @@ def validar_detalle(tipo, detalle):
 # --- lectura --------------------------------------------------------------
 
 def jugadores_en_incidencias(detalle):
-    """Ids de `Jugador` que nombran las incidencias del detalle (los que salen y los que entran)."""
+    """Ids de `Jugador` que nombran las incidencias del detalle (los que salen, los que entran y quienes asisten)."""
     if not isinstance(detalle, dict) or es_walkover(detalle):
         return set()
-    return {i[clave] for i in detalle.get('incidencias', ()) for clave in ('jugador', 'entra') if clave in i}
+    return {i[clave] for i in detalle.get('incidencias', ()) for clave in CLAVES_DE_JUGADOR if clave in i}
 
 
 def lado_ganador(tipo, detalle):

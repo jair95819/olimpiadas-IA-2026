@@ -3,7 +3,7 @@ import { PartidoCard } from '@/components/PartidoCard'
 import { api } from '@/lib/api'
 import { ordenFase } from '@/lib/llaves'
 
-export default async function Fixture({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
+export default async function Partidos({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
   const { disciplina, genero } = await params
   const [partidos, fases] = await Promise.all([
     api.partidos({ disciplina, genero }),

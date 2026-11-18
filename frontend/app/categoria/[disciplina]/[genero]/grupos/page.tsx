@@ -2,7 +2,8 @@ import { AutoRefresh } from '@/components/AutoRefresh'
 import { TablaPosiciones } from '@/components/TablaPosiciones'
 import { api, type FilaFutbol, type FilaVoley } from '@/lib/api'
 
-export default async function Posiciones({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
+// Una tabla por grupo; el subtítulo es solo el nombre del grupo («Grupo A»).
+export default async function FaseDeGrupos({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
   const { disciplina, genero } = await params
   const grupos = (await api.fases({ disciplina, genero })).filter((f) => f.tipo === 'grupo')
   const tablas = await Promise.all(
@@ -14,7 +15,7 @@ export default async function Posiciones({ params }: { params: Promise<{ discipl
     <>
       {tablas.map(({ fase, filas }) => (
         <section key={fase.id}>
-          <h2>Tabla de posiciones · {fase.nombre}</h2>
+          <h2>{fase.nombre}</h2>
           {filas?.length ? (
             <TablaPosiciones filas={filas} deporte={fase.deporte} />
           ) : (

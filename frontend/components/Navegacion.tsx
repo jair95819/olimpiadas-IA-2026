@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from 'react'
 
 // Cada sección es un enlace; `rutas` son los prefijos que la dejan marcada como activa.
 const SECCIONES = [
-  { href: '/deportes', texto: 'Deportes', rutas: ['/deportes', '/categoria'] },
-  { href: '/paises', texto: 'Países', rutas: ['/paises'] },
+  { href: '/fixture', texto: 'Fixture', rutas: ['/fixture'] },
   { href: '/eliminatoria', texto: 'Eliminatoria', rutas: ['/eliminatoria'] },
+  { href: '/paises', texto: 'Países', rutas: ['/paises'] },
+  { href: '/deportes', texto: 'Deportes', rutas: ['/deportes', '/categoria'] },
 ]
 const activa = (ruta: string, rutas: string[]) => rutas.some((r) => ruta === r || ruta.startsWith(`${r}/`))
 

@@ -10,7 +10,7 @@ function puntosDe(p: Partido | null, equipoId: number): string | null {
   if (!p || p.estado === 'programado') return null
   const m = resumen(p)
   if (m.a === null) return p.ganador === equipoId ? 'W.O.' : null
-  return String(p.equipo_a.id === equipoId ? m.a : m.b)
+  return String(p.equipo_a?.id === equipoId ? m.a : m.b)
 }
 
 // La bandera en su ficha de esquinas desiguales; sin bandera, las tres primeras letras; sin equipo todavía, «?».

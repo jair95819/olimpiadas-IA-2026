@@ -20,10 +20,10 @@ const tabla = (f: Fase, equipos: Equipo[], pendientes: number[] = []): Tabla => 
 })
 
 let idPartido = 0
-const partido = (f: Fase, a: Equipo, b: Equipo, estado: Partido['estado'] = 'programado', ganador: Equipo | null = null): Partido =>
+const partido = (f: Fase, a: Equipo | null, b: Equipo | null, estado: Partido['estado'] = 'programado', ganador: Equipo | null = null): Partido =>
   ({
     id: ++idPartido, fase_grupo: f, equipo_a: a, equipo_b: b, ganador: ganador?.id ?? null,
-    fecha_hora: new Date(2026, 10, 20, 10, idPartido).toISOString(), estado, detalle: { goles_a: 0, goles_b: 0, incidencias: [] },
+    fecha_hora: new Date(2026, 10, 20, 10, idPartido).toISOString(), sede: '', estado, detalle: { goles_a: 0, goles_b: 0, incidencias: [] },
   }) as Partido
 
 /** Todos contra todos terminado entre los equipos de la fase (gana siempre el primero de cada par). */
@@ -99,6 +99,49 @@ test('un partido de semifinal que no sigue la regla no se esconde', () => {
   assert.deepEqual(llaves.sueltos.map((p) => p.id), [raro.id])
 })
 
+test('una semifinal programada sin equipos se engancha a un cruce y deja ver su hora', () => {
+  const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
+  const [s1, s2] = [partido(semi, null, null), partido(semi, null, null)]
+  const llaves = armarLlaves('futbol', tablas, [s2, s1])! // los grupos aún no terminan: no se sabe quién juega
+  assert.deepEqual(llaves.semifinales.map((c) => c.partido?.id), [s1.id, s2.id]) // en orden de hora
+  assert.deepEqual(llaves.sueltos, [])
+  assert.equal(llaves.semifinales[0].a.etiqueta, '1.º Grupo A') // las casillas siguen diciendo de dónde sale cada equipo
+})
+
+test('una semifinal con un solo equipo conocido va al cruce que lo tiene', () => {
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4])]
+  const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
+  const mitad = partido(semi, b1, null) // Perú ya sabe que juega, el rival aún no: es la semifinal 2 (1.º B vs 2.º A)
+  const llaves = armarLlaves('futbol', tablas, [...partidos, mitad])!
+  assert.equal(llaves.semifinales[0].partido, null)
+  assert.equal(llaves.semifinales[1].partido?.id, mitad.id)
+})
+
+test('con el grupo sin terminar, una semifinal con un equipo confirmado lo muestra en el cruce (no «por definir»)', () => {
+  const pendiente = partido(grupoB, b1, b2, 'programado')
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4]).slice(1), pendiente]
+  const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
+  const real = partido(semi, b1, null) // Perú ya sabe que juega la semifinal 2 (1.º B vs 2.º A), pero el grupo B no terminó
+  const llaves = armarLlaves('futbol', tablas, [...partidos, real])!
+  assert.equal(llaves.semifinales[0].partido, null)
+  assert.equal(llaves.semifinales[1].partido?.id, real.id) // se engancha al cruce, no queda aparte
+  assert.deepEqual(llaves.sueltos, [])
+  assert.deepEqual(nombres(llaves.semifinales[1]), ['Perú', 'Argentina'])
+  assert.equal(llaves.semifinales[1].a.etiqueta, '1.º Grupo B') // conserva de dónde sale el lugar
+})
+
+test('una final programada sin equipos espera a los ganadores de las semifinales', () => {
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4])]
+  const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
+  const f = partido(finalFase, null, null)
+  const semiYa = partido(semi, b2, a1, 'finalizado', a1)
+  const llaves = armarLlaves('futbol', tablas, [...partidos, semiYa, f])!
+  assert.equal(llaves.final.partido?.id, f.id) // la final lleva su hora aunque no tenga equipos
+  assert.deepEqual(nombres(llaves.final), ['Brasil', null])
+  assert.equal(llaves.final.b.etiqueta, 'Ganador semifinal 2')
+  assert.equal(llaves.campeon, null)
+})
+
 test('fútbol con un solo grupo (o ninguno) no tiene llaves', () => {
   assert.equal(armarLlaves('futbol', [tabla(grupoA, [a1, a2])], []), null)
   assert.equal(armarLlaves('futbol', [], []), null)
@@ -135,6 +178,13 @@ test('el campeón es el ganador de la final, cuando ya terminó', () => {
   const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
   assert.equal(armarLlaves('futbol', tablas, [...partidos, partido(finalFase, a1, b1, 'programado')])!.campeon, null)
   assert.equal(armarLlaves('futbol', tablas, [...partidos, partido(finalFase, a1, b1, 'finalizado', b1)])!.campeon, b1)
+})
+
+test('un partido único sin equipos se muestra como final por definir', () => {
+  const llaves = soloFinal(partido(fase(30, 'Final', 'eliminatoria'), null, null), 'Final')
+  assert.deepEqual(nombres(llaves.final), [null, null])
+  assert.equal(llaves.final.a.etiqueta, 'Por definir')
+  assert.equal(llaves.campeon, null)
 })
 
 test('un partido único se muestra como final, sin semifinales', () => {

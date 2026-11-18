@@ -1,11 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Forma } from '@/components/Forma'
 import { api, type EquipoDetalle } from '@/lib/api'
 import { GENERO } from '@/lib/formato'
+import { rachaDe } from '@/lib/forma'
 
 export default async function Pais({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [equipos, disciplinas, fases] = await Promise.all([api.equipos(), api.disciplinas(), api.fases()])
+  const [equipos, disciplinas, fases, partidos] = await Promise.all([api.equipos(), api.disciplinas(), api.fases(), api.partidos()])
   const propios = equipos.filter((e) => String(e.pais.id) === id)
   if (!propios.length) notFound()
 
@@ -33,6 +35,7 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
             return (
               <section key={e.id} className="grupo">
                 <h2>{disciplina?.nombre} {GENERO[e.genero].toLowerCase()}</h2>
+                <p className="forma-linea">Últimos partidos <Forma racha={rachaDe(e.id, partidos)} /></p>
                 <span className="enlaces">
                   <Link href={`${base}/resultados`}>Resultados</Link>
                   {conGrupos && <Link href={`${base}/tablas`}>Tablas</Link>}

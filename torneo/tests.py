@@ -123,6 +123,25 @@ class DetalleTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             dj.validar_detalle('voley', {k: v for k, v in VOLEY.items() if k != 'incidencias'})
 
+    def test_asistencia_solo_en_un_gol_con_goleador_distinto(self):
+        gol = {'equipo': 'A', 'tipo': 'GOL', 'minuto': 10, 'jugador': 3}
+        dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [{**gol, 'asistencia': 8}]})
+        malas = [
+            {**gol, 'asistencia': 3},  # el goleador no se asiste a sí mismo
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 10, 'asistencia': 8},  # falta el goleador
+            {**gol, 'tipo': 'PENAL', 'asistencia': 8},  # solo el gol de jugada
+            {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 10, 'jugador': 3, 'asistencia': 8},
+            {**gol, 'asistencia': '8'},
+            {**gol, 'asistencia': 0},
+        ]
+        for incidencia in malas:
+            with self.subTest(incidencia=incidencia), self.assertRaises(ValidationError):
+                dj.validar_detalle('futbol', {**FUTBOL, 'incidencias': [incidencia]})
+
+    def test_quienes_asisten_cuentan_como_jugadores_de_la_incidencia(self):
+        d = {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'jugador': 7, 'asistencia': 9}]}
+        self.assertEqual(dj.jugadores_en_incidencias(d), {7, 9})
+
     def test_incidencias_nuevas(self):
         d = {**FUTBOL, 'incidencias': [
             {'equipo': 'A', 'tipo': 'AUTOGOL', 'minuto': 3}, {'equipo': 'B', 'tipo': 'PENAL', 'minuto': 7},
@@ -273,6 +292,49 @@ class PartidoTests(TestCase):
         with self.assertRaises(ValidationError):
             self.partido(estado='finalizado', detalle=WALKOVER, ganador=self.a).save()
 
+    # -- sede y equipos por definir
+    def test_sede_es_opcional_y_se_guarda(self):
+        p = self.partido()
+        p.save()
+        self.assertEqual(p.sede, '')
+        p.sede = 'Coliseo'
+        p.save()
+        p.refresh_from_db()
+        self.assertEqual(p.sede, 'Coliseo')
+
+    def test_programado_puede_no_tener_equipos(self):
+        p = self.partido(equipo_a=None, equipo_b=None, sede='Cancha principal')
+        p.save()  # una final con hora y sede que aún no sabe quién juega
+        self.assertFalse(p.tiene_equipos)
+        self.assertEqual(p.detalle, dj.plantilla('futbol'))
+        self.assertEqual(str(p), 'Por definir vs Por definir · Grupo A · Fútbol masculino')
+
+    def test_programado_con_un_solo_equipo(self):
+        p = self.partido(equipo_b=None)
+        p.save()
+        self.assertEqual(str(p), f'{self.a.pais} vs Por definir · Grupo A · Fútbol masculino')
+
+    def test_no_empieza_ni_termina_sin_los_dos_equipos(self):
+        for estado in ('en_vivo', 'finalizado'):
+            for faltante in ('equipo_a', 'equipo_b'):
+                with self.subTest(estado=estado, faltante=faltante), self.assertRaises(ValidationError) as e:
+                    self.partido(estado=estado, **{faltante: None}).save()
+                self.assertIn('estado', e.exception.message_dict)
+
+    def test_ganador_sin_equipos_rechazado(self):
+        with self.assertRaises(ValidationError):
+            self.partido(equipo_a=None, equipo_b=None, estado='finalizado', ganador=self.a, detalle=WALKOVER).save()
+
+    def test_incidencia_con_jugador_exige_el_equipo(self):
+        d = {**FUTBOL, 'incidencias': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 3, 'jugador': 1}]}
+        with self.assertRaises(ValidationError):
+            self.partido(equipo_a=None, equipo_b=None, detalle=d).save()
+
+    def test_bd_admite_equipos_nulos_pero_no_equipos_iguales(self):
+        Partido.objects.bulk_create([self.partido(equipo_a=None, equipo_b=None)])  # NULL no viola «equipos distintos»
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Partido.objects.bulk_create([self.partido(equipo_b=self.a)])
+
 
 from django.contrib.auth import get_user_model  # noqa: E402
 from django.urls import reverse  # noqa: E402
@@ -419,6 +481,19 @@ class MarcadorAdminTests(TestCase):
                                          filas=[{'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': ''}]))
         self.assertContains(self.client.get(url), 'name="f-0-minuto" value="5"')
 
+    def test_partido_sin_equipos_no_abre_marcador_ni_alineacion(self):
+        fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Final', tipo='eliminatoria')
+        p = Partido.objects.create(fase_grupo=fase, equipo_a=None, equipo_b=None, fecha_hora=timezone.now(), sede='Cancha principal')
+        ficha = reverse('admin:torneo_partido_change', args=[p.pk])
+        pagina = self.client.get(ficha)
+        self.assertEqual(pagina.status_code, 200)
+        self.assertContains(pagina, 'define los dos equipos primero')
+        self.assertContains(pagina, 'Cancha principal')
+        for nombre in ('admin:torneo_partido_marcador', 'admin:torneo_partido_alineacion'):
+            r = self.client.get(reverse(nombre, args=[p.pk]))
+            self.assertRedirects(r, ficha)
+        self.assertEqual(self.client.get(reverse('admin:torneo_partido_changelist')).status_code, 200)
+
     def test_ficha_del_partido_en_admin_carga(self):
         p, _ = self.nuevo(self.futbol)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_change', args=[p.pk])).status_code, 200)
@@ -487,6 +562,19 @@ class AlineacionTests(TestCase):
     def test_incidencia_con_jugador_del_otro_equipo_rechazada(self):
         Alineacion.objects.create(partido=self.partido, jugador=self.b1)
         self.partido.detalle = self.gol('A', self.b1)  # el gol se anota al equipo A pero el jugador es de B
+        with self.assertRaises(ValidationError):
+            self.partido.save()
+
+    def test_quien_asiste_debe_estar_convocado_en_el_mismo_equipo(self):
+        a2 = Jugador.objects.create(equipo=self.a, nombre='Asistente', dorsal=10)
+        Alineacion.objects.create(partido=self.partido, jugador=self.a1)
+        self.partido.detalle = {**self.gol('A', self.a1), 'incidencias': [{**self.gol('A', self.a1)['incidencias'][0], 'asistencia': a2.id}]}
+        with self.assertRaisesMessage(ValidationError, 'no está en la alineación'):  # a2 no está convocado
+            self.partido.save()
+        Alineacion.objects.create(partido=self.partido, jugador=a2, titular=False)
+        self.partido.save()
+        Alineacion.objects.create(partido=self.partido, jugador=self.b1)
+        self.partido.detalle['incidencias'][0]['asistencia'] = self.b1.id  # convocado, pero del otro equipo
         with self.assertRaises(ValidationError):
             self.partido.save()
 
@@ -708,6 +796,44 @@ class IncidenciasAdminTests(TestCase):
                         goles_a=0, goles_b=0)
         self.assertContains(r, 'Ese jugador es del otro equipo.')
 
+    # -- fútbol: asistencia en un gol
+    def test_futbol_guarda_la_asistencia_de_un_gol(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': j['a1'].id, 'asistencia': j['a2'].id}]},
+                        goles_a=1, goles_b=0)
+        self.assertEqual(r.status_code, 302)
+        p.refresh_from_db()
+        self.assertEqual(p.detalle['incidencias'], [
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': j['a1'].id, 'asistencia': j['a2'].id},
+        ])
+        self.assertIn(f'<option value="{j["a2"].id}" selected>', self.client.get(url).content.decode())
+
+    def test_asistencia_solo_en_un_gol(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        r = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 20, 'jugador': j['a1'].id, 'asistencia': j['a2'].id}]},
+                        goles_a=0, goles_b=0)
+        self.assertContains(r, 'Solo un gol lleva asistencia.')
+
+    def test_asistencia_pide_al_goleador_y_que_sea_otro_jugador(self):
+        p, j, url = self.partido(self.futbol, 'masculino')
+        sin_goleador = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': '', 'asistencia': j['a2'].id}]},
+                                   goles_a=1, goles_b=0)
+        self.assertContains(sin_goleador, 'necesita al goleador')
+        mismo = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': j['a1'].id, 'asistencia': j['a1'].id}]},
+                            goles_a=1, goles_b=0)
+        self.assertContains(mismo, 'deben ser distintos')
+        del_otro = self.enviar(url, {'f': [{'equipo': 'A', 'tipo': 'GOL', 'minuto': 20, 'jugador': j['a1'].id, 'asistencia': j['b1'].id}]},
+                               goles_a=1, goles_b=0)
+        self.assertContains(del_otro, 'Ese jugador es del otro equipo.')
+
+    def test_solo_el_futbol_ofrece_la_columna_de_asistencia(self):
+        columna = '<th>Asistencia (solo en un gol)</th>'
+        _, _, url_futbol = self.partido(self.futbol, 'masculino')
+        self.assertContains(self.client.get(url_futbol), columna)
+        _, _, url_voley = self.partido(self.voley, 'mixto')
+        self.assertNotContains(self.client.get(url_voley), columna)
+        self.assertNotContains(self.client.get(url_voley), 'Asistencia')
+
     # -- vóley: parciales e incidencias en dos listas
     def test_voley_guarda_parciales_e_incidencias_ordenadas(self):
         p, j, url = self.partido(self.voley, 'mixto')
@@ -843,6 +969,11 @@ class PosicionesTests(TestCase):
     def orden(self):
         return [self.letra[f['equipo'].id] for f in self.posiciones(self.fase)]
 
+    def test_partido_sin_equipos_no_cuenta_ni_rompe_la_tabla(self):
+        self.jugar('A', 'B', 2, 0)
+        Partido.objects.create(fase_grupo=self.fase, equipo_a=None, equipo_b=self.eq['C'], fecha_hora=timezone.now())
+        self.assertEqual(sorted(self.filas()), ['A', 'B'])  # C aún no aparece: su único partido tiene un equipo por definir
+
     def test_puntos_3_1_0_y_orden(self):
         self.jugar('A', 'B', 2, 0)   # A gana
         self.jugar('C', 'D', 1, 1)   # empate
@@ -932,9 +1063,105 @@ class CargarDemoTests(TestCase):
         from django.core.management.base import CommandError
 
         call_command('cargar_demo', stdout=StringIO())
-        self.assertEqual(Partido.objects.count(), 21)
+        self.assertEqual(Partido.objects.count(), 25)
         self.assertEqual(Alineacion.objects.count(), 108)  # dos partidos de fútbol (15 por equipo) y dos de vóley (12)
         for p in Partido.objects.select_related('fase_grupo__disciplina', 'equipo_a', 'equipo_b'):
             p.full_clean()  # todo el material de demo cumple las reglas del modelo
         with self.assertRaises(CommandError):
             call_command('cargar_demo', stdout=StringIO())
+
+
+class EstadisticasTests(TestCase):
+    """Goles, asistencias y tarjetas por jugador, contadas desde las incidencias de los partidos."""
+
+    def setUp(self):
+        from .estadisticas import estadisticas
+        self.estadisticas = estadisticas
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.a, self.b = crear_equipo(self.futbol, 1), crear_equipo(self.futbol, 2)
+        self.ana = Jugador.objects.create(equipo=self.a, nombre='Ana', dorsal=9)
+        self.beto = Jugador.objects.create(equipo=self.a, nombre='Beto', dorsal=10)
+        self.carla = Jugador.objects.create(equipo=self.b, nombre='Carla', dorsal=7)
+
+    def gol(self, lado, jugador, minuto=10, tipo='GOL', **extra):
+        return {'equipo': lado, 'tipo': tipo, 'minuto': minuto, 'jugador': jugador.id, **extra}
+
+    def nombres(self, tabla, **filtro):
+        return [(f['jugador'].nombre, f['total'], f['posicion']) for f in self.estadisticas(**filtro)[tabla]]
+
+    def alinear(self, partido, *jugadores):
+        for j in jugadores:
+            Alineacion.objects.create(partido=partido, jugador=j)
+
+    def test_goles_cuentan_gol_y_penal_pero_no_autogol_ni_anonimos(self):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.alinear(p, self.ana, self.beto, self.carla)
+        p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
+            self.gol('A', self.ana, 5), self.gol('A', self.ana, 30, 'PENAL'), self.gol('B', self.carla, 40),
+            self.gol('A', self.beto, 50, 'AUTOGOL'),  # un autogol no es gol de quien lo comete
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 60},  # anónimo: no suma a nadie
+        ]}
+        p.save()
+        self.assertEqual(self.nombres('goles'), [('Ana', 2, 1), ('Carla', 1, 2)])
+
+    def test_asistencias_solo_de_goles_de_jugada(self):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.alinear(p, self.ana, self.beto)
+        p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
+            self.gol('A', self.ana, 5, asistencia=self.beto.id), self.gol('A', self.ana, 9, asistencia=self.beto.id),
+            self.gol('A', self.beto, 20, asistencia=self.ana.id),
+        ]}
+        p.save()
+        self.assertEqual(self.nombres('asistencias'), [('Beto', 2, 1), ('Ana', 1, 2)])
+
+    def test_tarjetas_amarillas_y_rojas_por_separado(self):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.alinear(p, self.ana, self.beto, self.carla)
+        p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
+            self.gol('A', self.ana, 5, 'AMARILLA'), self.gol('A', self.ana, 50, 'AMARILLA'),
+            self.gol('A', self.ana, 51, 'ROJA'), self.gol('B', self.carla, 60, 'AMARILLA'),
+        ]}
+        p.save()
+        self.assertEqual(self.nombres('amarillas'), [('Ana', 2, 1), ('Carla', 1, 2)])
+        self.assertEqual(self.nombres('rojas'), [('Ana', 1, 1)])
+
+    def test_empatados_comparten_posicion_y_se_ordenan_por_nombre(self):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.alinear(p, self.ana, self.beto, self.carla)
+        p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [
+            self.gol('B', self.carla, 1), self.gol('A', self.beto, 2), self.gol('A', self.beto, 3), self.gol('A', self.ana, 4),
+            self.gol('B', self.carla, 5),
+        ]}
+        p.save()
+        # Beto y Carla con 2 comparten el 1.º; Ana, con 1, es 3.ª (no 2.ª)
+        self.assertEqual(self.nombres('goles'), [('Beto', 2, 1), ('Carla', 2, 1), ('Ana', 1, 3)])
+
+    def test_se_filtra_por_categoria_y_suma_todos_los_partidos_de_ella(self):
+        femenino = FaseGrupo.objects.create(disciplina=self.futbol, genero='femenino', nombre='Final', tipo='eliminatoria')
+        fa, fb = crear_equipo(self.futbol, 1, 'femenino'), crear_equipo(self.futbol, 2, 'femenino')
+        dani = Jugador.objects.create(equipo=fa, nombre='Dani', dorsal=1)
+        for fase, equipo_a, equipo_b, jugador, lado in ((self.fase, self.a, self.b, self.ana, 'A'), (self.fase, self.a, self.b, self.ana, 'A'),
+                                                       (femenino, fa, fb, dani, 'A')):
+            p = Partido.objects.create(fase_grupo=fase, equipo_a=equipo_a, equipo_b=equipo_b, fecha_hora=timezone.now())
+            self.alinear(p, jugador)
+            p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [self.gol(lado, jugador)]}
+            p.save()
+        self.assertEqual(self.nombres('goles', disciplina=self.futbol.id, genero='masculino'), [('Ana', 2, 1)])
+        self.assertEqual(self.nombres('goles', disciplina=self.futbol.id, genero='femenino'), [('Dani', 1, 1)])
+        self.assertEqual({n for n, _, _ in self.nombres('goles')}, {'Ana', 'Dani'})
+
+    def test_walkover_y_partidos_sin_incidencias_no_suman(self):
+        Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now(),
+                               estado='finalizado', detalle={'walkover': 'A'})
+        Partido.objects.create(fase_grupo=self.fase, equipo_a=None, equipo_b=None, fecha_hora=timezone.now())
+        self.assertEqual(self.estadisticas(), {'goles': [], 'asistencias': [], 'amarillas': [], 'rojas': []})
+
+    def test_trae_al_jugador_con_su_equipo(self):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        self.alinear(p, self.ana)
+        p.detalle = {'goles_a': 0, 'goles_b': 0, 'incidencias': [self.gol('A', self.ana)]}
+        p.save()
+        fila = self.estadisticas()['goles'][0]
+        self.assertEqual((fila['jugador'], fila['equipo']), (self.ana, self.a))
+

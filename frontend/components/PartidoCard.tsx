@@ -2,9 +2,11 @@ import Link from 'next/link'
 import type { Partido } from '@/lib/api'
 import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { IconoDeporte } from './IconoDeporte'
+import { IconoSede } from './IconoSede'
 import { Lado } from './Lado'
 import { Marcador } from './Marcador'
 
+// La línea pequeña de arriba (`partido-meta`) dice fase, día y hora, y la sede si ya se sabe.
 // `conDeporte` pone arriba la etiqueta «Fútbol masculino» (la portada mezcla deportes; en una categoría ya se sabe).
 export function PartidoCard({ partido: p, conDeporte }: { partido: Partido; conDeporte?: boolean }) {
   const { deporte, genero } = p.fase_grupo
@@ -17,14 +19,17 @@ export function PartidoCard({ partido: p, conDeporte }: { partido: Partido; conD
         </span>
       )}
       <div className="partido-meta">
-        <span>{p.fase_grupo.nombre} · {fechaHora(p.fecha_hora)}</span>
+        <span>
+          {p.fase_grupo.nombre} · {fechaHora(p.fecha_hora)}
+          {p.sede && <><span className="meta-punto"> · </span><span className="meta-sede"><IconoSede tamano={12} />{p.sede}</span></>}
+        </span>
         {p.estado === 'en_vivo' && <span className="estado vivo">En vivo</span>}
         {p.estado === 'finalizado' && <span className="estado">Finalizado</span>}
       </div>
       <div className="partido-equipos">
-        <Lado equipo={p.equipo_a} gana={p.ganador === p.equipo_a.id} />
+        <Lado equipo={p.equipo_a} gana={!!p.equipo_a && p.ganador === p.equipo_a.id} />
         <Marcador partido={p} />
-        <Lado equipo={p.equipo_b} derecha gana={p.ganador === p.equipo_b.id} />
+        <Lado equipo={p.equipo_b} derecha gana={!!p.equipo_b && p.ganador === p.equipo_b.id} />
       </div>
     </Link>
   )

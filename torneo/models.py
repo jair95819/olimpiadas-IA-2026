@@ -151,17 +151,23 @@ class Partido(models.Model):
         FINALIZADO = 'finalizado', 'Finalizado'
 
     fase_grupo = models.ForeignKey(FaseGrupo, on_delete=models.PROTECT, related_name='partidos')
+    # Sin equipo = «por definir»: una semifinal o final que ya tiene hora y sede pero aún no sabe quién juega.
+    # Un partido solo puede empezar (en vivo o finalizado) con sus dos equipos.
     equipo_a = models.ForeignKey(
         Equipo, on_delete=models.PROTECT, related_name='partidos_como_a', verbose_name='equipo A (local)',
+        null=True, blank=True,
     )
     equipo_b = models.ForeignKey(
         Equipo, on_delete=models.PROTECT, related_name='partidos_como_b', verbose_name='equipo B (visita)',
+        null=True, blank=True,
     )
     # Null mientras no termina, o al terminar en empate. Se completa solo al finalizar si el resultado decide.
     ganador = models.ForeignKey(
         Equipo, on_delete=models.PROTECT, related_name='partidos_ganados', null=True, blank=True,
     )
     fecha_hora = models.DateTimeField()
+    # Dónde se juega («Cancha de fútbol», «Coliseo»); texto libre, vacío mientras no se decide.
+    sede = models.CharField(max_length=120, blank=True)
     estado = models.CharField(max_length=20, choices=Estado, default=Estado.PROGRAMADO)
     # Fuente de verdad del Livescore. Forma según el deporte (ver torneo/detalle.py),
     # o {"walkover": "A"|"B" (el que gana), "notas_arbitro": "..."} si hubo walkover. Vacío = plantilla del deporte.
@@ -182,7 +188,13 @@ class Partido(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.equipo_a.pais} vs {self.equipo_b.pais} · {self.fase_grupo}'
+        a = self.equipo_a.pais if self.equipo_a_id else 'Por definir'
+        b = self.equipo_b.pais if self.equipo_b_id else 'Por definir'
+        return f'{a} vs {b} · {self.fase_grupo}'
+
+    @property
+    def tiene_equipos(self):
+        return bool(self.equipo_a_id and self.equipo_b_id)
 
     @property
     def tipo_deporte(self):
@@ -219,8 +231,12 @@ class Partido(models.Model):
             return
         convocados = dict(self.alineacion.values_list('jugador_id', 'jugador__equipo_id')) if self.pk else {}
         for i in self.detalle['incidencias']:
-            equipo_id = self._equipo_del_lado(i['equipo']).id
-            if any(convocados.get(i[clave]) != equipo_id for clave in ('jugador', 'entra') if clave in i):
+            equipo = self._equipo_del_lado(i['equipo'])
+            if equipo is None:
+                errores['detalle'] = f'La incidencia nombra a un jugador, pero el equipo {i["equipo"]} aún no está definido.'
+                return
+            equipo_id = equipo.id
+            if any(convocados.get(i[clave]) != equipo_id for clave in detalle_json.CLAVES_DE_JUGADOR if clave in i):
                 cuando = f'del minuto {i["minuto"]}' if 'minuto' in i else f'del set {i["set"]} ({i["puntos_a"]}-{i["puntos_b"]})'
                 errores['detalle'] = (
                     f'La incidencia {cuando} nombra a un jugador que no está en la alineación del equipo {i["equipo"]}.'
@@ -238,6 +254,9 @@ class Partido(models.Model):
                 equipo = getattr(self, campo)
                 if equipo.disciplina_id != fase.disciplina_id or equipo.genero != fase.genero:
                     errores[campo] = 'El equipo no pertenece a la disciplina y categoría de la fase.'
+
+        if self.estado != self.Estado.PROGRAMADO and not self.tiene_equipos:
+            errores['estado'] = 'Un partido necesita sus dos equipos para empezar. Mientras tanto queda programado.'
 
         detalle_valido = False
         if self.detalle:
@@ -257,7 +276,7 @@ class Partido(models.Model):
         if self.ganador_id:
             if self.estado != self.Estado.FINALIZADO:
                 errores['ganador'] = 'Solo un partido finalizado puede tener ganador.'
-            elif detalle_valido and not errores.get('equipo_a') and not errores.get('equipo_b'):
+            elif detalle_valido and self.tiene_equipos and not errores.get('equipo_a') and not errores.get('equipo_b'):
                 lado = detalle_json.lado_ganador(self.tipo_deporte, self.detalle)
                 # Si el resultado decide, el ganador no puede contradecirlo; en empate
                 # queda libre (por ejemplo, definición por penales).

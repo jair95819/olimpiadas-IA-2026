@@ -40,7 +40,7 @@ export async function cargarCategorias(): Promise<Categoria[]> {
         fases.filter((x) => x.disciplina === f.disciplina && x.genero === f.genero),
         partidos.filter((p) => p.fase_grupo.disciplina === f.disciplina && p.fase_grupo.genero === f.genero),
       ),
-      href: `/categoria/${clave}/fixture`,
+      href: `/categoria/${clave}/partidos`,
     })
   }
   return [...porClave.values()].sort((a, b) => a.texto.localeCompare(b.texto))

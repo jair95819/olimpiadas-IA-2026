@@ -5,6 +5,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from torneo.estadisticas import estadisticas
 from torneo.models import Alineacion, Disciplina, Equipo, FaseGrupo, Partido
 from torneo.posiciones import SinTabla, posiciones
 
@@ -79,3 +80,29 @@ class PartidoViewSet(LecturaPublica):
         if estado := params.get('estado'):
             qs = qs.filter(estado=estado)
         return qs
+
+
+class EstadisticasViewSet(viewsets.ViewSet):
+    """Goleadores, asistentes y tarjetas de una categoría (?disciplina=&genero=). Público, de solo lectura."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def list(self, request):
+        params = request.query_params
+        disciplina, genero = params.get('disciplina'), params.get('genero')
+        if disciplina is not None and not disciplina.isdigit():
+            raise NotFound('«disciplina» debe ser el id de una disciplina.')
+        tablas = estadisticas(disciplina, genero)
+        return Response({
+            nombre: [
+                {
+                    'posicion': f['posicion'],
+                    'jugador': serializers.JugadorSerializer(f['jugador']).data,  # sin DNI ni código
+                    'equipo': serializers.EquipoSerializer(f['equipo']).data,
+                    'total': f['total'],
+                }
+                for f in filas
+            ]
+            for nombre, filas in tablas.items()
+        })

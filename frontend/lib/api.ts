@@ -32,6 +32,8 @@ interface IncidenciaComun {
   jugador?: number
   /** Solo en un CAMBIO: id del jugador que entra. */
   entra?: number
+  /** Solo en un GOL de fútbol: id de quien dio el pase (de la alineación de ese equipo). */
+  asistencia?: number
 }
 export interface IncidenciaFutbol extends IncidenciaComun { minuto: number }
 /** En vóley el «cuándo» es el set y el marcador de ese set en ese momento. */
@@ -52,13 +54,20 @@ export type Detalle = DetalleFutbol | DetalleVoley | DetalleWalkover
 export interface Partido {
   id: number
   fase_grupo: Fase
-  equipo_a: Equipo
-  equipo_b: Equipo
+  /** null mientras el equipo está por definir (una semifinal o final ya programada, por ejemplo). */
+  equipo_a: Equipo | null
+  equipo_b: Equipo | null
   ganador: number | null
   fecha_hora: string
+  /** Dónde se juega; vacío mientras no se decide. */
+  sede: string
   estado: Estado
   detalle: Detalle
 }
+
+/** Una fila de las estadísticas: el jugador con su equipo y cuántos goles, asistencias o tarjetas lleva. Empatados comparten posición. */
+export interface FilaEstadistica { posicion: number; jugador: Jugador; equipo: Equipo; total: number }
+export interface Estadisticas { goles: FilaEstadistica[]; asistencias: FilaEstadistica[]; amarillas: FilaEstadistica[]; rojas: FilaEstadistica[] }
 
 export interface AlineacionEquipo { titulares: Jugador[]; suplentes: Jugador[] }
 /** Solo la trae el partido individual, no la lista. */
@@ -102,5 +111,6 @@ export const api = {
   equipo: (id: number) => pedir<EquipoDetalle>(`equipos/${id}/`),
   partidos: (f?: Filtros) => lista<Partido>('partidos/', f),
   partido: (id: string) => pedir<PartidoDetalle>(`partidos/${id}/`),
+  estadisticas: (f?: Filtros) => pedir<Estadisticas>('estadisticas/', f),
   posiciones: <T>(faseId: number) => pedir<Fila<T>[]>(`fases/${faseId}/posiciones/`),
 }

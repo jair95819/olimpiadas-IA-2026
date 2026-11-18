@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { PartidoCard } from '@/components/PartidoCard'
 import { api } from '@/lib/api'
@@ -31,7 +32,10 @@ export default async function Inicio() {
       <section className="banda banda-azul banda-fin">
         <h2>Próximos partidos</h2>
         {programados.length ? (
-          <div className="rejilla">{programados.slice(0, 6).map((p) => <PartidoCard key={p.id} partido={p} conDeporte />)}</div>
+          <>
+            <div className="rejilla">{programados.slice(0, 3).map((p) => <PartidoCard key={p.id} partido={p} conDeporte />)}</div>
+            <Link href="/fixture" className="ver-todos">Ver todos</Link>
+          </>
         ) : (
           <p className="vacio">No hay partidos programados.</p>
         )}

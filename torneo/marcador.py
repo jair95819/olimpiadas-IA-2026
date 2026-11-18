@@ -51,14 +51,23 @@ class IncidenciaForm(FilaForm):
         self.lado_de = {j.id: lado for lado, j in self.convocados}
         self.fields['tipo'].choices = [EN_BLANCO, *((t, ETIQUETAS.get(t, t.capitalize())) for t in self.tipos)]
         jugadores = [EN_BLANCO, *((j.id, f'{lado} · {j}') for lado, j in self.convocados)]
-        self.fields['jugador'].choices = self.fields['entra'].choices = jugadores
+        for campo in ('jugador', 'entra', 'asistencia'):
+            if campo in self.fields:
+                self.fields[campo].choices = jugadores
 
     def clean(self):
         datos = super().clean()
         equipo = datos.get('equipo')
-        for campo in ('jugador', 'entra'):
+        for campo in ('jugador', 'entra', 'asistencia'):
             if (jugador := datos.get(campo)) and equipo and self.lado_de[jugador] != equipo:
                 self.add_error(campo, 'Ese jugador es del otro equipo.')
+        if datos.get('asistencia'):
+            if datos.get('tipo') != 'GOL':
+                self.add_error('asistencia', 'Solo un gol lleva asistencia.')
+            elif not datos.get('jugador'):
+                self.add_error('asistencia', 'Un gol con asistencia necesita al goleador (Jugador).')
+            elif datos['asistencia'] == datos['jugador']:
+                self.add_error('asistencia', 'El goleador y quien da la asistencia deben ser distintos.')
         if datos.get('tipo') == 'CAMBIO' and not (datos.get('jugador') and datos.get('entra')):
             self.add_error('entra', 'Un cambio necesita al que sale (Jugador) y al que entra.')
         elif datos.get('tipo') != 'CAMBIO' and datos.get('entra'):
@@ -69,7 +78,9 @@ class IncidenciaForm(FilaForm):
 class IncidenciaFutbolForm(IncidenciaForm):
     tipos = dj.INCIDENCIAS_FUTBOL
     minuto = entero('Minuto', 0, 150)
-    field_order = ['equipo', 'tipo', 'minuto', 'jugador', 'entra']
+    # Solo en un gol: quien dio el pase. Alimenta la tabla de asistencias.
+    asistencia = forms.TypedChoiceField(label='Asistencia (solo en un gol)', choices=[], required=False, coerce=int, empty_value=None)
+    field_order = ['equipo', 'tipo', 'minuto', 'jugador', 'entra', 'asistencia']
 
 
 class IncidenciaVoleyForm(IncidenciaForm):

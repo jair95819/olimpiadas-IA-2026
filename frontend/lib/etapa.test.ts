@@ -16,7 +16,7 @@ let idPartido = 0
 const partido = (f: Fase, a: Equipo, b: Equipo, estado: Partido['estado'], ganador: Equipo | null = null): Partido =>
   ({
     id: ++idPartido, fase_grupo: f, equipo_a: a, equipo_b: b, ganador: ganador?.id ?? null,
-    fecha_hora: new Date(2026, 10, 20, 10, idPartido).toISOString(), estado, detalle: { goles_a: 0, goles_b: 0, incidencias: [] },
+    fecha_hora: new Date(2026, 10, 20, 10, idPartido).toISOString(), sede: '', estado, detalle: { goles_a: 0, goles_b: 0, incidencias: [] },
   }) as Partido
 
 const grupoA = fase(1, 'Grupo A', 'grupo')

@@ -11,7 +11,7 @@ export default async function ResultadosEquipo({ params }: { params: Promise<{ i
 
   const filtros = { disciplina: equipo.disciplina, genero: equipo.genero }
   const [partidos, fases] = await Promise.all([api.partidos(filtros), api.fases(filtros)])
-  const suyos = partidos.filter((p) => p.equipo_a.id === equipo.id || p.equipo_b.id === equipo.id)
+  const suyos = partidos.filter((p) => p.equipo_a?.id === equipo.id || p.equipo_b?.id === equipo.id)
   const secciones = [...fases]
     .sort((a, b) => ordenFase(a) - ordenFase(b))
     .map((fase) => ({ fase, partidos: suyos.filter((p) => p.fase_grupo.id === fase.id) }))

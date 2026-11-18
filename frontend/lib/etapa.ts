@@ -53,6 +53,6 @@ export function etapaActual(fases: Fase[], partidos: Partido[]): Etapa {
   }
   const ultima = lista.at(-1)
   const cierre = partidos.filter((p) => ultima?.ids.has(p.fase_grupo.id)).sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora)).at(-1)
-  const campeon = cierre?.ganador ? (cierre.equipo_a.id === cierre.ganador ? cierre.equipo_a : cierre.equipo_b) : null
+  const campeon = cierre?.ganador ? (cierre.equipo_a?.id === cierre.ganador ? cierre.equipo_a : cierre.equipo_b) : null
   return { nombre: 'Finalizado', terminada: true, jugados: partidos.length, total: partidos.length, enVivo: false, campeon }
 }

@@ -46,6 +46,24 @@ class ApiLivescoreTests(TestCase):
         self.assertEqual(datos[0]['detalle'], {'goles_a': 1, 'goles_b': 0, 'incidencias': []})
         self.assertEqual(datos[0]['equipo_a']['pais']['nombre'], 'País 1')
 
+    def test_partido_trae_su_sede(self):
+        self.en_vivo.sede = 'Cancha principal'
+        self.en_vivo.save()
+        self.assertEqual(self.client.get(f'/api/livescore/partidos/{self.en_vivo.id}/').json()['sede'], 'Cancha principal')
+        self.assertEqual(self.client.get(f'/api/livescore/partidos/{self.programado_fem.id}/').json()['sede'], '')
+        self.assertTrue(all('sede' in p for p in self.client.get('/api/livescore/partidos/').json()))
+
+    def test_partido_con_equipos_por_definir_se_entrega_con_null(self):
+        final = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Final', tipo='eliminatoria')
+        p = Partido.objects.create(fase_grupo=final, equipo_a=None, equipo_b=self.a, fecha_hora=timezone.now(), sede='Coliseo')
+        lista = {x['id']: x for x in self.client.get('/api/livescore/partidos/?estado=programado').json()}
+        self.assertIsNone(lista[p.id]['equipo_a'])
+        self.assertEqual(lista[p.id]['equipo_b']['id'], self.a.id)
+        d = self.client.get(f'/api/livescore/partidos/{p.id}/').json()
+        self.assertEqual((d['equipo_a'], d['sede'], d['estado']), (None, 'Coliseo', 'programado'))
+        self.assertEqual(d['alineacion'], {'A': {'titulares': [], 'suplentes': []}, 'B': {'titulares': [], 'suplentes': []}})
+        self.assertEqual(d['detalle'], {'goles_a': 0, 'goles_b': 0, 'incidencias': []})
+
     def test_partido_programado_trae_plantilla(self):
         d = self.client.get(f'/api/livescore/partidos/{self.programado_fem.id}/').json()
         self.assertEqual(d['detalle'], {'goles_a': 0, 'goles_b': 0, 'incidencias': []})
@@ -147,3 +165,48 @@ class ApiPosicionesTests(TestCase):
         self.assertEqual(filas[0]['equipo']['pais']['nombre'], 'País 1')
         self.assertEqual((filas[0]['pts'], filas[0]['dg'], filas[1]['pts']), (3, 2, 0))
         self.assertEqual(self.client.get(f'/api/livescore/fases/{final.id}/posiciones/').status_code, 404)
+
+
+class ApiEstadisticasTests(TestCase):
+    def setUp(self):
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.a, self.b = equipo(self.futbol, 1), equipo(self.futbol, 2)
+        self.ana = Jugador.objects.create(equipo=self.a, nombre='Ana', dorsal=9, dni='12345678', codigo='C-9')
+        self.beto = Jugador.objects.create(equipo=self.a, nombre='Beto', dorsal=10)
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        for j in (self.ana, self.beto):
+            Alineacion.objects.create(partido=p, jugador=j)
+        p.detalle = {'goles_a': 2, 'goles_b': 0, 'incidencias': [
+            {'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.ana.id, 'asistencia': self.beto.id},
+            {'equipo': 'A', 'tipo': 'PENAL', 'minuto': 9, 'jugador': self.ana.id},
+            {'equipo': 'A', 'tipo': 'AMARILLA', 'minuto': 20, 'jugador': self.beto.id},
+        ]}
+        p.save()
+
+    def test_publico_y_con_las_cuatro_tablas(self):
+        r = self.client.get('/api/livescore/estadisticas/')
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertEqual(set(d), {'goles', 'asistencias', 'amarillas', 'rojas'})
+        self.assertEqual([(f['jugador']['nombre'], f['total'], f['posicion']) for f in d['goles']], [('Ana', 2, 1)])
+        self.assertEqual([(f['jugador']['nombre'], f['total']) for f in d['asistencias']], [('Beto', 1)])
+        self.assertEqual([f['jugador']['nombre'] for f in d['amarillas']], ['Beto'])
+        self.assertEqual(d['rojas'], [])
+        self.assertEqual(d['goles'][0]['equipo']['pais']['nombre'], 'País 1')
+
+    def test_nunca_expone_dni_ni_codigo(self):
+        fila = self.client.get('/api/livescore/estadisticas/').json()['goles'][0]
+        self.assertEqual(set(fila['jugador']), {'id', 'nombre', 'dorsal'})
+        self.assertNotIn('12345678', str(fila))
+
+    def test_filtra_por_categoria(self):
+        con = self.client.get(f'/api/livescore/estadisticas/?disciplina={self.futbol.id}&genero=masculino').json()
+        self.assertEqual(len(con['goles']), 1)
+        sin = self.client.get(f'/api/livescore/estadisticas/?disciplina={self.futbol.id}&genero=femenino').json()
+        self.assertEqual(sin, {'goles': [], 'asistencias': [], 'amarillas': [], 'rojas': []})
+
+    def test_disciplina_invalida_es_404_y_solo_lectura(self):
+        self.assertEqual(self.client.get('/api/livescore/estadisticas/?disciplina=abc').status_code, 404)
+        self.assertEqual(self.client.post('/api/livescore/estadisticas/').status_code, 405)
+

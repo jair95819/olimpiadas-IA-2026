@@ -11,7 +11,7 @@ export default async function TablaEquipo({ params }: { params: Promise<{ id: st
   const filtros = { disciplina: equipo.disciplina, genero: equipo.genero }
   const [partidos, fases] = await Promise.all([api.partidos(filtros), api.fases(filtros)])
   const delGrupo = new Set(
-    partidos.filter((p) => p.equipo_a.id === equipo.id || p.equipo_b.id === equipo.id).map((p) => p.fase_grupo.id),
+    partidos.filter((p) => p.equipo_a?.id === equipo.id || p.equipo_b?.id === equipo.id).map((p) => p.fase_grupo.id),
   )
   const grupos = fases.filter((f) => f.tipo === 'grupo' && delGrupo.has(f.id))
   const tablas = await Promise.all(

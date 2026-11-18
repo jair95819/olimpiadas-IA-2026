@@ -61,9 +61,9 @@ class FaseGrupoAdmin(admin.ModelAdmin):
 
 @admin.register(Partido)
 class PartidoAdmin(admin.ModelAdmin):
-    fields = ('fase_grupo', 'equipo_a', 'equipo_b', 'fecha_hora', 'estado', 'ganador', 'alineacion', 'marcador', 'detalle_json')
+    fields = ('fase_grupo', 'equipo_a', 'equipo_b', 'fecha_hora', 'sede', 'estado', 'ganador', 'alineacion', 'marcador', 'detalle_json')
     readonly_fields = ('ganador', 'alineacion', 'marcador', 'detalle_json')  # se editan en sus propias pantallas
-    list_display = ('__str__', 'fecha_hora', 'estado', 'ganador', 'marcador')
+    list_display = ('__str__', 'fecha_hora', 'sede', 'estado', 'ganador', 'marcador')
     list_filter = ('estado', 'fase_grupo__disciplina', 'fase_grupo__genero', 'fase_grupo')
     date_hierarchy = 'fecha_hora'
     list_select_related = ('fase_grupo__disciplina', 'equipo_a__pais', 'equipo_b__pais', 'ganador__pais')
@@ -72,12 +72,16 @@ class PartidoAdmin(admin.ModelAdmin):
     def marcador(self, obj):
         if not obj or not obj.pk:
             return '— (guarda el partido primero)'
+        if not obj.tiene_equipos:
+            return '— (define los dos equipos primero)'
         return format_html('<a href="{}">Registrar marcador</a>', reverse('admin:torneo_partido_marcador', args=[obj.pk]))
 
     @admin.display(description='Alineación')
     def alineacion(self, obj):
         if not obj or not obj.pk:
             return '— (guarda el partido primero)'
+        if not obj.tiene_equipos:
+            return '— (define los dos equipos primero)'
         return format_html('<a href="{}">Registrar alineación</a>', reverse('admin:torneo_partido_alineacion', args=[obj.pk]))
 
     @admin.display(description='Detalle (JSON)')
@@ -110,6 +114,13 @@ class PartidoAdmin(admin.ModelAdmin):
             raise PermissionDenied
         return partido
 
+    def _sin_equipos(self, request, partido):
+        """Marcador y alineación necesitan a los dos equipos: si faltan, vuelve a la ficha con el aviso."""
+        if partido.tiene_equipos:
+            return None
+        messages.error(request, 'Define los dos equipos del partido antes de registrar marcador o alineación.')
+        return redirect('admin:torneo_partido_change', partido.pk)
+
     def _pantalla(self, request, partido, plantilla, titulo, **extra):
         contexto = {
             **self.admin_site.each_context(request),
@@ -122,6 +133,8 @@ class PartidoAdmin(admin.ModelAdmin):
 
     def marcador_view(self, request, object_id):
         partido = self._partido_a_editar(request, object_id)
+        if volver := self._sin_equipos(request, partido):
+            return volver
         marcador = Marcador(partido, request.POST or None)
         if request.method == 'POST' and marcador.guardar():
             messages.success(request, 'Marcador guardado.')
@@ -130,6 +143,8 @@ class PartidoAdmin(admin.ModelAdmin):
 
     def alineacion_view(self, request, object_id):
         partido = self._partido_a_editar(request, object_id)
+        if volver := self._sin_equipos(request, partido):
+            return volver
         alineacion = AlineacionForm(partido, request.POST or None)
         if request.method == 'POST' and alineacion.guardar():
             messages.success(request, 'Alineación guardada.')

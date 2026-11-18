@@ -18,16 +18,17 @@ export default async function CategoriaLayout({
 
   const base = `/categoria/${disciplina}/${genero}`
   const nombre = `${d.nombre} ${GENERO[genero as Genero].toLowerCase()}`
-  // Sin fase de grupos (el fútbol femenino, un solo partido) no hay tabla que enseñar.
+  // Sin fase de grupos (el fútbol femenino, un solo partido) no hay tabla que enseñar. Orden: Partidos, Fase de Grupos, Eliminatoria, Estadísticas.
   const conGrupos = fases.some((f) => f.tipo === 'grupo')
   return (
     <div className="lamina">
       <header className="lamina-cabecera">
         <h1>{nombre}</h1>
         <Pestanas items={[
-          { href: `${base}/fixture`, texto: 'Resultados' },
-          ...(conGrupos ? [{ href: `${base}/posiciones`, texto: 'Tablas' }] : []),
+          { href: `${base}/partidos`, texto: 'Partidos' },
+          ...(conGrupos ? [{ href: `${base}/grupos`, texto: 'Fase de Grupos' }] : []),
           { href: `${base}/eliminatoria`, texto: 'Eliminatoria' },
+          { href: `${base}/estadisticas`, texto: 'Estadísticas', prefijo: true },
         ]} />
       </header>
       <div className="lamina-cuerpo">{children}</div>

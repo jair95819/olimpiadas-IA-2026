@@ -55,7 +55,7 @@
       <p class="help">
         {% if marcador.convocados %}
           Los jugadores salen de la <a href="{% url 'admin:torneo_partido_alineacion' original.pk %}">alineación</a>;
-          sin jugador, la incidencia queda anónima. En un cambio, «Jugador» es el que sale y «Entra» el que entra.
+          sin jugador, la incidencia queda anónima. En un cambio, «Jugador» es el que sale y «Entra» el que entra.{% if original.tipo_deporte == 'futbol' %} En un gol, «Asistencia» es quien dio el pase.{% endif %}
         {% else %}
           Para nombrar jugadores en una incidencia, registra primero la <a href="{% url 'admin:torneo_partido_alineacion' original.pk %}">alineación</a>.
         {% endif %}

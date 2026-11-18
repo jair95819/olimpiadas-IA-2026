@@ -14,6 +14,21 @@ export function DetallePartido({ partido: p, incidencias }: { partido: PartidoDe
   )
 }
 
+// Vista previa de un partido que aún no empieza: sus equipos pueden estar por definir y la alineación sin registrar,
+// así que solo se muestra lo que ya existe (la alineación, si ya se cargó) y un aviso de qué falta.
+export function PartidoPorJugar({ partido: p }: { partido: PartidoDetalle }) {
+  if (hayAlineacion(p.alineacion.A) || hayAlineacion(p.alineacion.B)) return <Alineaciones partido={p} incidencias={[]} />
+  return (
+    <p className="vacio">
+      {p.equipo_a && p.equipo_b
+        ? 'El partido aún no empieza. La alineación aparecerá aquí cuando se registre.'
+        : p.equipo_a || p.equipo_b
+          ? 'Falta definir al otro equipo: se sabrá al terminar la fase anterior.'
+          : 'Los equipos de este partido aún no están definidos: se sabrán al terminar la fase anterior.'}
+    </p>
+  )
+}
+
 function Alineaciones({ partido: p, incidencias }: { partido: PartidoDetalle; incidencias: Incidencia[] }) {
   const marcas = marcasPorJugador(incidencias)
   return (
@@ -32,13 +47,13 @@ function Alineaciones({ partido: p, incidencias }: { partido: PartidoDetalle; in
 }
 
 function EquipoAlineado({ equipo, alineacion, marcas }: {
-  equipo: Equipo
+  equipo: Equipo | null
   alineacion: AlineacionEquipo
   marcas: Map<number, Marca[]>
 }) {
   return (
     <div className="alineacion">
-      <h3>{equipo.pais.nombre}</h3>
+      <h3>{equipo?.pais.nombre ?? 'Por definir'}</h3>
       {hayAlineacion(alineacion) ? (
         <>
           <Jugadores titulo="Titulares" jugadores={alineacion.titulares} marcas={marcas} />
@@ -84,9 +99,10 @@ function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; inc
         <ul className={`lista${p.fase_grupo.deporte === 'voley' ? ' con-set' : ''}`}>
           {incidencias.map((i, n) => {
             const alineacion = p.alineacion[i.equipo]
-            const pais = (i.equipo === 'A' ? p.equipo_a : p.equipo_b).pais.nombre
+            const pais = (i.equipo === 'A' ? p.equipo_a : p.equipo_b)?.pais.nombre ?? 'Por definir'
             const jugador = buscarJugador(alineacion, i.jugador)
             const entra = buscarJugador(alineacion, i.entra)
+            const asistente = buscarJugador(alineacion, i.asistencia)
             const cuando = momento(i)
             return (
               <li key={n}>
@@ -99,6 +115,7 @@ function Incidencias({ partido: p, incidencias }: { partido: PartidoDetalle; inc
                   <div>
                     <strong>{INCIDENCIA[i.tipo]}</strong>
                     <span className="suave"> · {jugador && i.tipo !== 'CAMBIO' ? `${jugador.nombre} · ` : ''}{pais}</span>
+                    {i.tipo === 'GOL' && asistente && <div className="suave asistencia">Asistencia: {asistente.nombre}</div>}
                     {i.tipo === 'CAMBIO' && (
                       <div className="cambio">
                         <span><IconoIncidencia tipo="CAMBIO" papel="sale" tamano={14} /> {jugador?.nombre ?? '—'}</span>

@@ -13,8 +13,12 @@
 import type { Deporte, Equipo, Fase, Fila, FilaFutbol, FilaVoley, Partido } from './api'
 
 export interface Tabla { fase: Fase; filas: Fila<FilaFutbol | FilaVoley>[] }
-/** Un lugar del cruce: el equipo si ya se sabe, y la etiqueta de dónde sale («1.º Grupo A»). */
-export interface Casilla { equipo: Equipo | null; etiqueta: string }
+/**
+ * Un lugar del cruce: el equipo si ya se sabe, y la etiqueta de dónde sale («1.º Grupo A»).
+ * `provisional` es quien ocupa ese puesto en la tabla de hoy, aunque el grupo no haya terminado: no se muestra,
+ * solo orienta a qué cruce pertenece un partido que ya tiene un equipo confirmado.
+ */
+export interface Casilla { equipo: Equipo | null; etiqueta: string; provisional?: Equipo | null }
 export interface Cruce { id: string; titulo: string; a: Casilla; b: Casilla; partido: Partido | null }
 export interface Llaves {
   /** Las dos semifinales; vacío cuando la competición se define en un partido único (solo hay «final»). */
@@ -37,8 +41,32 @@ export function ordenFase(f: Fase) {
 
 const antes = (a: Partido, b: Partido) => a.fecha_hora.localeCompare(b.fecha_hora) || a.id - b.id
 const entre = (p: Partido, x: number, y: number) =>
-  (p.equipo_a.id === x && p.equipo_b.id === y) || (p.equipo_a.id === y && p.equipo_b.id === x)
-const deEquipo = (equipo: Equipo): Casilla => ({ equipo, etiqueta: '' })
+  (p.equipo_a?.id === x && p.equipo_b?.id === y) || (p.equipo_a?.id === y && p.equipo_b?.id === x)
+const deEquipo = (equipo: Equipo | null): Casilla => ({ equipo, etiqueta: equipo ? '' : 'Por definir' })
+
+/** Un equipo cabe en una casilla si ya es el de esa casilla o si la casilla todavía no sabe quién es. */
+const cabe = (equipo: Equipo | null, casilla: Casilla) => !equipo || !casilla.equipo || casilla.equipo.id === equipo.id
+
+const coincide = (equipo: Equipo | null, casilla: Casilla) => (equipo && casilla.provisional?.id === equipo.id ? 1 : 0)
+
+/**
+ * Cómo encaja un partido en un cruce: A con A (`directo`) o A con B (`cruzado`), o null si no encaja. `puntos` cuenta los
+ * equipos del partido que ya van en ese lugar según la tabla de hoy; de dos cruces posibles gana el de más puntos.
+ */
+function encaje(p: Partido, a: Casilla, b: Casilla): { modo: 'directo' | 'cruzado'; puntos: number } | null {
+  const directo = cabe(p.equipo_a, a) && cabe(p.equipo_b, b) ? coincide(p.equipo_a, a) + coincide(p.equipo_b, b) : -1
+  const cruzado = cabe(p.equipo_a, b) && cabe(p.equipo_b, a) ? coincide(p.equipo_a, b) + coincide(p.equipo_b, a) : -1
+  if (directo < 0 && cruzado < 0) return null
+  return cruzado > directo ? { modo: 'cruzado', puntos: cruzado } : { modo: 'directo', puntos: directo }
+}
+
+/** El partido real manda: los equipos que ya tiene quedan en el cruce, conservando de dónde sale cada lugar («1.º Grupo B»). */
+function fijarEquipos(cruce: Cruce, p: Partido, modo: 'directo' | 'cruzado') {
+  const [ea, eb] = modo === 'directo' ? [p.equipo_a, p.equipo_b] : [p.equipo_b, p.equipo_a]
+  if (ea) cruce.a = { ...cruce.a, equipo: ea }
+  if (eb) cruce.b = { ...cruce.b, equipo: eb }
+  cruce.partido = p
+}
 
 /** Un grupo está completo cuando todos contra todos ya se jugó. Hasta entonces los puestos son provisionales. */
 function grupoCompleto({ fase, filas }: Tabla, partidos: Partido[]) {
@@ -50,7 +78,8 @@ function grupoCompleto({ fase, filas }: Tabla, partidos: Partido[]) {
 function clasificado(tabla: Tabla, completo: boolean, puesto: number, etiqueta: string): Casilla {
   const fila = tabla.filas.find((f) => f.posicion === puesto)
   // Un empate sin resolver deja el puesto abierto hasta que la organización lo defina.
-  return completo && fila && !fila.empate_pendiente ? { equipo: fila.equipo, etiqueta } : { equipo: null, etiqueta }
+  const provisional = fila?.equipo ?? null
+  return completo && fila && !fila.empate_pendiente ? { equipo: fila.equipo, etiqueta, provisional } : { equipo: null, etiqueta, provisional }
 }
 
 function emparejamientos(deporte: Deporte, tablas: Tabla[], partidos: Partido[]): [Casilla, Casilla][] | null {
@@ -73,7 +102,7 @@ function emparejamientos(deporte: Deporte, tablas: Tabla[], partidos: Partido[])
 function ganadorDe(cruce: Cruce): Equipo | null {
   const p = cruce.partido
   if (!p || p.estado !== 'finalizado' || !p.ganador) return null
-  return p.equipo_a.id === p.ganador ? p.equipo_a : p.equipo_b
+  return p.equipo_a?.id === p.ganador ? p.equipo_a : p.equipo_b
 }
 
 /** Las llaves de una categoría, o null si su formato no tiene (por ejemplo, un partido único). */
@@ -91,16 +120,33 @@ export function armarLlaves(deporte: Deporte, tablas: Tabla[], partidos: Partido
     return { id: `semifinal-${i + 1}`, titulo: `Semifinal ${i + 1}`, a, b, partido }
   })
 
+  // Una semifinal ya programada pero sin los dos equipos (o con los dos, pero antes de que terminen los grupos) no se engancha
+  // por sus equipos: va al primer cruce libre al que le quepa, en orden de hora, y deja en él los equipos que ya tiene. Así
+  // su hora y su sede se ven en el cruce, y el equipo confirmado también, antes de saber quién es el rival.
+  for (const p of reales.filter((x) => !usados.has(x.id))) {
+    let mejor: { cruce: Cruce; modo: 'directo' | 'cruzado'; puntos: number } | null = null
+    for (const cruce of semifinales) {
+      const e = cruce.partido ? null : encaje(p, cruce.a, cruce.b)
+      if (e && (!mejor || e.puntos > mejor.puntos)) mejor = { cruce, ...e }
+    }
+    if (!mejor) continue
+    fijarEquipos(mejor.cruce, p, mejor.modo)
+    usados.add(p.id)
+  }
+
   const real = partidos.filter((p) => esFinal(p.fase_grupo)).sort(antes)[0] ?? null
-  const final: Cruce = real
-    ? { id: 'final', titulo: 'Final', a: deEquipo(real.equipo_a), b: deEquipo(real.equipo_b), partido: real }
-    : {
-        id: 'final',
-        titulo: 'Final',
-        a: { equipo: ganadorDe(semifinales[0]), etiqueta: 'Ganador semifinal 1' },
-        b: { equipo: ganadorDe(semifinales[1]), etiqueta: 'Ganador semifinal 2' },
-        partido: null,
-      }
+  const esperando = [
+    { equipo: ganadorDe(semifinales[0]), etiqueta: 'Ganador semifinal 1' },
+    { equipo: ganadorDe(semifinales[1]), etiqueta: 'Ganador semifinal 2' },
+  ]
+  // La final real manda; si todavía no sabe uno de sus equipos, ese lugar sigue esperando al ganador de su semifinal.
+  const final: Cruce = {
+    id: 'final',
+    titulo: 'Final',
+    a: real?.equipo_a ? deEquipo(real.equipo_a) : esperando[0],
+    b: real?.equipo_b ? deEquipo(real.equipo_b) : esperando[1],
+    partido: real,
+  }
 
   return { semifinales, final, campeon: ganadorDe(final), sueltos: reales.filter((p) => !usados.has(p.id)) }
 }

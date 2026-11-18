@@ -19,7 +19,9 @@ export interface Fase {
 export interface Equipo { id: number; disciplina: number; genero: Genero; pais: Pais; ciclo: Ciclo }
 // Público: la API nunca entrega dni ni código.
 export interface Jugador { id: number; nombre: string; dorsal: number | null }
-export interface EquipoDetalle extends Equipo { jugadores: Jugador[] }
+/** Un jugador del plantel con lo que lleva: partidos jugados, goles y asistencias (estos dos solo existen en fútbol). */
+export interface JugadorDePlantel extends Jugador { partidos: number; goles: number; asistencias: number }
+export interface EquipoDetalle extends Equipo { jugadores: JugadorDePlantel[] }
 
 export type Lado = 'A' | 'B'
 export type TipoIncidencia =

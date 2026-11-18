@@ -6,6 +6,8 @@ que nombran a un jugador; las anónimas no suman a nadie. Un AUTOGOL no es gol d
 
 from collections import Counter
 
+from django.db.models import Q
+
 from . import detalle as dj
 from .models import Jugador, Partido
 
@@ -16,6 +18,16 @@ TABLAS = {
     'amarillas': ('jugador', ('AMARILLA',)),
     'rojas': ('jugador', ('ROJA',)),
 }
+
+
+def contadas(detalle):
+    """(tabla, id del jugador) por cada incidencia del detalle que suma a una estadística. Un walkover no suma nada."""
+    if dj.es_walkover(detalle):
+        return
+    for incidencia in detalle.get('incidencias', ()):
+        for nombre, (clave, tipos) in TABLAS.items():
+            if incidencia['tipo'] in tipos and clave in incidencia:
+                yield nombre, incidencia[clave]
 
 
 def _posiciones(totales):
@@ -39,12 +51,8 @@ def estadisticas(disciplina=None, genero=None):
 
     contadores = {nombre: Counter() for nombre in TABLAS}
     for detalle in partidos.values_list('detalle', flat=True):
-        if dj.es_walkover(detalle):
-            continue
-        for incidencia in detalle.get('incidencias', ()):
-            for nombre, (clave, tipos) in TABLAS.items():
-                if incidencia['tipo'] in tipos and clave in incidencia:
-                    contadores[nombre][incidencia[clave]] += 1
+        for nombre, jugador_id in contadas(detalle):
+            contadores[nombre][jugador_id] += 1
 
     ids = set().union(*contadores.values())
     jugadores = {j.id: j for j in Jugador.objects.filter(pk__in=ids).select_related('equipo__pais', 'equipo__ciclo')}
@@ -58,3 +66,29 @@ def estadisticas(disciplina=None, genero=None):
             for jid, total, posicion in filas
         ]
     return resultado
+
+
+def resumen_de_plantel(equipo):
+    """{id del jugador: {partidos, goles, asistencias}} de cada jugador del equipo (quien no jugó queda en 0).
+
+    Partido jugado: el equipo ya empezó el partido (en vivo o finalizado, no un walkover) y el jugador salió de titular o
+    entró como suplente (un CAMBIO que lo nombra en `entra`). Convocado que no entró no cuenta.
+    """
+    resumen = {j.id: {'partidos': 0, 'goles': 0, 'asistencias': 0} for j in equipo.jugadores.all()}
+    partidos = (
+        Partido.objects.filter(Q(equipo_a=equipo) | Q(equipo_b=equipo))
+        .exclude(estado=Partido.Estado.PROGRAMADO)
+        .prefetch_related('alineacion')
+    )
+    for partido in partidos:
+        if dj.es_walkover(partido.detalle):
+            continue
+        entraron = {i['entra'] for i in partido.detalle.get('incidencias', ()) if i['tipo'] == 'CAMBIO'}
+        for a in partido.alineacion.all():
+            if a.jugador_id in resumen and (a.titular or a.jugador_id in entraron):
+                resumen[a.jugador_id]['partidos'] += 1
+        for tabla, jugador_id in contadas(partido.detalle):
+            if jugador_id in resumen and tabla in ('goles', 'asistencias'):
+                resumen[jugador_id][tabla] += 1
+    return resumen
+

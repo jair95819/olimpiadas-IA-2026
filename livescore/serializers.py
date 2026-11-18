@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from torneo.estadisticas import resumen_de_plantel
 from torneo.models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
 
 
@@ -46,10 +47,15 @@ class EquipoSerializer(serializers.ModelSerializer):
 
 
 class EquipoDetalleSerializer(EquipoSerializer):
-    jugadores = JugadorSerializer(many=True, read_only=True)
+    jugadores = serializers.SerializerMethodField()
 
     class Meta(EquipoSerializer.Meta):
         fields = EquipoSerializer.Meta.fields + ['jugadores']
+
+    def get_jugadores(self, equipo):
+        """El plantel con lo que lleva cada uno: partidos jugados, goles y asistencias (sin DNI ni código)."""
+        resumen = resumen_de_plantel(equipo)
+        return [{**JugadorSerializer(j).data, **resumen[j.id]} for j in equipo.jugadores.all()]
 
 
 class PartidoSerializer(serializers.ModelSerializer):

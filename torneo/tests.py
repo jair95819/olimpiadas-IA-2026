@@ -1165,3 +1165,68 @@ class EstadisticasTests(TestCase):
         fila = self.estadisticas()['goles'][0]
         self.assertEqual((fila['jugador'], fila['equipo']), (self.ana, self.a))
 
+
+class ResumenDePlantelTests(TestCase):
+    """Partidos jugados, goles y asistencias de cada jugador de un equipo."""
+
+    def setUp(self):
+        from .estadisticas import resumen_de_plantel
+        self.resumen = resumen_de_plantel
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.a, self.b, self.c = (crear_equipo(self.futbol, n) for n in (1, 2, 3))
+        self.titular = Jugador.objects.create(equipo=self.a, nombre='Titular', dorsal=1)
+        self.suplente_que_entra = Jugador.objects.create(equipo=self.a, nombre='Entra', dorsal=2)
+        self.suplente_que_no = Jugador.objects.create(equipo=self.a, nombre='Banca', dorsal=3)
+        self.sin_convocar = Jugador.objects.create(equipo=self.a, nombre='Libre', dorsal=4)
+        self.rival = Jugador.objects.create(equipo=self.b, nombre='Rival', dorsal=1)
+
+    def partido(self, estado='finalizado', rival=None, **detalle):
+        p = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=rival or self.b, fecha_hora=timezone.now())
+        for jugador, titular in ((self.titular, True), (self.suplente_que_entra, False), (self.suplente_que_no, False)):
+            Alineacion.objects.create(partido=p, jugador=jugador, titular=titular)
+        p.estado, p.detalle = estado, {'goles_a': 0, 'goles_b': 0, 'incidencias': [], **detalle}
+        p.save()
+        return p
+
+    def datos(self, jugador):
+        r = self.resumen(self.a)[jugador.id]
+        return r['partidos'], r['goles'], r['asistencias']
+
+    def test_titular_y_suplente_que_entra_juegan_el_suplente_que_no_entra_no(self):
+        self.partido(incidencias=[{'equipo': 'A', 'tipo': 'CAMBIO', 'minuto': 60,
+                                   'jugador': self.titular.id, 'entra': self.suplente_que_entra.id}])
+        self.assertEqual(self.datos(self.titular), (1, 0, 0))
+        self.assertEqual(self.datos(self.suplente_que_entra), (1, 0, 0))
+        self.assertEqual(self.datos(self.suplente_que_no), (0, 0, 0))
+        self.assertEqual(self.datos(self.sin_convocar), (0, 0, 0))
+
+    def test_goles_y_asistencias_se_suman_por_partido(self):
+        gol = {'equipo': 'A', 'tipo': 'GOL', 'minuto': 5, 'jugador': self.titular.id, 'asistencia': self.suplente_que_entra.id}
+        self.partido(incidencias=[gol, {**gol, 'minuto': 9}, {'equipo': 'A', 'tipo': 'PENAL', 'minuto': 20, 'jugador': self.titular.id}])
+        self.partido(incidencias=[{**gol, 'minuto': 3, 'asistencia': self.suplente_que_no.id}])
+        self.assertEqual(self.datos(self.titular), (2, 4, 0))  # 2 goles y 1 penal en el primero, 1 gol en el segundo
+        self.assertEqual(self.datos(self.suplente_que_entra), (0, 0, 2))  # asistió pero no entró: no jugó
+        self.assertEqual(self.datos(self.suplente_que_no), (0, 0, 1))
+
+    def test_un_partido_en_vivo_cuenta_y_uno_programado_no(self):
+        self.partido(estado='en_vivo')
+        self.partido(estado='programado')
+        self.assertEqual(self.datos(self.titular), (1, 0, 0))
+
+    def test_un_walkover_no_cuenta_para_nadie(self):
+        p = self.partido()
+        p.detalle = {'walkover': 'A'}
+        p.save()
+        self.assertEqual(self.datos(self.titular), (0, 0, 0))
+
+    def test_cuenta_como_local_y_como_visita_y_no_mezcla_equipos(self):
+        self.partido()
+        otro = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.c, equipo_b=self.a, fecha_hora=timezone.now())
+        Alineacion.objects.create(partido=otro, jugador=self.titular)
+        otro.estado = 'en_vivo'
+        otro.save()
+        self.assertEqual(self.datos(self.titular), (2, 0, 0))
+        self.assertNotIn(self.rival.id, self.resumen(self.a))  # solo los jugadores de ese equipo
+        self.assertEqual(self.resumen(self.b)[self.rival.id]['partidos'], 0)  # no tiene alineación registrada
+

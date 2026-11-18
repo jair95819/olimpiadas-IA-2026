@@ -93,6 +93,9 @@ h2 { font-size: 1.5rem; margin-top: 2.25rem; }
 .enlaces { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .enlaces a { padding: 0.3rem 0.85rem; border-radius: 999px; border: 2px solid var(--lima); font-size: 0.8rem; font-weight: 700; color: var(--lima); }
 .enlaces a:hover { background: var(--lima); color: var(--bosque-950); }
+/* Pestañas del equipo (Jugadores, Resultados, Tablas): botones con el aspecto de las pastillas; la elegida va rellena */
+.enlaces button { padding: 0.3rem 0.85rem; border: 2px solid var(--lima); background: transparent; font-size: 0.8rem; color: var(--lima); }
+.enlaces button:hover, .enlaces button[aria-pressed='true'] { background: var(--lima); color: var(--bosque-950); }
 
 .contenedor { max-width: var(--ancho); margin-inline: auto; padding-inline: 1rem; }
 main.contenedor { padding-block: 1.5rem 3rem; }
@@ -138,6 +141,10 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 .tarjeta img { flex-shrink: 0; width: 56px; height: 38px; object-fit: cover; border-radius: 4px; }
 .tarjeta strong { display: block; font-size: 1.15rem; font-weight: 800; line-height: 1.1; text-transform: uppercase; }
 .tarjeta small { display: block; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
+.volver { display: flex; align-items: center; width: fit-content; margin: 0 0 0.6rem; padding: 0.35rem 0.9rem; border: 2px solid var(--linea); border-radius: 999px; background: var(--superficie); font-size: 0.85rem; font-weight: 700; color: var(--bosque-700); }
+.volver:hover { border-color: var(--bosque-700); }
+/* Pantalla ancha: arriba a la izquierda de la cabecera, a la altura del título; en celular, en su propia línea a la izquierda */
+@media (min-width: 700px) { .lamina-cabecera .volver { position: absolute; top: 1.1rem; left: 1.1rem; margin: 0; } }
 .lamina-cabecera .bandera { display: block; width: 84px; height: 56px; margin: 0 auto 0.6rem; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--linea); }
 .lamina-cabecera .ciclo { margin: 0.25rem 0 0; font-weight: 700; color: var(--tinta-suave); }
 .grupo .enlaces { justify-content: center; margin-bottom: 0.75rem; }
@@ -172,6 +179,12 @@ main.contenedor { padding-block: 1.5rem 3rem; }
 /* Pestañas dentro del cuerpo de la lámina (por ejemplo, las tablas de Estadísticas): centradas y pegadas arriba */
 .lamina-cuerpo > .pestanas { justify-content: center; margin-top: 0; }
 .asistencia { margin-top: 0.1rem; font-size: 0.85rem; }
+
+/* Plantel de un equipo: tabla dentro del panel oscuro, así que las filas van un tono más claras que el panel */
+.lamina .grupo td { background: rgba(255, 255, 255, 0.07); }
+.lamina .plantel td { padding: 0.5rem 0.7rem; font-size: 0.95rem; }
+.lamina .plantel td:first-child { color: var(--lima); }
+.lamina .plantel td.izq { font-weight: 700; }
 
 /* Rendimiento reciente: una bolita por partido, del más antiguo al más reciente */
 .forma { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.4rem; }
@@ -286,6 +299,9 @@ td.pts { font-weight: 800; color: var(--bosque-700); }
 @media (max-width: 899px) { .lamina::before, .lamina::after { display: none; } }
 
 .grupos { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.grupos.anchos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); align-items: start; } /* país: cada deporte lleva tablas y partidos, necesita más ancho */
+.panel-equipo section + section { margin-top: 1rem; }
+.panel-equipo h3 { margin: 1rem 0 0.5rem; font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; color: var(--lima); }
 .lamina-cuerpo .grupo { margin: 0; background: var(--panel); border-radius: 14px; padding: 1rem 1rem 1.1rem; }
 .lamina-cuerpo .grupo h2 { color: var(--lima); }
 .partidos { display: flex; flex-direction: column; gap: 0.6rem; }

@@ -1,10 +1,17 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { AutoRefresh } from '@/components/AutoRefresh'
 import { Forma } from '@/components/Forma'
-import { api, type EquipoDetalle } from '@/lib/api'
+import { PestanasEquipo } from '@/components/PestanasEquipo'
+import { ResultadosEquipo } from '@/components/ResultadosEquipo'
+import { TablaPlantel } from '@/components/TablaPlantel'
+import { TablasEquipo } from '@/components/TablasEquipo'
+import { api, type EquipoDetalle, type FilaFutbol, type FilaVoley } from '@/lib/api'
 import { GENERO } from '@/lib/formato'
 import { rachaDe } from '@/lib/forma'
 
+// Un país con un bloque por cada deporte en que juega. Cada bloque tiene pestañas que cambian ahí mismo:
+// Jugadores, Resultados y Tablas; solo la eliminatoria, que es de toda la competición, lleva a otra página.
 export default async function Pais({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const [equipos, disciplinas, fases, partidos] = await Promise.all([api.equipos(), api.disciplinas(), api.fases(), api.partidos()])
@@ -14,51 +21,62 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
   const { pais, ciclo } = propios[0]
   const detalles = (await Promise.all(propios.map((e) => api.equipo(e.id)))).filter((e): e is EquipoDetalle => e !== null)
 
+  const suyos = (e: EquipoDetalle) => partidos.filter((p) => p.equipo_a?.id === e.id || p.equipo_b?.id === e.id)
+  // Tabla de cada grupo donde juega algún equipo del país: una petición por grupo.
+  const grupos = fases.filter((f) => f.tipo === 'grupo' && detalles.some((e) => suyos(e).some((p) => p.fase_grupo.id === f.id)))
+  const tablas = new Map(
+    await Promise.all(grupos.map(async (f) => [f.id, await api.posiciones<FilaFutbol | FilaVoley>(f.id)] as const)),
+  )
+
   return (
     <div className="lamina">
       <header className="lamina-cabecera">
+        <Link href="/paises" className="volver">← Todos los países</Link>
         {pais.bandera_url && <img className="bandera" src={pais.bandera_url} alt="" />}
         <h1>{pais.nombre}</h1>
         <p className="ciclo">{ciclo.nombre}</p>
-        <nav className="pestanas">
-          <Link href="/paises">← Todos los países</Link>
-        </nav>
       </header>
 
       <div className="lamina-cuerpo">
-        <div className="grupos">
+        <div className="grupos anchos">
           {detalles.map((e) => {
             const disciplina = disciplinas.find((d) => d.id === e.disciplina)
-            const base = `/paises/${id}/${e.id}`
+            const delGrupo = grupos.filter((f) => f.disciplina === e.disciplina && f.genero === e.genero && suyos(e).some((p) => p.fase_grupo.id === f.id))
             // Sin fase de grupos (el partido único del fútbol femenino, llamado «Final») no hay tabla que enseñar.
             const conGrupos = fases.some((f) => f.disciplina === e.disciplina && f.genero === e.genero && f.tipo === 'grupo')
+            const propias = fases.filter((f) => f.disciplina === e.disciplina && f.genero === e.genero)
+            const paneles = [
+              {
+                clave: 'jugadores',
+                titulo: 'Jugadores',
+                contenido: e.jugadores.length && disciplina
+                  ? <TablaPlantel jugadores={e.jugadores} deporte={disciplina.tipo} />
+                  : <p className="vacio">Aún no hay jugadores registrados.</p>,
+              },
+              { clave: 'resultados', titulo: 'Resultados', contenido: <ResultadosEquipo partidos={suyos(e)} fases={propias} /> },
+              ...(conGrupos
+                ? [{
+                    clave: 'tablas',
+                    titulo: 'Tablas',
+                    contenido: <TablasEquipo tablas={delGrupo.map((f) => ({ fase: f, filas: tablas.get(f.id) ?? null }))} destacar={e.id} />,
+                  }]
+                : []),
+            ]
             return (
               <section key={e.id} className="grupo">
                 <h2>{disciplina?.nombre} {GENERO[e.genero].toLowerCase()}</h2>
                 <p className="forma-linea">Últimos partidos <Forma racha={rachaDe(e.id, partidos)} /></p>
-                <span className="enlaces">
-                  <Link href={`${base}/resultados`}>Resultados</Link>
-                  {conGrupos && <Link href={`${base}/tablas`}>Tablas</Link>}
-                  <Link href={`/eliminatoria/${e.disciplina}/${e.genero}`}>Eliminatoria</Link>
-                </span>
-                {e.jugadores.length ? (
-                  <ul className="lista">
-                    {e.jugadores.map((j) => (
-                      <li key={j.id}>
-                        <span>{j.dorsal ?? '–'}</span>
-                        <span>{j.nombre}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="vacio">Aún no hay jugadores registrados.</p>
-                )}
+                <PestanasEquipo
+                  paneles={paneles}
+                  enlaces={[{ href: `/eliminatoria/${e.disciplina}/${e.genero}`, texto: 'Eliminatoria' }]}
+                />
               </section>
             )
           })}
         </div>
       </div>
       <footer className="lamina-pie">{pais.nombre} · Olimpiadas 2026</footer>
+      <AutoRefresh />
     </div>
   )
 }

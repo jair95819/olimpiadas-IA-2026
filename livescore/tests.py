@@ -130,7 +130,8 @@ class ApiLivescoreTests(TestCase):
     def test_equipo_detalle_incluye_jugadores_sin_datos_personales(self):
         j = self.client.get(f'/api/livescore/equipos/{self.a.id}/').json()['jugadores'][0]
         self.assertEqual(j['dorsal'], 9)
-        self.assertEqual(set(j), {'id', 'nombre', 'dorsal'})  # nada de dni ni codigo
+        self.assertEqual(set(j), {'id', 'nombre', 'dorsal', 'partidos', 'goles', 'asistencias'})  # nada de dni ni codigo
+        self.assertEqual((j['partidos'], j['goles'], j['asistencias']), (0, 0, 0))  # aún sin partidos con alineación
 
     def test_solo_lectura(self):
         for metodo in ('post', 'put', 'patch', 'delete'):

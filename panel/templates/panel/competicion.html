@@ -47,13 +47,22 @@
         <p class="cta"><a class="boton" href="{{ url_llaves }}" target="_blank" rel="noopener">Ver el cartel de llaves en el Livescore ↗</a></p>
       {% endif %}
       {% if secciones %}
-        <div class="grupos">
-          {% for s in secciones %}
+        {# Grupos: sus partidos lado a lado; eliminatoria (semifinal, tercer puesto, final): apilada, en ese orden #}
+        <div class="fases-grupo">
+          {% for s in secciones %}{% if s.fase.tipo == 'grupo' %}
             <section class="grupo">
               <h2>{{ s.fase.nombre }}</h2>
-              <div class="partidos">{% for p in s.partidos %}{% include "panel/_partido.html" %}{% endfor %}</div>
+              <div class="partidos lado-a-lado">{% for p in s.partidos %}{% url 'panel:competicion_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
             </section>
-          {% endfor %}
+          {% endif %}{% endfor %}
+        </div>
+        <div class="fases-eliminatoria">
+          {% for s in secciones %}{% if s.fase.tipo != 'grupo' %}
+            <section class="grupo">
+              <h2>{{ s.fase.nombre }}</h2>
+              <div class="partidos">{% for p in s.partidos %}{% url 'panel:competicion_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
+            </section>
+          {% endif %}{% endfor %}
         </div>
       {% else %}
         <p class="vacio">{% if vista == 'eliminatoria' %}Todavía no hay partidos de eliminatoria en esta categoría.{% else %}Aún no hay partidos en esta categoría.{% endif %}</p>

@@ -75,3 +75,10 @@ def etiqueta_incidencia(tipo, papel=''):
     from panel.presentacion import ETIQUETAS
 
     return {'entra': 'Entra', 'sale': 'Sale'}.get(papel) or ETIQUETAS.get(tipo, tipo)
+
+
+@register.filter
+def es_final(fase):
+    """La final de la competición: la de dorado y negro, como en el Livescore (`esFinal` en frontend/lib/llaves.ts)."""
+    nombre = fase.nombre.lower()
+    return fase.tipo == 'eliminatoria' and 'final' in nombre and 'semi' not in nombre

@@ -10,7 +10,7 @@
 {% include "panel/_etiquetas_partido.html" with partido=p %}
 
 {# Marcador: el mismo panel oscuro del partido en el Livescore #}
-<div class="panel">
+<div class="panel{% if p.fase_grupo|es_final %} panel-final{% endif %}">
   <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
   {% include "panel/_reloj.html" %}
   <div class="partido-equipos">

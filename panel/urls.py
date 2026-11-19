@@ -21,6 +21,7 @@ urlpatterns = [
     path('capitan/jugadores/', views_capitan.jugadores, name='capitan_jugadores'),
     path('capitan/resultados/', views_capitan.resultados, name='capitan_resultados'),
     path('capitan/competicion/', views_capitan.competicion, name='competicion'),
+    path('capitan/competicion/partidos/<int:pk>/', views_capitan.partido_competicion, name='competicion_partido'),
     path('capitan/partidos/<int:pk>/', views_capitan.partido, name='capitan_partido'),
     path('capitan/partidos/<int:pk>/cambio/', views_capitan.cambio, name='capitan_cambio'),
     path('capitan/jugadores/<int:pk>/estado/', views_capitan.jugador_estado, name='capitan_jugador'),

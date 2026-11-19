@@ -73,11 +73,15 @@ def por_estado(partidos):
 # --- Mesa de Control: lista de partidos -----------------------------------
 
 def orden_fase(fase):
-    """Grupos primero, luego semifinal y final (como el Livescore)."""
+    """Grupos primero, luego semifinal, tercer puesto y final (como el Livescore)."""
     nombre = fase.nombre.lower()
     if fase.tipo == FaseGrupo.Tipo.GRUPO:
         return 0
-    return 1 if 'semi' in nombre else 2 if 'final' in nombre else 3
+    if 'semi' in nombre:
+        return 1
+    if 'tercer' in nombre:
+        return 2
+    return 3 if 'final' in nombre else 4
 
 
 def categorias():

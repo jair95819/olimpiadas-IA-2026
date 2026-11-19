@@ -459,7 +459,9 @@ details.ver-mas[open] .si-abierto { display: inline; }
 .tabla-posiciones td.pts { color: var(--lima); font-weight: 800; }
 .tabla-posiciones tr.propia td { background: var(--lima); color: var(--bosque-950); }
 .tabla-posiciones tr.propia small { color: var(--bosque-700); }
-.celda-equipo { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
+.celda-equipo { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; text-transform: uppercase; line-height: 1.15; }
+.celda-equipo > span { min-width: 0; overflow-wrap: anywhere; }
+.tabla-posiciones td.izq { padding-inline: 0.9rem; }
 .celda-equipo img { width: 48px; height: 32px; object-fit: cover; border-radius: 3px; }
 .celda-equipo small { font-size: 0.8rem; font-weight: 600; text-transform: none; color: var(--tiza); }
 @media (max-width: 560px) { .tabla-posiciones td { padding-block: 0.65rem; padding-inline: 0.3rem; font-size: 0.95rem; } .celda-equipo img, .celda-equipo small { display: none; } }
@@ -539,6 +541,7 @@ details.ver-mas[open] .si-abierto { display: inline; }
   .tabla-posiciones th { font-size: 0.65rem; letter-spacing: 0; }
   .tabla-posiciones td { font-size: 0.9rem; }
   .tabla-posiciones .celda-equipo { gap: 0.3rem; font-size: 0.9rem; }
+  .tabla-posiciones td.izq { padding-inline: 0.7rem; }
   /* El rol de cada jugador en la alineación: el selector más angosto deja lugar al nombre */
   .jugador-fila { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding-inline: 0.4rem; }
   .jugador-fila select { min-width: 6.8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
@@ -601,3 +604,28 @@ details.ver-mas[open] .si-abierto { display: inline; }
 /* Alineación y Edición completa usan el mismo marco que Gestión y Validación: paneles oscuros apilados con aire entre ellos */
 main.contenedor form > .grupo + .grupo, main.contenedor form > .grupos + .aviso { margin-top: 1.25rem; }
 main.contenedor form > .aviso { margin-bottom: 0; }
+
+/* La final, como en el Livescore: negro con borde dorado completo, etiqueta dorada (ver frontend/app/globals.css) */
+.distintivo-final { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.chip.chip-final { background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); border-color: var(--negro-final); font-weight: 900; }
+.partido.es-final, .grupo .partido.es-final { background: var(--negro-final); color: #fff; border: 2px solid var(--oro); }
+.partido.es-final:hover, .grupo .partido.es-final:hover { border-color: var(--oro-claro); }
+.partido.es-final .partido-meta, .grupo .partido.es-final .partido-meta { color: var(--oro-claro); }
+.partido.es-final .marcador, .partido.es-final .lado .ciclo { color: var(--oro); }
+.partido.es-final .lado .nombre { color: #fff; }
+.panel.panel-final { background: var(--negro-final); border: 3px solid var(--oro); }
+.panel.panel-final .marcador, .panel.panel-final .lado .ciclo { color: var(--oro); }
+.panel.panel-final .partido-sede { color: var(--oro-claro); }
+.panel.panel-final .gana .nombre { color: var(--oro); }
+.panel.panel-final .reloj-partido { color: var(--oro-claro); }
+
+/* Nombres de equipo en la tarjeta en una sola línea: se achican con el ancho de la tarjeta, no se parten */
+.partido .lado > div { min-width: 0; flex: 1; }
+.partido .lado .nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; font-size: clamp(0.8rem, 4.4cqi, 1.1rem); }
+.partido .lado .ciclo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Competición (capitán): los partidos de grupos lado a lado; semifinal, tercer puesto y final apiladas abajo */
+.fases-grupo, .fases-eliminatoria { display: flex; flex-direction: column; gap: 1.25rem; }
+.partidos.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.6rem; }
+.partidos.lado-a-lado .partido { margin-bottom: 0; }
+.fases-grupo + .fases-eliminatoria { margin-top: 2rem; }

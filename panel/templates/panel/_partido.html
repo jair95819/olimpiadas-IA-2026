@@ -1,5 +1,5 @@
 {% load panel_extras %}
-{# Tarjeta de partido, como PartidoCard del Livescore. Con `href` es un enlace. Recibe: p, href, con_deporte; `avisos` (Mesa) o `estado_alineacion` (capitán) añaden chips. #}
+{# Tarjeta de partido, como PartidoCard del Livescore: los dos equipos apilados (nombre completo) y el tanteo o «vs» a la derecha. Con `href` es un enlace. Recibe: p, href, con_deporte; `avisos` (Mesa) o `estado_alineacion` (capitán) añaden chips. #}
 {% marcador p as m %}
 <{% if href %}a href="{{ href }}"{% else %}article{% endif %} class="partido{% if p.fase_grupo|es_final %} es-final{% endif %}">
   {% if con_deporte %}<span class="partido-deporte">{% include "panel/_icono_deporte.html" with tipo=p.tipo_deporte tam=14 %} {{ p.fase_grupo.disciplina.nombre }} {{ p.fase_grupo.get_genero_display|lower }}</span>{% endif %}
@@ -10,8 +10,9 @@
   </div>
   <div class="partido-equipos">
     {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
-    <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
-    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
+    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id %}
+    {% if m.a is None %}<div class="marcador"><span class="marcador-unico">{{ m.texto }}</span></div>{% else %}<div class="marcador"><span>{{ m.a }}</span><span>{{ m.b }}</span></div>{% endif %}
+    {% if m.nota %}<small class="marcador-nota">{{ m.nota }}</small>{% endif %}
   </div>
   {% if estado_alineacion and p.alineacion_texto %}
     <div class="partido-avisos"><span class="aviso-chip {{ p.alineacion_estado }}">{{ p.alineacion_texto }}</span></div>

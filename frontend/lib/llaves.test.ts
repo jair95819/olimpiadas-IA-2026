@@ -195,3 +195,46 @@ test('un partido único se muestra como final, sin semifinales', () => {
   assert.deepEqual(nombres(llaves.final), ['Brasil', 'Perú'])
   assert.equal(llaves.campeon, a1)
 })
+
+// --- tercer puesto (solo fútbol) ----------------------------------------------
+
+const tercerPuesto = fase(5, 'Tercer puesto', 'eliminatoria')
+
+test('fútbol: el tercer puesto enfrenta a los perdedores de las semifinales', () => {
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4])]
+  const tablas = [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])]
+  const llaves = armarLlaves('futbol', tablas, partidos)!
+  assert.ok(llaves.tercero)
+  assert.equal(llaves.tercero.titulo, 'Tercer puesto')
+  assert.equal(llaves.tercero.a.etiqueta, 'Perdedor semifinal 1')
+  assert.equal(llaves.tercero.b.etiqueta, 'Perdedor semifinal 2')
+  assert.deepEqual(nombres(llaves.tercero), [null, null])
+  assert.equal(llaves.tercero.partido, null)
+})
+
+test('fútbol: con las semifinales jugadas, el tercer puesto muestra a los perdedores', () => {
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4])]
+  const s1 = partido(semi, a1, b2, 'finalizado', a1) // gana Brasil, pierde Chile
+  const s2 = partido(semi, b1, a2, 'finalizado', b1) // gana Perú, pierde Argentina
+  const llaves = armarLlaves('futbol', [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])], [...partidos, s1, s2])!
+  assert.deepEqual(nombres(llaves.tercero!), ['Chile', 'Argentina'])
+})
+
+test('fútbol: un partido de tercer puesto registrado manda sobre los perdedores calculados', () => {
+  const partidos = [...todosContraTodos(grupoA, [a1, a2, a3, a4]), ...todosContraTodos(grupoB, [b1, b2, b3, b4])]
+  const t = partido(tercerPuesto, a3, b3)
+  const llaves = armarLlaves('futbol', [tabla(grupoA, [a1, a2, a3, a4]), tabla(grupoB, [b1, b2, b3, b4])], [...partidos, t])!
+  assert.equal(llaves.tercero!.partido?.id, t.id)
+  assert.deepEqual(nombres(llaves.tercero!), ['Francia', 'España'])
+  assert.deepEqual(llaves.sueltos, [])
+})
+
+test('vóley: no tiene tercer puesto; un partido de ese nombre no se esconde', () => {
+  const vg = fase(6, 'Grupo A', 'grupo', 'voley')
+  const eq = [equipo('Perú'), equipo('Chile'), equipo('Brasil'), equipo('Japón')]
+  const partidos = todosContraTodos(vg, eq).map((p) => ({ ...p, fase_grupo: vg }))
+  const t = partido(fase(7, 'Tercer puesto', 'eliminatoria', 'voley'), null, null)
+  const llaves = armarLlaves('voley', [tabla(vg, eq)], [...partidos, t])!
+  assert.equal(llaves.tercero, null)
+  assert.deepEqual(llaves.sueltos.map((p) => p.id), [t.id])
+})

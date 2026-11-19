@@ -15,6 +15,7 @@ import { api, type DetalleFutbol, type DetalleVoley, type Partido, type PartidoD
 import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { rutaFase } from '@/lib/rutas'
 import { rachaDe } from '@/lib/forma'
+import { esFinal } from '@/lib/llaves'
 import { esWalkover } from '@/lib/marcador'
 import { relojDe, relojEnVivo } from '@/lib/reloj'
 import { tablaDeSets } from '@/lib/sets'
@@ -40,13 +41,13 @@ export default async function PartidoPagina({ params }: { params: Promise<{ id: 
           <IconoDeporte deporte={fase.deporte} tamano={18} />
           {DEPORTE[fase.deporte]} {GENERO[fase.genero].toLowerCase()}
         </NombreDeporte>
-        <Link href={rutaFase(fase)} className="chip chip-fase">{fase.nombre}</Link>
+        <Link href={rutaFase(fase)} className={`chip chip-fase${esFinal(fase) ? ' chip-final' : ''}`}>{fase.nombre}</Link>
         <span className="chip chip-fecha"><IconoReloj tamano={16} />{fechaHora(p.fecha_hora)}</span>
         {p.estado === 'en_vivo' && <span className="estado vivo">En vivo</span>}
         {p.estado === 'finalizado' && <span className="chip chip-fin">Finalizado</span>}
       </div>
 
-      <div className="panel">
+      <div className={`panel${esFinal(fase) ? ' panel-final' : ''}`}>
         <p className={`partido-sede${p.sede ? '' : ' sin-sede'}`}>
           <IconoSede tamano={18} />
           {p.sede || 'Sede por definir'}

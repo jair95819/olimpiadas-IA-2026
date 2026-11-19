@@ -5,6 +5,7 @@
 //   Fútbol (dos grupos)  semifinal 1 = 1.º del A vs 2.º del B; semifinal 2 = 1.º del B vs 2.º del A.
 //   Vóley (todos contra todos)  semifinal 1 = 1.º vs 4.º; semifinal 2 = 2.º vs 3.º.
 //   La final enfrenta a los ganadores de las dos semifinales.
+//   Fútbol: el tercer puesto enfrenta a los perdedores de las dos semifinales (no hay en vóley).
 //
 // Los partidos que ya existen en el sistema mandan: la regla solo dice qué cruces esperar y rellena con
 // «1.º Grupo A»… lo que todavía no se sabe. Las fases de eliminatoria se reconocen por su nombre:
@@ -26,12 +27,15 @@ export interface Llaves {
   final: Cruce
   /** Ganador de la final, cuando ya terminó. */
   campeon: Equipo | null
+  /** Partido por el tercer puesto (perdedores de las semifinales). Null si el deporte no lo tiene. */
+  tercero: Cruce | null
   /** Partidos de semifinal registrados que no coinciden con la regla: se muestran igual, no se esconde nada. */
   sueltos: Partido[]
 }
 
 export const esSemifinal = (f: Fase) => f.tipo === 'eliminatoria' && /semi/i.test(f.nombre)
 export const esFinal = (f: Fase) => f.tipo === 'eliminatoria' && /final/i.test(f.nombre) && !/semi/i.test(f.nombre)
+export const esTercero = (f: Fase) => f.tipo === 'eliminatoria' && /tercer/i.test(f.nombre)
 
 /** Orden de las fases de una categoría: grupos, semifinal, final, lo demás. */
 export function ordenFase(f: Fase) {
@@ -105,6 +109,12 @@ function ganadorDe(cruce: Cruce): Equipo | null {
   return p.equipo_a?.id === p.ganador ? p.equipo_a : p.equipo_b
 }
 
+function perdedorDe(cruce: Cruce): Equipo | null {
+  const p = cruce.partido
+  if (!p || p.estado !== 'finalizado' || !p.ganador) return null
+  return p.equipo_a?.id === p.ganador ? p.equipo_b : p.equipo_a
+}
+
 /** Las llaves de una categoría, o null si su formato no tiene (por ejemplo, un partido único). */
 export function armarLlaves(deporte: Deporte, tablas: Tabla[], partidos: Partido[]): Llaves | null {
   const pares = emparejamientos(deporte, tablas, partidos)
@@ -148,11 +158,37 @@ export function armarLlaves(deporte: Deporte, tablas: Tabla[], partidos: Partido
     partido: real,
   }
 
-  return { semifinales, final, campeon: ganadorDe(final), sueltos: reales.filter((p) => !usados.has(p.id)) }
+  // El tercer puesto solo existe en fútbol (dos semifinales). Si hay un partido de tercer puesto que no encaja, va a sueltos.
+  const terceros = partidos.filter((p) => esTercero(p.fase_grupo)).sort(antes)
+  const tercero: Cruce | null = deporte === 'futbol' && semifinales.length === 2
+    ? (() => {
+        const real = terceros[0] ?? null
+        const esperandoTercero = [
+          { equipo: perdedorDe(semifinales[0]), etiqueta: 'Perdedor semifinal 1' },
+          { equipo: perdedorDe(semifinales[1]), etiqueta: 'Perdedor semifinal 2' },
+        ]
+        return {
+          id: 'tercero',
+          titulo: 'Tercer puesto',
+          a: real?.equipo_a ? deEquipo(real.equipo_a) : esperandoTercero[0],
+          b: real?.equipo_b ? deEquipo(real.equipo_b) : esperandoTercero[1],
+          partido: real,
+        }
+      })()
+    : null
+  const sobrantes = tercero ? terceros.slice(1) : terceros
+
+  return {
+    semifinales,
+    final,
+    campeon: ganadorDe(final),
+    tercero,
+    sueltos: [...reales.filter((p) => !usados.has(p.id)), ...sobrantes].sort(antes),
+  }
 }
 
 /** Competición de un solo partido (el fútbol femenino): ese partido es la final, sin semifinales. */
 export function soloFinal(partido: Partido, titulo: string): Llaves {
   const final: Cruce = { id: 'final', titulo, a: deEquipo(partido.equipo_a), b: deEquipo(partido.equipo_b), partido }
-  return { semifinales: [], final, campeon: ganadorDe(final), sueltos: [] }
+  return { semifinales: [], final, campeon: ganadorDe(final), tercero: null, sueltos: [] }
 }

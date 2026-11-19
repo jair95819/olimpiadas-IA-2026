@@ -4,10 +4,24 @@ import { DEPORTE, GENERO, fechaHora } from '@/lib/formato'
 import { IconoDeporte } from './IconoDeporte'
 import { IconoSede } from './IconoSede'
 import { Lado } from './Lado'
-import { Marcador } from './Marcador'
 import { RelojPartido } from './RelojPartido'
 import { relojEnVivo } from '@/lib/reloj'
 import { esFinal } from '@/lib/llaves'
+import { resumen } from '@/lib/marcador'
+
+// A la derecha de los dos equipos apilados: «VS» si aún no empieza, «W.O.», o el tanteo de cada uno en la fila de su equipo.
+function Tanteo({ partido: p }: { partido: Partido }) {
+  const m = resumen(p)
+  const sinTanteo = p.estado === 'programado' || m.a === null
+  return (
+    <>
+      <div className="marcador">
+        {sinTanteo ? <span className="marcador-unico">{p.estado === 'programado' ? 'vs' : m.nota}</span> : <><span>{m.a}</span><span>{m.b}</span></>}
+      </div>
+      {!sinTanteo && m.nota && <small className="marcador-nota">{m.nota}</small>}
+    </>
+  )
+}
 
 // La línea pequeña de arriba (`partido-meta`) dice fase, día y hora, y la sede si ya se sabe.
 // `conDeporte` pone arriba la etiqueta «Fútbol masculino» (la portada mezcla deportes; en una categoría ya se sabe).
@@ -38,8 +52,8 @@ export function PartidoCard({ partido: p, conDeporte }: { partido: Partido; conD
       </div>
       <div className="partido-equipos">
         <Lado equipo={p.equipo_a} gana={!!p.equipo_a && p.ganador === p.equipo_a.id} />
-        <Marcador partido={p} />
-        <Lado equipo={p.equipo_b} derecha gana={!!p.equipo_b && p.ganador === p.equipo_b.id} />
+        <Lado equipo={p.equipo_b} gana={!!p.equipo_b && p.ganador === p.equipo_b.id} />
+        <Tanteo partido={p} />
       </div>
     </Link>
   )

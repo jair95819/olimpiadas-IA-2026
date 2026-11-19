@@ -13,19 +13,20 @@ register = template.Library()
 @register.simple_tag
 def marcador(partido):
     """Lo que va entre los dos equipos: «vs» si no empezó, «2 - 1», o «W.O.» en un walkover. En vóley en vivo, los puntos del set
-    en juego y, debajo, los sets ganados."""
+    en juego y, debajo, los sets ganados. `a` y `b` son el tanteo de cada equipo (None si no hay: «vs», «W.O.»): la tarjeta de
+    partido apila los equipos y pone cada tanteo en la fila de su equipo."""
     if partido.estado == 'programado':
-        return {'texto': 'vs', 'nota': ''}
+        return {'texto': 'vs', 'nota': '', 'a': None, 'b': None}
     d = partido.detalle
     if dj.es_walkover(d):
-        return {'texto': 'W.O.', 'nota': ''}
+        return {'texto': 'W.O.', 'nota': '', 'a': None, 'b': None}
     if partido.tipo_deporte == 'futbol':
-        return {'texto': f'{d["goles_a"]} - {d["goles_b"]}', 'nota': ''}
+        return {'texto': f'{d["goles_a"]} - {d["goles_b"]}', 'nota': '', 'a': d['goles_a'], 'b': d['goles_b']}
     if partido.estado == 'en_vivo':
         # En juego: lo principal son los puntos del set en que van y lo secundario los sets ganados.
         n, a, b = set_en_juego(d, partido.fase_grupo.tipo)
-        return {'texto': f'{a} - {b}', 'nota': f'Set {n} · Sets {d["sets_a"]} - {d["sets_b"]}'}
-    return {'texto': f'{d["sets_a"]} - {d["sets_b"]}', 'nota': ''}
+        return {'texto': f'{a} - {b}', 'nota': f'Set {n} · Sets {d["sets_a"]} - {d["sets_b"]}', 'a': a, 'b': b}
+    return {'texto': f'{d["sets_a"]} - {d["sets_b"]}', 'nota': '', 'a': d['sets_a'], 'b': d['sets_b']}
 
 
 @register.simple_tag

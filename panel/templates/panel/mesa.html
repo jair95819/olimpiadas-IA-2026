@@ -8,13 +8,32 @@
     <h1>Mesa de Control</h1>
     <p class="subtitulo">Gestión de partidos</p>
     {# Deporte: Todos por defecto. En el celular la fila se desliza y una flecha tenue avisa que hay más opciones. #}
-    <div class="desliza" data-desliza>
-      <button type="button" class="desliza-flecha izq" data-desliza-paso="-1" aria-label="Ver las opciones anteriores" tabindex="-1"></button>
-      <nav class="toggle" aria-label="Deporte">
-        <a href="{% url 'panel:mesa' %}"{% if not elegida %} aria-current="page"{% endif %}>Todos</a>
-        {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
-      </nav>
-      <button type="button" class="desliza-flecha der" data-desliza-paso="1" aria-label="Ver más opciones" tabindex="-1"></button>
+    <div class="filtros-mesa">
+      <div class="desliza" data-desliza>
+        <button type="button" class="desliza-flecha izq" data-desliza-paso="-1" aria-label="Ver las opciones anteriores" tabindex="-1"></button>
+        <nav class="toggle" aria-label="Deporte">
+          <a href="{% url 'panel:mesa' %}"{% if not elegida %} aria-current="page"{% endif %}>Todos</a>
+          {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+        </nav>
+        <button type="button" class="desliza-flecha der" data-desliza-paso="1" aria-label="Ver más opciones" tabindex="-1"></button>
+      </div>
+      {# A la derecha: cancha (la sede de los partidos) y estado. Cada mesa ve solo lo de su cancha. #}
+      <div class="filtros-derecha">
+        {% if opciones_sede|length > 1 %}
+        <details class="filtro-desplegable">
+          <summary class="filtro-pastilla">{{ sede_nombre }}</summary>
+          <nav class="filtro-opciones" aria-label="Cancha">
+            {% for o in opciones_sede %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+          </nav>
+        </details>
+        {% endif %}
+        <details class="filtro-desplegable">
+          <summary class="filtro-pastilla">{{ estado_nombre }}</summary>
+          <nav class="filtro-opciones" aria-label="Estado">
+            {% for o in opciones_estado %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+          </nav>
+        </details>
+      </div>
     </div>
   </div>
   <div class="lamina-cuerpo">
@@ -28,12 +47,14 @@
       {% if en_vivo %}
         {% include "panel/_lista_mesa.html" with titulo="En vivo" id="en-vivo" partidos=en_vivo %}
       {% endif %}
-      {% include "panel/_lista_mesa.html" with titulo="Próximos" nota="Los más cercanos van primero: valida a sus jugadores antes de que empiecen." id="proximos" partidos=proximos vacio="No hay partidos por jugar." %}
+      {% if ver.proximos %}
+        {% include "panel/_lista_mesa.html" with titulo="Próximos" nota="Los más cercanos van primero: valida a sus jugadores antes de que empiecen." id="proximos" partidos=proximos vacio="No hay partidos por jugar." %}
+      {% endif %}
       {% if finalizados %}
         {% include "panel/_lista_mesa.html" with titulo="Finalizados" id="finalizados" partidos=finalizados %}
       {% endif %}
     {% else %}
-      <p class="vacio">Aún no hay partidos{% if elegida %} en esta categoría{% endif %}.</p>
+      <p class="vacio">{% if filtrado %}No hay partidos con estos filtros.{% else %}Aún no hay partidos{% if elegida %} en esta categoría{% endif %}.{% endif %}</p>
     {% endif %}
   </div>
   <p class="lamina-pie">Toca un partido para gestionarlo</p>

@@ -629,3 +629,16 @@ main.contenedor form > .aviso { margin-bottom: 0; }
 .partidos.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.6rem; }
 .partidos.lado-a-lado .partido { margin-bottom: 0; }
 .fases-grupo + .fases-eliminatoria { margin-top: 2rem; }
+
+/* Filtros de la Mesa (cancha y estado): pastillas blancas con flecha, a la derecha de los deportes */
+.filtros-mesa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; margin-top: 0.9rem; }
+.filtros-mesa > .desliza { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.filtros-derecha { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.filtro-desplegable { position: relative; }
+.filtro-pastilla { list-style: none; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1.05rem; border: 2px solid var(--linea); border-radius: 999px; background: var(--superficie); color: var(--bosque-950); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.filtro-pastilla::-webkit-details-marker { display: none; }
+.filtro-pastilla::after { content: ''; width: 0.4rem; height: 0.4rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.filtro-pastilla:hover, .filtro-desplegable[open] > .filtro-pastilla { border-color: var(--bosque-700); }
+.filtro-opciones { position: absolute; z-index: 5; top: calc(100% + 0.4rem); right: 0; display: flex; flex-direction: column; gap: 0.2rem; min-width: 14rem; padding: 0.4rem; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: var(--superficie); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
+.filtro-opcion { display: block; padding: 0.5rem 0.8rem; border-radius: 999px; color: var(--bosque-950); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.filtro-opcion:hover, .filtro-opcion[aria-current='page'] { background: var(--bosque-700); color: var(--lima); }

@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import Group
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -549,12 +550,47 @@ class OtrasPantallasTests(MesaBase):
         self.assertContains(r, 'Finalizados')
         self.assertNotIn(viejo, r.context['proximos'])
 
+    def test_el_estado_muestra_solo_su_lista(self):
+        viejo, nuevo = self.partidos(2, 'finalizado', desde=-48)
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'finalizados'})
+        self.assertContains(r, '<h2 class="seccion-titulo">Finalizados</h2>')
+        self.assertNotContains(r, '<h2 class="seccion-titulo">Próximos</h2>')
+        self.assertEqual(r.context['finalizados'], [nuevo, viejo])
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'proximos'})
+        self.assertNotContains(r, '<h2 class="seccion-titulo">Finalizados</h2>')
+        self.assertContains(r, 'aria-label="Estado"')
+        self.assertContains(r, 'Próximos encuentros')
+
+    def test_el_estado_conserva_el_deporte_y_sin_partidos_avisa(self):
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'en_vivo'})
+        self.assertContains(r, 'No hay partidos con estos filtros.')
+        self.assertEqual(r.context['estado_nombre'], 'En vivo')
+        self.assertEqual(r.context['opciones_estado'][0]['url'], reverse('panel:mesa'))  # «Todos», sin deporte elegido
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'proximos', 'disciplina': self.futbol.id, 'genero': 'masculino'})
+        self.assertIn(f'disciplina={self.futbol.id}', r.context['opciones_estado'][0]['url'])
+
+    def test_la_cancha_muestra_solo_los_partidos_de_esa_sede(self):
+        self.propio.sede = 'Cancha 1'
+        self.propio.save()
+        Partido.objects.filter(pk=self.ajeno.pk).update(sede='Cancha 2')
+        r = self.client.get(reverse('panel:mesa'), {'sede': 'Cancha 1'})
+        self.assertEqual(r.context['sede_nombre'], 'Cancha 1')
+        partidos = [p for lista in (r.context['en_vivo'], r.context['proximos'], r.context['finalizados']) for p in lista]
+        self.assertIn(self.propio, partidos)
+        self.assertNotIn(self.ajeno, partidos)
+        self.assertEqual([o['nombre'] for o in r.context['opciones_sede']], ['Todas las canchas', 'Cancha 1', 'Cancha 2'])
+
+    def test_sin_canchas_no_sale_el_desplegable_de_cancha(self):
+        Partido.objects.update(sede='')
+        r = self.client.get(reverse('panel:mesa'))
+        self.assertNotContains(r, 'aria-label="Cancha"')
+
     def test_sin_partidos_en_vivo_ni_finalizados_no_salen_esas_listas(self):
         r = self.client.get(reverse('panel:mesa'))
         self.assertNotContains(r, 'id="mas-')
-        self.assertNotContains(r, '>En vivo<')
-        self.assertNotContains(r, 'Finalizados')
-        self.assertContains(r, 'Próximos')
+        self.assertNotContains(r, '<h2 class="seccion-titulo">En vivo</h2>')
+        self.assertNotContains(r, '<h2 class="seccion-titulo">Finalizados</h2>')
+        self.assertContains(r, '<h2 class="seccion-titulo">Próximos</h2>')
 
     def test_las_pestanas_del_partido_van_en_una_fila_que_se_desliza(self):
         for nombre in ('partido', 'alineacion', 'validacion', 'marcador'):
@@ -840,3 +876,9 @@ class RelojPantallaTests(MesaBase):
         self.hacer('iniciar')
         d = self.client.get(reverse('partido-detail', args=[self.propio.pk])).json()['detalle']
         self.assertEqual(set(d['reloj']), {'inicio_1t', 'fin_1t', 'inicio_2t', 'fin', 'adicional_1t', 'adicional_2t'})
+
+
+class RaizTests(TestCase):
+    def test_la_raiz_lleva_al_login_del_panel(self):
+        r = self.client.get('/')
+        self.assertRedirects(r, reverse('panel:entrar'), fetch_redirect_response=False)

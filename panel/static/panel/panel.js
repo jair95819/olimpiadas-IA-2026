@@ -480,3 +480,14 @@
     }
   }, 2000)
 })()
+
+// Desplegable de estado de la Mesa: se cierra al tocar fuera o con Escape (al elegir una opción la página se recarga sola)
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('details.filtro-desplegable[open]').forEach((d) => {
+    if (!d.contains(e.target)) d.removeAttribute('open')
+  })
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  document.querySelectorAll('details.filtro-desplegable[open]').forEach((d) => d.removeAttribute('open'))
+})

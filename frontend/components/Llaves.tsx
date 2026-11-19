@@ -101,6 +101,7 @@ export function Llaves({ llaves, titulo, href, hrefGrupos }: { llaves: DatosLlav
             {llaves.campeon && <span className="campeon-nombre"><NombrePais pais={llaves.campeon.pais} /></span>}
           </div>
           <div className="llaves-final"><CruceCard cruce={llaves.final} final /></div>
+          {llaves.tercero && <div className="llaves-tercero"><CruceCard cruce={llaves.tercero} /></div>}
           {conSemis && <div className="llaves-linea llaves-linea-der" aria-hidden="true" />}
           {conSemis && <div className="llaves-semi llaves-der"><CruceCard cruce={derecha} /></div>}
           <img className="llaves-copa" src="/brand/trofeo.webp" alt="" width={360} height={633} />

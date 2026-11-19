@@ -7,14 +7,16 @@ import { Lado } from './Lado'
 import { Marcador } from './Marcador'
 import { RelojPartido } from './RelojPartido'
 import { relojEnVivo } from '@/lib/reloj'
+import { esFinal } from '@/lib/llaves'
 
 // La línea pequeña de arriba (`partido-meta`) dice fase, día y hora, y la sede si ya se sabe.
 // `conDeporte` pone arriba la etiqueta «Fútbol masculino» (la portada mezcla deportes; en una categoría ya se sabe).
 export function PartidoCard({ partido: p, conDeporte }: { partido: Partido; conDeporte?: boolean }) {
   const { deporte, genero } = p.fase_grupo
   const reloj = relojEnVivo(p)
+  const final = esFinal(p.fase_grupo)
   return (
-    <Link href={`/partido/${p.id}`} className="partido">
+    <Link href={`/partido/${p.id}`} className={`partido${final ? ' es-final' : ''}`}>
       {conDeporte && (
         <span className="partido-deporte">
           <IconoDeporte deporte={deporte} />
@@ -32,6 +34,7 @@ export function PartidoCard({ partido: p, conDeporte }: { partido: Partido; conD
           </span>
         )}
         {p.estado === 'finalizado' && <span className="estado">Finalizado</span>}
+        {final && <span className="distintivo-final">Final</span>}
       </div>
       <div className="partido-equipos">
         <Lado equipo={p.equipo_a} gana={!!p.equipo_a && p.ganador === p.equipo_a.id} />

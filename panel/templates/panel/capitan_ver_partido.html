@@ -1,0 +1,39 @@
+{% extends "panel/base.html" %}
+{% load panel_extras %}
+{% block titulo %}{{ partido }}{% endblock %}
+
+{% block contenido %}
+{% with p=partido %}
+{% marcador p as m %}
+<a class="volver" href="{% url 'panel:competicion' %}?disciplina={{ p.fase_grupo.disciplina_id }}&amp;genero={{ p.fase_grupo.genero }}&amp;vista=partidos">← Competición</a>
+
+{% include "panel/_etiquetas_partido.html" with partido=p %}
+
+{# El mismo marcador del Livescore; solo lectura, para ver cómo le fue a cualquiera de los equipos #}
+<div class="panel{% if p.fase_grupo|es_final %} panel-final{% endif %}">
+  <p class="partido-sede{% if not p.sede %} sin-sede{% endif %}">{% include "panel/_icono_sede.html" with tam=18 %} {{ p.sede|default:"Sede por definir" }}</p>
+  {% include "panel/_reloj.html" %}
+  <div class="partido-equipos">
+    {% include "panel/_lado.html" with equipo=p.equipo_a ganador=p.ganador_id %}
+    <div class="marcador">{{ m.texto }}{% if m.nota %}<small>{{ m.nota }}</small>{% endif %}</div>
+    {% include "panel/_lado.html" with equipo=p.equipo_b ganador=p.ganador_id derecha=True %}
+  </div>
+</div>
+
+{% if mio %}
+  <p class="cta"><a class="boton" href="{% url 'panel:capitan_partido' p.pk %}">Ir a mi alineación de este partido</a></p>
+{% endif %}
+
+{% if p.estado == 'programado' %}
+  <p class="vacio">Todavía no empieza: aquí aparecen las alineaciones y los sucesos cuando se juegue.</p>
+{% endif %}
+
+{% if tabla_sets %}
+  {% include "panel/_puntos_por_set.html" %}
+{% endif %}
+
+{% if lados and p.estado != 'programado' %}
+  {% include "panel/_detalle_partido.html" with solo_lectura=True %}
+{% endif %}
+{% endwith %}
+{% endblock %}

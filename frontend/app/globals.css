@@ -509,3 +509,8 @@ a.cruce:hover { border-color: var(--lima); }
 .panel.panel-final .partido-sede { color: var(--oro-claro); }
 .panel.panel-final .gana .nombre { color: var(--oro); }
 .panel.panel-final .reloj-partido { color: var(--oro-claro); }
+
+/* Partidos de una categoría: los de grupos lado a lado; semifinal, tercer puesto y final apiladas abajo, con aire entre bloques */
+.fases-grupo, .fases-eliminatoria { display: flex; flex-direction: column; gap: 1.25rem; }
+.fases-grupo + .fases-eliminatoria { margin-top: 2rem; }
+.partidos.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.6rem; }

@@ -37,10 +37,12 @@ export const esSemifinal = (f: Fase) => f.tipo === 'eliminatoria' && /semi/i.tes
 export const esFinal = (f: Fase) => f.tipo === 'eliminatoria' && /final/i.test(f.nombre) && !/semi/i.test(f.nombre)
 export const esTercero = (f: Fase) => f.tipo === 'eliminatoria' && /tercer/i.test(f.nombre)
 
-/** Orden de las fases de una categoría: grupos, semifinal, final, lo demás. */
+/** Orden de las fases de una categoría: grupos, semifinal, tercer puesto, final, lo demás. */
 export function ordenFase(f: Fase) {
   if (f.tipo === 'grupo') return 0
-  return esSemifinal(f) ? 1 : esFinal(f) ? 2 : 3
+  if (esSemifinal(f)) return 1
+  if (esTercero(f)) return 2
+  return esFinal(f) ? 3 : 4
 }
 
 const antes = (a: Partido, b: Partido) => a.fecha_hora.localeCompare(b.fecha_hora) || a.id - b.id

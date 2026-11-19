@@ -219,7 +219,18 @@ COLUMNAS = {
         ('ds', 'DS', False), ('pf', 'PF', True), ('pc', 'PC', True), ('dp', 'DP', False),
     ],
 }
-VISTAS = [('partidos', 'Partidos'), ('tablas', 'Tablas'), ('eliminatoria', 'Eliminatoria')]
+VISTAS = [('partidos', 'Partidos'), ('tablas', 'Fase de Grupos'), ('eliminatoria', 'Eliminatoria')]
+
+
+@rol_requerido(roles.CAPITAN)
+def partido_competicion(request, pk):
+    """El detalle de cualquier partido de la competición, solo lectura: para ver cómo le fue a los rivales."""
+    p = get_object_or_404(PARTIDOS, pk=pk)
+    mio = Equipo.objects.filter(capitanes__usuario=request.user).filter(Q(partidos_como_a=p) | Q(partidos_como_b=p)).first()
+    contexto = {'partido': p, 'mio': mio, 'solo_lectura': True, 'lados': [], 'tabla_sets': []}
+    if p.tiene_equipos:
+        contexto.update(contexto_gestion(p))
+    return render(request, 'panel/capitan_ver_partido.html', contexto)
 
 
 @rol_requerido(roles.CAPITAN)

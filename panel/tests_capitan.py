@@ -441,6 +441,47 @@ class CompeticionTests(CapitanBase):
         self.client.force_login(self.mesa)
         self.assertEqual(self.client.get(reverse('panel:competicion')).status_code, 403)
 
+    def test_el_capitan_ve_el_detalle_de_un_partido_rival(self):
+        r = self.client.get(reverse('panel:competicion_partido', args=[self.ajeno.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'Ir a mi alineación')  # no es su partido: no hay botón a su alineación
+        self.assertNotContains(r, reverse('panel:capitan_partido', args=[self.ajeno.pk]))
+        self.assertContains(r, 'País 2')
+        self.assertContains(r, 'País 3')
+
+    def test_el_detalle_de_su_partido_lleva_a_su_alineacion(self):
+        r = self.client.get(reverse('panel:competicion_partido', args=[self.propio.pk]))
+        self.assertContains(r, reverse('panel:capitan_partido', args=[self.propio.pk]))
+
+    def test_la_lista_de_partidos_enlaza_a_todos_los_detalles(self):
+        r = self.client.get(reverse('panel:competicion'))
+        self.assertContains(r, reverse('panel:competicion_partido', args=[self.ajeno.pk]))
+        self.assertContains(r, reverse('panel:competicion_partido', args=[self.propio.pk]))
+
+    def test_la_final_se_marca_en_la_lista_y_en_su_detalle(self):
+        r = self.client.get(reverse('panel:competicion'))
+        self.assertContains(r, 'es-final')
+        self.assertContains(r, 'distintivo-final')
+        final = self.final.partidos.first()
+        r = self.client.get(reverse('panel:competicion_partido', args=[final.pk]))
+        self.assertContains(r, 'panel-final')
+
+    def test_el_orden_de_las_fases_grupos_semifinal_tercero_final(self):
+        semi = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Semifinal', tipo='eliminatoria')
+        tercero = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Tercer puesto', tipo='eliminatoria')
+        for fase in (tercero, semi):
+            Partido.objects.create(fase_grupo=fase, fecha_hora=timezone.now() + timezone.timedelta(days=2))
+        r = self.client.get(reverse('panel:competicion'))
+        self.assertEqual([s['fase'].nombre for s in r.context['secciones']], ['Grupo A', 'Semifinal', 'Tercer puesto', 'Final'])
+        self.assertContains(r, 'fases-eliminatoria')
+
+    def test_el_detalle_de_rival_solo_para_capitanes(self):
+        self.client.force_login(self.mesa)
+        self.assertEqual(self.client.get(reverse('panel:competicion_partido', args=[self.ajeno.pk])).status_code, 403)
+
+    def test_partido_inexistente_es_404(self):
+        self.assertEqual(self.client.get(reverse('panel:competicion_partido', args=[999999])).status_code, 404)
+
     def test_la_barra_del_capitan(self):
         r = self.client.get(reverse('panel:competicion'))
         self.assertContains(r, 'Mi equipo')

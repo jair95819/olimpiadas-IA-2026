@@ -16,10 +16,21 @@ export default async function Partidos({ params }: { params: Promise<{ disciplin
     .filter((s) => s.partidos.length)
 
   if (!secciones.length) return <p className="vacio">Aún no hay partidos en esta categoría.</p>
+  // Grupos: sus partidos lado a lado. Semifinal, tercer puesto y final: apiladas abajo, en ese orden.
+  const grupos = secciones.filter((s) => s.fase.tipo === 'grupo')
+  const eliminatoria = secciones.filter((s) => s.fase.tipo !== 'grupo')
   return (
     <>
-      <div className="grupos">
-        {secciones.map(({ fase, partidos }) => (
+      <div className="fases-grupo">
+        {grupos.map(({ fase, partidos }) => (
+          <section key={fase.id} className="grupo">
+            <h2>{fase.nombre}</h2>
+            <div className="partidos lado-a-lado">{partidos.map((p) => <PartidoCard key={p.id} partido={p} />)}</div>
+          </section>
+        ))}
+      </div>
+      <div className="fases-eliminatoria">
+        {eliminatoria.map(({ fase, partidos }) => (
           <section key={fase.id} className="grupo">
             <h2>{fase.nombre}</h2>
             <div className="partidos">{partidos.map((p) => <PartidoCard key={p.id} partido={p} />)}</div>

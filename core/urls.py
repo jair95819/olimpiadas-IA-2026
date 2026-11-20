@@ -18,8 +18,11 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from .views import salud
+
 urlpatterns = [
     path('', RedirectView.as_view(pattern_name='panel:entrar', permanent=False)),
+    path('healthz/', salud, name='salud'),
     path('admin/', admin.site.urls),
     path('panel/', include('panel.urls')),
     path('api/livescore/', include('livescore.urls')),

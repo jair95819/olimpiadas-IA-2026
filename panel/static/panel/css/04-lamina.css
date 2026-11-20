@@ -7,7 +7,7 @@
 .lamina-cabecera .subtitulo { margin: 0.25rem 0 0; font-weight: 700; color: var(--tinta-suave); }
 .lamina-cabecera .logo { display: block; height: 64px; width: auto; margin: 0 auto 0.5rem; }
 @media (min-width: 700px) { .lamina-cabecera .volver { position: absolute; top: 1.1rem; left: 1.1rem; margin: 0; } }
-.lamina::before, .lamina::after { content: ''; position: absolute; top: 90px; bottom: 0; width: 110px; background: url('../brand/patron-lamina.svg') 0 0 / 110px auto repeat-y; opacity: 0.9; pointer-events: none; }
+.lamina::before, .lamina::after { content: ''; position: absolute; top: 90px; bottom: 0; width: 110px; background: url('../../brand/patron-lamina.svg') 0 0 / 110px auto repeat-y; opacity: 0.9; pointer-events: none; }
 .lamina::before { left: 0; }
 .lamina::after { right: 0; transform: scaleX(-1); }
 .lamina.angosta::before, .lamina.angosta::after { display: none; }

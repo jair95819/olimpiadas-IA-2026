@@ -1,7 +1,9 @@
 """Estilos y scripts del panel, tokens de identidad, cajón del celular y plantillas."""
 
+import posixpath
 import re
 
+from django.contrib.staticfiles import finders
 from django.test import TestCase
 from django.urls import reverse
 
@@ -44,6 +46,25 @@ class EstaticosDelPanelTests(TestCase):
     def test_ya_no_existen_los_archivos_monoliticos(self):
         self.assertFalse((RAIZ / 'panel/static/panel/panel.css').exists())
         self.assertFalse((RAIZ / 'panel/static/panel/panel.js').exists())
+
+
+class RutasDeLosEstilosTests(TestCase):
+    """Cada `url(...)` de un CSS del panel apunta a un archivo que existe: si no, `collectstatic` falla en producción y la imagen no carga en desarrollo."""
+
+    def test_los_url_de_los_estilos_existen(self):
+        estaticos = RAIZ / 'panel/static'
+        revisados = 0
+        for css in sorted(estaticos.rglob('*.css')):
+            ruta_estatica = css.relative_to(estaticos).as_posix()  # p. ej. panel/css/04-lamina.css
+            if '/vendor/' in ruta_estatica:
+                continue
+            for destino in re.findall(r"url\(\s*['\"]?([^)'\"#?\s]+)", css.read_text()):
+                if destino.startswith(('data:', 'http', '/')):
+                    continue
+                resuelta = posixpath.normpath(posixpath.join(posixpath.dirname(ruta_estatica), destino))
+                self.assertIsNotNone(finders.find(resuelta), f'{ruta_estatica}: url({destino}) apunta a {resuelta}, que no existe')
+                revisados += 1
+        self.assertGreater(revisados, 3)  # las fuentes y los fondos
 
 
 class IdentidadTests(TestCase):

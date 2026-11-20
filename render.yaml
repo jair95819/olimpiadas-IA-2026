@@ -1,0 +1,39 @@
+# Blueprint de Render: el servicio web (Django) y su Postgres, ambos en el plan gratis. Pasos en DESPLIEGUE.md.
+# Las variables con `sync: false` se piden al crear el Blueprint y se escriben en el panel de Render (no viven en el repo).
+databases:
+  - name: olimpiadas-db
+    plan: free            # 1 GB, caduca a los 30 días de crearla y no tiene backups: ver DESPLIEGUE.md
+    region: ohio
+    postgresMajorVersion: "17"
+    databaseName: olimpiadas_ia
+    user: olimpiadas
+
+services:
+  - type: web
+    name: olimpiadas-api
+    runtime: python
+    plan: free            # duerme tras 15 min sin tráfico: un ping a /healthz/ cada 5 min lo mantiene despierto
+    region: ohio
+    autoDeployTrigger: commit
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --no-input
+    # El plan gratis no tiene preDeployCommand ni terminal: migraciones, Administrador y seed (solo si la base está vacía) corren al arrancar.
+    startCommand: python manage.py migrate --no-input && python manage.py asegurar_admin && python manage.py cargar_seed && gunicorn core.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: olimpiadas-db
+          property: connectionString
+      - key: ADMIN_USERNAME       # el usuario del Administrador (se crea solo la primera vez)
+        sync: false
+      - key: ADMIN_PASSWORD       # su contraseña: escríbela en el panel de Render, nunca en el repo
+        sync: false
+      - key: LIVESCORE_URL        # la dirección del Livescore en Vercel, sin « / » al final
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS # la misma dirección del Livescore
+        sync: false

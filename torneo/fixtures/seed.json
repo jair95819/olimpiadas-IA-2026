@@ -1,0 +1,771 @@
+[
+{
+  "model": "torneo.pais",
+  "pk": 1,
+  "fields": {
+    "nombre": "Portugal",
+    "bandera": "banderas/portugal.webp",
+    "abreviatura": "POR"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 2,
+  "fields": {
+    "nombre": "Inglaterra",
+    "bandera": "banderas/inglaterra.webp",
+    "abreviatura": "ENG"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 3,
+  "fields": {
+    "nombre": "Brasil",
+    "bandera": "banderas/brasil.webp",
+    "abreviatura": "BRA"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 4,
+  "fields": {
+    "nombre": "Francia",
+    "bandera": "banderas/francia.webp",
+    "abreviatura": "FRA"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 5,
+  "fields": {
+    "nombre": "Japón",
+    "bandera": "banderas/japon.webp",
+    "abreviatura": "JPN"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 6,
+  "fields": {
+    "nombre": "España",
+    "bandera": "banderas/espana.webp",
+    "abreviatura": "ESP"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 7,
+  "fields": {
+    "nombre": "México",
+    "bandera": "banderas/mexico.webp",
+    "abreviatura": "MEX"
+  }
+},
+{
+  "model": "torneo.pais",
+  "pk": 8,
+  "fields": {
+    "nombre": "Bélgica",
+    "bandera": "banderas/belgica.webp",
+    "abreviatura": "BEL"
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 1,
+  "fields": {
+    "nombre": "1° y 2° Ciclo",
+    "numero_orden": 1
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 2,
+  "fields": {
+    "nombre": "4° Ciclo",
+    "numero_orden": 2
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 3,
+  "fields": {
+    "nombre": "6° Ciclo",
+    "numero_orden": 3
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 4,
+  "fields": {
+    "nombre": "7° Ciclo",
+    "numero_orden": 4
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 5,
+  "fields": {
+    "nombre": "8° Ciclo",
+    "numero_orden": 5
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 6,
+  "fields": {
+    "nombre": "9° Ciclo",
+    "numero_orden": 6
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 7,
+  "fields": {
+    "nombre": "10° Ciclo",
+    "numero_orden": 7
+  }
+},
+{
+  "model": "torneo.ciclo",
+  "pk": 8,
+  "fields": {
+    "nombre": "Docentes",
+    "numero_orden": 8
+  }
+},
+{
+  "model": "torneo.disciplina",
+  "pk": 2,
+  "fields": {
+    "nombre": "Fútbol",
+    "tipo": "futbol"
+  }
+},
+{
+  "model": "torneo.disciplina",
+  "pk": 4,
+  "fields": {
+    "nombre": "Vóley",
+    "tipo": "voley"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 1,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "nombre": "Grupo A",
+    "tipo": "grupo"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 2,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "nombre": "Grupo B",
+    "tipo": "grupo"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 3,
+  "fields": {
+    "disciplina": 2,
+    "genero": "femenino",
+    "nombre": "Final",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 4,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "nombre": "Semifinal",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 5,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "nombre": "Grupo A",
+    "tipo": "grupo"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 6,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "nombre": "Semifinal",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 7,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "nombre": "Final",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 8,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "nombre": "Final",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.fasegrupo",
+  "pk": 9,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "nombre": "Tercer Puesto",
+    "tipo": "eliminatoria"
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 1,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 1,
+    "ciclo": 1
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 2,
+  "fields": {
+    "disciplina": 2,
+    "genero": "femenino",
+    "pais": 1,
+    "ciclo": 1
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 3,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 2,
+    "ciclo": 2
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 4,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 3,
+    "ciclo": 3
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 5,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 4,
+    "ciclo": 4
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 6,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 5,
+    "ciclo": 5
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 7,
+  "fields": {
+    "disciplina": 2,
+    "genero": "femenino",
+    "pais": 5,
+    "ciclo": 5
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 8,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 8,
+    "ciclo": 6
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 9,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 6,
+    "ciclo": 7
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 10,
+  "fields": {
+    "disciplina": 2,
+    "genero": "masculino",
+    "pais": 7,
+    "ciclo": 8
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 11,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 1,
+    "ciclo": 1
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 12,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 2,
+    "ciclo": 2
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 13,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 3,
+    "ciclo": 3
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 14,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 8,
+    "ciclo": 6
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 15,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 6,
+    "ciclo": 7
+  }
+},
+{
+  "model": "torneo.equipo",
+  "pk": 16,
+  "fields": {
+    "disciplina": 4,
+    "genero": "mixto",
+    "pais": 7,
+    "ciclo": 8
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 1,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 9,
+    "equipo_b": 8,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:00:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 2,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 6,
+    "equipo_b": 3,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:00:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 3,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 10,
+    "equipo_b": 4,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:00:00Z",
+    "sede": "Cancha 3",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 4,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 9,
+    "equipo_b": 3,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:30:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 5,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 8,
+    "equipo_b": 6,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:30:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 6,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 5,
+    "equipo_b": 1,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T18:30:00Z",
+    "sede": "Cancha 3",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 7,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 9,
+    "equipo_b": 6,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:00:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 8,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 10,
+    "equipo_b": 5,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:00:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 9,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 4,
+    "equipo_b": 1,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:00:00Z",
+    "sede": "Cancha 3",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 10,
+  "fields": {
+    "fase_grupo": 1,
+    "equipo_a": 8,
+    "equipo_b": 3,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:30:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 11,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 10,
+    "equipo_b": 1,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:30:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 12,
+  "fields": {
+    "fase_grupo": 2,
+    "equipo_a": 4,
+    "equipo_b": 5,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T19:30:00Z",
+    "sede": "Cancha 3",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 13,
+  "fields": {
+    "fase_grupo": 4,
+    "equipo_a": null,
+    "equipo_b": null,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:00:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 14,
+  "fields": {
+    "fase_grupo": 4,
+    "equipo_a": null,
+    "equipo_b": null,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:00:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 15,
+  "fields": {
+    "fase_grupo": 3,
+    "equipo_a": 2,
+    "equipo_b": 7,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:00:00Z",
+    "sede": "Cancha 3",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 16,
+  "fields": {
+    "fase_grupo": 8,
+    "equipo_a": null,
+    "equipo_b": null,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:30:00Z",
+    "sede": "Cancha 1",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 17,
+  "fields": {
+    "fase_grupo": 5,
+    "equipo_a": 14,
+    "equipo_b": 16,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:30:00Z",
+    "sede": "",
+    "estado": "programado",
+    "detalle": {
+      "sets_a": 0,
+      "sets_b": 0,
+      "parciales": [],
+      "set_actual": 1,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 18,
+  "fields": {
+    "fase_grupo": 5,
+    "equipo_a": 15,
+    "equipo_b": 12,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:30:00Z",
+    "sede": "",
+    "estado": "programado",
+    "detalle": {
+      "sets_a": 0,
+      "sets_b": 0,
+      "parciales": [],
+      "set_actual": 1,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 19,
+  "fields": {
+    "fase_grupo": 5,
+    "equipo_a": 13,
+    "equipo_b": 11,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:30:00Z",
+    "sede": "",
+    "estado": "programado",
+    "detalle": {
+      "sets_a": 0,
+      "sets_b": 0,
+      "parciales": [],
+      "set_actual": 1,
+      "incidencias": []
+    }
+  }
+},
+{
+  "model": "torneo.partido",
+  "pk": 20,
+  "fields": {
+    "fase_grupo": 9,
+    "equipo_a": null,
+    "equipo_b": null,
+    "ganador": null,
+    "fecha_hora": "2026-11-21T20:30:00Z",
+    "sede": "Cancha 2",
+    "estado": "programado",
+    "detalle": {
+      "goles_a": 0,
+      "goles_b": 0,
+      "incidencias": []
+    }
+  }
+}
+]
+

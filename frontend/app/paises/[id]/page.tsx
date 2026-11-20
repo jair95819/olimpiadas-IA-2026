@@ -12,6 +12,7 @@ import { api, type EquipoDetalle, type FilaFutbol, type FilaVoley } from '@/lib/
 import { clasifican } from '@/lib/competicion/clasifican'
 import { GENERO } from '@/lib/comun/formato'
 import { rachaDe } from '@/lib/partido/forma'
+import { Bandera } from '@/components/paises/Bandera'
 
 // Un país con un bloque por cada deporte en que juega; se ve uno a la vez y el deporte se elige en una lista (o, en el celular, en un desplegable).
 // Cada bloque tiene pestañas que cambian ahí mismo:
@@ -36,7 +37,7 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
     <div className="lamina">
       <header className="lamina-cabecera">
         <Link href="/paises" className="volver">← Todos los países</Link>
-        {pais.bandera_url && <img className="bandera" src={pais.bandera_url} alt="" />}
+        <Bandera pais={pais} className="bandera" />
         <h1>{pais.nombre}</h1>
         <p className="ciclo">{ciclo.nombre}</p>
       </header>

@@ -3,6 +3,7 @@ import type { Equipo, Partido } from '@/lib/api'
 import type { Casilla, Cruce, Llaves as DatosLlaves } from '@/lib/competicion/llaves'
 import { Estado, puntosDe } from './comun'
 import type { FaseDeLlaves } from './LlavesPorFase'
+import { Bandera } from '@/components/paises/Bandera'
 
 // --- El celular: una fase a la vez, con los colores del evento (la final, dorada) ---------------------------------
 
@@ -17,7 +18,7 @@ function LadoMovil({ casilla, partido }: { casilla: Casilla; partido: Partido | 
   }
   return (
     <div className={`llave-eq${gana ? ' gana' : ''}${pierde ? ' perdio' : ''}`}>
-      {equipo.pais.bandera_url ? <img src={equipo.pais.bandera_url} alt="" /> : <span className="llave-sin-bandera" aria-hidden="true" />}
+      {equipo.pais.bandera ? <Bandera pais={equipo.pais} /> : <span className="llave-sin-bandera" aria-hidden="true" />}
       <abbr className="codigo" title={equipo.pais.nombre}>{equipo.pais.abreviatura || equipo.pais.nombre}</abbr>
       {puntos !== null && <b className="tanteo">{puntos}</b>}
     </div>

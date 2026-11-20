@@ -211,3 +211,14 @@ class ApiEstadisticasTests(TestCase):
         self.assertEqual(self.client.get('/api/livescore/estadisticas/?disciplina=abc').status_code, 404)
         self.assertEqual(self.client.post('/api/livescore/estadisticas/').status_code, 405)
 
+
+
+class ApiBanderasTests(TestCase):
+    def test_el_pais_trae_el_archivo_de_su_bandera_y_ningun_enlace_externo(self):
+        futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        e = equipo(futbol, 1)
+        e.pais.bandera = 'banderas/portugal.webp'
+        e.pais.save()
+        pais = self.client.get('/api/livescore/equipos/').json()[0]['pais']
+        self.assertEqual(pais['bandera'], 'banderas/portugal.webp')
+        self.assertNotIn('bandera_url', pais)

@@ -189,10 +189,10 @@ class CompeticionTests(CapitanBase):
     def test_las_llaves_muestran_bandera_o_abreviatura_y_el_tanteo(self):
         self.semifinales()
         self.a.pais.abreviatura = 'abc'
-        self.a.pais.bandera_url = 'https://ejemplo.test/a.png'
+        self.a.pais.bandera = 'banderas/portugal.webp'
         self.a.pais.save()
         html = self.llave().content.decode()
-        self.assertIn('<img src="https://ejemplo.test/a.png" alt="">', html)
+        self.assertIn('<img src="/static/banderas/portugal.webp" alt="">', html)
         self.assertIn('<abbr class="codigo" title="País 1">ABC</abbr>', html)
         self.assertIn('<abbr class="codigo" title="País 3">País 3</abbr>', html)  # sin abreviatura: el nombre
 

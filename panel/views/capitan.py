@@ -1,5 +1,5 @@
-"""Pantallas del capitán: su equipo, la alineación y los cambios de cada partido, habilitar o inhabilitar jugadores,
-y la competición (solo lectura). Un capitán solo toca lo de sus equipos: cualquier otra cosa es un 404."""
+"""Pantallas del capitán: su equipo, la alineación y los cambios de cada partido, y habilitar o inhabilitar jugadores. Un capitán solo toca lo de sus
+equipos: cualquier otra cosa es un 404."""
 
 from collections import Counter
 
@@ -9,7 +9,6 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from torneo import gestion
@@ -17,11 +16,12 @@ from torneo.alineacion import AlineacionForm
 from torneo.estadisticas import resumen_de_plantel
 from torneo.models import Alineacion, CambioEnviado, Equipo, Jugador, Partido, VerificacionAlineacion
 
-from . import roles
-from .competicion import contexto_competicion
-from .presentacion import contexto_gestion
-from .roles import rol_requerido
-from .views import PARTIDOS
+from .. import roles
+from ..consultas import PARTIDOS
+from ..destinos import siguiente
+from ..presentacion import contexto_gestion
+from ..roles import rol_requerido
+
 
 TEXTO_ESTADO = {
     'verificada': 'Alineación validada',
@@ -33,7 +33,7 @@ TEXTO_ESTADO = {
 TODOS = 'todos'  # `?equipo=todos`: Mi equipo con los partidos de todos sus equipos
 
 
-def _equipos(request):
+def equipos_del_capitan(request):
     return list(
         Equipo.objects.filter(capitanes__usuario=request.user).select_related('pais', 'ciclo', 'disciplina').order_by('disciplina__nombre', 'genero')
     )
@@ -64,13 +64,6 @@ def _equipo_en(request, partido):
     return equipo
 
 
-def _siguiente(request, defecto):
-    siguiente = request.POST.get('next', '')
-    if siguiente and url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
-        return siguiente
-    return defecto
-
-
 # --- Mi equipo, Jugadores y Resultados -------------------------------------
 
 def _equipo_elegido(request, equipos):
@@ -87,7 +80,7 @@ def _equipo_elegido(request, equipos):
 
 def _pagina(request, plantilla, extra=None):
     """Una página de las del menú del capitán: la cabecera con su equipo (y las pestañas si capitanea varios) y lo suyo."""
-    equipos = _equipos(request)
+    equipos = equipos_del_capitan(request)
     equipo = _equipo_elegido(request, equipos)
     contexto = {'equipos': equipos, 'equipo': equipo}
     if equipo and extra:
@@ -123,7 +116,7 @@ def _resumen_de(equipos):
 def inicio(request):
     """Mi equipo: solo lo que urge, el próximo partido (con el estado de su alineación) y los que vienen. Con varios equipos,
     la pestaña «Todos los deportes» (`?equipo=todos`, que se recuerda como el equipo elegido) junta los de todos."""
-    equipos = _equipos(request)
+    equipos = equipos_del_capitan(request)
     equipo = _equipo_elegido(request, equipos)
     varios = len(equipos) > 1
     if varios and request.GET.get('equipo') == TODOS:
@@ -166,14 +159,14 @@ def jugador_estado(request, pk):
     jugador = get_object_or_404(Jugador.objects.filter(equipo__capitanes__usuario=request.user), pk=pk)
     if jugador.inhabilitado_por_mesa:
         messages.error(request, f'{jugador.nombre}: {jugador.inhabilitacion}. Solo la Mesa puede retirar la inhabilitación.')
-        return redirect(_siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
+        return redirect(siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
     jugador.habilitado = request.POST.get('habilitado') == '1'
     jugador.save(update_fields=['habilitado'])
     messages.success(
         request, f'{jugador.nombre} está habilitado de nuevo.' if jugador.habilitado
         else f'{jugador.nombre} quedó inhabilitado: no se puede convocar a una alineación nueva.',
     )
-    return redirect(_siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
+    return redirect(siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
 
 
 # --- Un partido: alineación y cambios -------------------------------------
@@ -238,27 +231,3 @@ def cambio(request, pk):
     else:
         messages.success(request, 'Cambio enviado: la Mesa de Control lo registrará en el partido.')
     return redirect(destino)
-
-
-# --- La competición (solo lectura) ----------------------------------------
-
-@rol_requerido(roles.CAPITAN)
-def partido_competicion(request, pk):
-    """El detalle de cualquier partido de la competición, solo lectura: para ver cómo le fue a los rivales."""
-    p = get_object_or_404(PARTIDOS, pk=pk)
-    mio = Equipo.objects.filter(capitanes__usuario=request.user).filter(Q(partidos_como_a=p) | Q(partidos_como_b=p)).first()
-    contexto = {'partido': p, 'mio': mio, 'solo_lectura': True, 'lados': [], 'tabla_sets': []}
-    if p.tiene_equipos:
-        contexto.update(contexto_gestion(p))
-    return render(request, 'panel/capitan_ver_partido.html', contexto)
-
-
-@rol_requerido(roles.CAPITAN)
-def competicion(request):
-    """Partidos, fase de grupos y eliminatoria de cada categoría; se abre la de su equipo y se resaltan los suyos."""
-    equipos = _equipos(request)
-    contexto = contexto_competicion(
-        request, 'panel:competicion_partido',
-        suyas={(e.disciplina_id, e.genero) for e in equipos}, mias={e.id for e in equipos},
-    )
-    return render(request, 'panel/competicion.html', contexto)

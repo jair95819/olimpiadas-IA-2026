@@ -1,17 +1,15 @@
-"""La competición (solo lectura): partidos, fase de grupos y eliminatoria de cada categoría. La comparten el capitán (se abre la categoría de su
-equipo y se resaltan los suyos; cada partido lleva a su detalle de solo lectura) y la Mesa de Control (ve todo; cada partido lleva a su gestión)."""
+"""El armado de la Competición (solo lectura): partidos, fase de grupos, eliminatoria y estadísticas de cada categoría. Lo comparten el capitán (se abre la
+categoría de su equipo y se resaltan los suyos; cada partido lleva a su detalle de solo lectura) y la Mesa de Control (ve todo; cada partido lleva a su
+gestión). Las pantallas están en `panel/views/competicion.py`."""
 
 from django.conf import settings
-from django.shortcuts import render
 
 from torneo.estadisticas import estadisticas
 from torneo.models import FaseGrupo
 from torneo.posiciones import posiciones
 
-from . import roles
+from .consultas import PARTIDOS, categorias, orden_fase
 from .llaves import construir_llave
-from .roles import rol_requerido
-from .views import PARTIDOS, categorias, orden_fase
 
 # (clave, título, secundaria): en el celular las secundarias se ocultan (la diferencia ya resume goles, sets y puntos), como en el Livescore.
 COLUMNAS = {
@@ -107,9 +105,3 @@ def contexto_competicion(request, ruta_partido, suyas=frozenset(), mias=frozense
         if settings.LIVESCORE_URL:
             contexto['url_llaves'] = f'{settings.LIVESCORE_URL}/eliminatoria/{elegida["disciplina"]}/{elegida["genero"]}'
     return contexto
-
-
-@rol_requerido(roles.MESA)
-def competicion_mesa(request):
-    """Cómo va el evento, para la Mesa de Control: toda la competición, y cada partido lleva a su gestión."""
-    return render(request, 'panel/competicion.html', contexto_competicion(request, 'panel:partido'))

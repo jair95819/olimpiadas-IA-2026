@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { AutoRefresh } from '@/components/AutoRefresh'
-import { PartidoCard } from '@/components/PartidoCard'
+import { AutoRefresh } from '@/components/comunes/AutoRefresh'
+import { PartidoCard } from '@/components/partido/PartidoCard'
 import { api } from '@/lib/api'
 
 export default async function Inicio() {

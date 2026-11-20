@@ -2,7 +2,7 @@
 // Correr desde frontend/:  node assets/scripts/generar-iconos.cjs   (usa `sharp`, que ya trae Next)
 const sharp = require('sharp')
 
-const BOSQUE = '#0f2f0a' // --bosque-950 de app/globals.css
+const BOSQUE = '#0f2f0a' // --bosque-950 de app/estilos/01-tokens-y-base.css
 
 async function cuadrado(lado, destino) {
   const margen = Math.round(lado * 0.14)

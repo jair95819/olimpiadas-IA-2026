@@ -23,11 +23,11 @@ COLUMNAS = {
     ],
 }
 # Cuántos de cada grupo pasan a la eliminatoria (los que llevan la franja verde en la tabla): en fútbol los dos primeros de cada grupo y en vóley,
-# que juega todos contra todos, los cuatro (ver frontend/lib/llaves.ts).
+# que juega todos contra todos, los cuatro (ver frontend/lib/competicion/llaves.ts).
 CLASIFICAN = {'futbol': 2, 'voley': 4}
 VISTAS = [('partidos', 'Partidos'), ('tablas', 'Fase de Grupos'), ('eliminatoria', 'Eliminatoria'), ('estadisticas', 'Estadísticas')]
 
-# Las tablas de estadísticas y a qué deportes aplican (como `frontend/lib/estadisticas.ts`): goles y asistencias son del fútbol; las tarjetas existen
+# Las tablas de estadísticas y a qué deportes aplican (como `frontend/lib/competicion/estadisticas.ts`): goles y asistencias son del fútbol; las tarjetas existen
 # también en el vóley (amonestación y penalización). (clave en `torneo.estadisticas`, título, columna del total, texto vacío, deportes)
 TABLAS_ESTADISTICA = [
     ('goles', 'Goles', 'Goles', 'Aún no hay goles registrados.', ('futbol',)),

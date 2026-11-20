@@ -1,0 +1,20 @@
+/* Celular: hamburguesa y cajón lateral en lugar de la barra de navegación */
+.burger { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; }
+.burger span { display: block; width: 24px; height: 3px; border-radius: 2px; background: var(--lima); }
+.burger:hover { background: var(--bosque-800); }
+.cajon-fondo { position: fixed; inset: 0; z-index: 40; background: rgba(8, 24, 6, 0.6); animation: aparecer 0.2s ease-out; }
+.cajon { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(88vw, 360px); overflow-y: auto; background: var(--bosque-950); border: 4px solid var(--lima); box-shadow: -20px 0 40px rgba(0, 0, 0, 0.35); animation: entrar 0.25s ease-out; }
+@keyframes entrar { from { transform: translateX(100%); } }
+@keyframes aparecer { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cajon, .cajon-fondo { animation: none; } }
+.cajon-cabecera { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.cajon-cabecera span { font-family: var(--fuente-titulo); font-size: 1.3rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--lima); }
+.cajon-cerrar { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 12px; background: transparent; }
+.cajon-cerrar::before, .cajon-cerrar::after { content: ''; position: absolute; left: 10px; right: 10px; top: calc(50% - 1.5px); height: 3px; border-radius: 2px; background: var(--lima); }
+.cajon-cerrar::before { transform: rotate(45deg); }
+.cajon-cerrar::after { transform: rotate(-45deg); }
+.cajon-cerrar:hover { background: var(--bosque-800); }
+.cajon-nav { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 1rem 2rem; }
+.cajon-enlace { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.85rem 1rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); color: #fff; font-size: 0.92rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; }
+.cajon-enlace:hover { background: rgba(255, 255, 255, 0.12); }
+.cajon-enlace[aria-current='page'] { color: var(--lima); }

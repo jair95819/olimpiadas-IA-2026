@@ -1,0 +1,14 @@
+/* Tablas */
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; background: var(--superficie); border-radius: var(--radio-chico); overflow: hidden; }
+th, td { padding: 0.55rem 0.7rem; text-align: right; border-bottom: 1px solid var(--linea); }
+th:first-child, td:first-child, th.izq, td.izq { text-align: left; }
+th { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--bosque-950); color: var(--lima); border-bottom: 0; }
+tbody tr:last-child td { border-bottom: 0; }
+td.pts { font-weight: 800; color: var(--bosque-700); }
+.tabla-scroll { overflow-x: auto; border-radius: var(--radio-chico); border: 2px solid var(--linea); }
+
+.lista { list-style: none; padding: 0; margin: 0; background: var(--superficie); border: 2px solid var(--linea); border-radius: var(--radio-chico); }
+.lista li { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--linea); }
+.lista li:last-child { border-bottom: 0; }
+.lista li > span:first-child { font-family: var(--fuente-titulo); color: var(--bosque-700); }
+.vacio { color: var(--tinta-suave); padding: 0.5rem 0; }

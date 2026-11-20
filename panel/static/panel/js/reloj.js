@@ -1,6 +1,6 @@
 /*
   Los relojes de fútbol (`[data-reloj]`, con sus marcas y la hora del servidor) se mueven cada segundo: dos tiempos de 15 minutos con segundos (07:32) y,
-  pasado el tiempo sin que la Mesa lo finalice, tiempo adicional (15+00:30…). Es la misma regla de `torneo/reloj.py` y `frontend/lib/reloj.ts`.
+  pasado el tiempo sin que la Mesa lo finalice, tiempo adicional (15+00:30…). Es la misma regla de `torneo/reloj.py` y `frontend/lib/partido/reloj.ts`.
 */
 
 const MINUTOS_POR_TIEMPO = 15

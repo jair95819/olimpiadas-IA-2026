@@ -1,7 +1,7 @@
 """Reloj de un partido de fútbol: dos tiempos de 15 minutos (30 de juego) y tiempo adicional.
 
 Vive en `Partido.detalle['reloj']` como marcas de hora, no como un contador: no hay nada corriendo en el servidor, el minuto
-se calcula al vuelo con la hora de ahora. La misma regla la repiten `frontend/lib/reloj.ts` (Livescore) y
+se calcula al vuelo con la hora de ahora. La misma regla la repiten `frontend/lib/partido/reloj.ts` (Livescore) y
 `panel/static/panel/panel.js` (la Mesa), y los tres deben coincidir.
 
 - Tiempo 1: desde `inicio_1t` hasta que la Mesa lo finaliza (`fin_1t`).

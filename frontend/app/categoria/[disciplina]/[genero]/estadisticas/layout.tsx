@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { Pestanas } from '@/components/Pestanas'
+import { Pestanas } from '@/components/navegacion/Pestanas'
 import { api } from '@/lib/api'
-import { tiposDe } from '@/lib/estadisticas'
+import { tiposDe } from '@/lib/competicion/estadisticas'
 
 // Estadísticas de la categoría, con una pestaña por tabla: Goles, Asistencias, Tarjetas Amarillas y Tarjetas Rojas
 // (en vóley solo las tarjetas: no hay goles ni asistencias). Siempre en una sola fila, que se desliza a los lados si no caben.

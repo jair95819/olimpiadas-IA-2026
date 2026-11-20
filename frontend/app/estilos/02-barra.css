@@ -1,0 +1,10 @@
+/* Barra superior */
+.barra { position: relative; background: var(--bosque-950); color: #fff; border-bottom: 4px solid var(--lima); }
+.barra .contenedor { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.7rem; }
+.marca { display: flex; align-items: center; gap: 0.75rem; }
+.marca img { height: 44px; width: auto; }
+.marca span { font-family: var(--fuente-titulo); text-transform: uppercase; font-size: 1.15rem; line-height: 1; letter-spacing: 0.03em; color: var(--lima); }
+/* Navegación: enlaces en la barra */
+.menu { display: flex; align-items: center; gap: 0.25rem; }
+.menu-enlace { display: inline-flex; align-items: center; padding: 0.55rem 0.9rem; border-radius: 999px; color: #fff; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.menu-enlace:hover, .menu-enlace[aria-current='page'] { background: var(--bosque-800); color: var(--lima); }

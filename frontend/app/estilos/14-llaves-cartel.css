@@ -1,0 +1,71 @@
+/* Llaves de la eliminatoria, en el formato del cartel del Mundial 26: tablero oscuro con franja de colores arriba, nombre de la
+   competición, semifinales en los extremos, campeón y final al centro, y la copa abajo saliendo del borde.
+   Pantalla ancha (≥1180px): semifinal 1 | final | semifinal 2 en una fila de tarjetas de la misma altura (así las líneas que las
+   unen quedan a la mitad de las tres), el campeón en la fila de arriba y la copa en la de abajo. Celular: todo apilado. */
+.lamina:has(.llaves) .grupos { max-width: 760px; margin-inline: auto; }
+.cartel { position: relative; overflow: hidden; padding: clamp(1.25rem, 3vw, 2.25rem) clamp(1rem, 3vw, 2.25rem) 0; border-radius: var(--radio); color: #fff; background: linear-gradient(90deg, var(--lima) 0 34%, var(--hoja) 34% 67%, var(--azul) 67%) top / 100% 6px no-repeat, var(--bosque-950); }
+.cartel-acciones { display: flex; justify-content: flex-end; margin: 0.25rem 0 0.5rem; }
+/* Pantalla ancha: arriba a la derecha del cartel, en la línea del título, sin empujar nada */
+@media (min-width: 900px) { .cartel-acciones { position: absolute; z-index: 1; top: clamp(1.25rem, 3vw, 2.25rem); right: clamp(1rem, 3vw, 2.25rem); margin: 0; } }
+.cartel-boton { display: inline-flex; align-items: center; padding: 0.4rem 1.1rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lima); }
+.cartel-boton:hover { background: var(--lima); color: var(--bosque-950); }
+.acciones-bloque { display: flex; justify-content: center; margin-bottom: 1rem; }
+.cartel-cabecera { margin: 0.5rem 0 1.75rem; }
+.cartel-cabecera p { margin: 0 0 0.3rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--lima); }
+.lamina-cuerpo .cartel-cabecera h2 { margin: 0; font-family: var(--fuente-titulo); font-weight: 400; font-size: clamp(2.2rem, 7vw, 4.6rem); line-height: 0.95; letter-spacing: 0.01em; text-align: left; color: #fff; }
+
+.llaves { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 520px; margin-inline: auto; }
+.llaves-izq { order: 1; } .llaves-der { order: 2; } .llaves-campeon { order: 3; } .llaves-final { order: 4; } .llaves-tercero { order: 5; } .llaves-copa { order: 6; }
+.llaves-linea { display: none; }
+.llaves-semi, .llaves-final, .llaves-tercero { display: flex; }
+.llaves-semi > .cruce, .llaves-final > .cruce, .llaves-tercero > .cruce { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.llaves-campeon { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; }
+.campeon-titulo { font-family: var(--fuente-titulo); font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 0.95; letter-spacing: 0.02em; text-transform: uppercase; }
+.campeon-nombre { font-family: var(--fuente-titulo); font-size: 1.6rem; letter-spacing: 0.02em; text-transform: uppercase; color: var(--lima); }
+.llaves-copa { display: block; justify-self: center; align-self: end; width: auto; height: clamp(120px, 34vw, 160px); margin-top: 0.5rem; pointer-events: none; }
+@media (min-width: 1180px) {
+  .llaves:not(.solo) { max-width: none; grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1.1fr) 48px minmax(0, 1fr); column-gap: 0; row-gap: 1.5rem; align-items: stretch; }
+  .llaves:not(.solo) > * { order: 0; }
+  .llaves:not(.solo) .llaves-campeon { grid-column: 3; grid-row: 1; }
+  .llaves:not(.solo) .llaves-izq { grid-column: 1; grid-row: 2; }
+  .llaves:not(.solo) .llaves-linea-izq { grid-column: 2; grid-row: 2; }
+  .llaves:not(.solo) .llaves-final { grid-column: 3; grid-row: 2; }
+  .llaves:not(.solo) .llaves-linea-der { grid-column: 4; grid-row: 2; }
+  .llaves:not(.solo) .llaves-der { grid-column: 5; grid-row: 2; }
+  .llaves:not(.solo) .llaves-tercero { grid-column: 3; grid-row: 3; }
+  .llaves:not(.solo) .llaves-copa { grid-column: 3; grid-row: 4; height: clamp(150px, 14vw, 200px); }
+  .llaves-linea { display: block; align-self: center; height: 2px; background: rgba(255, 255, 255, 0.3); }
+}
+
+/* Ficha del equipo: la bandera en un rectángulo de esquinas desiguales (como en el cartel); gris con «?» si aún no se sabe */
+.ficha { flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 36px; overflow: hidden; border-radius: 14px 4px 14px 4px; background: rgba(255, 255, 255, 0.14); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tiza); }
+.ficha img { width: 100%; height: 100%; object-fit: cover; }
+.ficha.pendiente { background: rgba(255, 255, 255, 0.26); color: #fff; font-size: 1.1rem; }
+.ficha.grande { width: 72px; height: 50px; border-radius: 18px 5px 18px 5px; }
+.ficha.campeon { width: 124px; height: 84px; border-radius: 30px 7px 30px 7px; font-size: 2.6rem; }
+
+.cruce { display: block; padding: 0.7rem 0.8rem 0.8rem; border: 2px solid transparent; border-radius: 14px; background: rgba(255, 255, 255, 0.07); color: #fff; }
+a.cruce:hover { border-color: var(--lima); }
+.cruce-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.4rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tiza); }
+.cruce-cabecera .estado.vivo { color: var(--bosque-950); }
+.cruce-fila { display: flex; align-items: center; gap: 0.7rem; min-height: 3.1rem; padding: 0.3rem 0.4rem; border-radius: 10px; }
+.cruce-fila.pierde { opacity: 0.45; }
+.cruce-nombre { flex: 1; min-width: 0; font-weight: 800; line-height: 1.1; text-transform: uppercase; }
+.cruce-nombre small { display: block; margin-top: 0.15rem; font-size: 0.72rem; font-weight: 600; text-transform: none; color: var(--tiza); }
+.cruce-puntos { font-family: var(--fuente-titulo); font-size: 1.5rem; line-height: 1; color: var(--lima); }
+.cruce-fila.gana .cruce-nombre { color: var(--lima); }
+.cruce-pendiente { flex: 1; font-style: italic; font-weight: 700; color: var(--tiza); }
+/* La final, al centro: más grande y con borde lima */
+.cruce.final { border-color: var(--oro); }
+.cruce.final .cruce-cabecera { justify-content: center; gap: 0.75rem; font-size: 0.85rem; color: var(--oro); }
+.cruce.final .cruce-fila { min-height: 4.2rem; gap: 0.9rem; }
+.cruce.final .ficha { width: 72px; height: 50px; border-radius: 18px 5px 18px 5px; }
+.cruce.final .cruce-nombre { font-size: 1.1rem; }
+.cruce.final .cruce-puntos { font-size: 2.1rem; }
+.llaves-sueltos { margin-top: 1.25rem; }
+
+/* Pestañas de la categoría (Resultados, Tablas, Eliminatoria) en celular: caben en una fila */
+@media (max-width: 560px) {
+  .lamina-cabecera .pestanas { gap: 0.35rem; }
+  .lamina-cabecera .pestanas a { padding: 0.45rem 0.8rem; font-size: 0.85rem; }
+}

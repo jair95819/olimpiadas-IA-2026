@@ -31,7 +31,7 @@
 main.contenedor form > .grupo + .grupo, main.contenedor form > .grupos + .aviso { margin-top: 1.25rem; }
 main.contenedor form > .aviso { margin-bottom: 0; }
 
-/* La final, como en el Livescore: negro con borde dorado completo, etiqueta dorada (ver frontend/app/globals.css) */
+/* La final, como en el Livescore: negro con borde dorado completo, etiqueta dorada (ver frontend/app/estilos/) */
 .distintivo-final { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
 .chip.chip-final { background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); border-color: var(--negro-final); font-weight: 900; }
 .partido.es-final, .grupo .partido.es-final { background: var(--negro-final); color: #fff; border: 2px solid var(--oro); }

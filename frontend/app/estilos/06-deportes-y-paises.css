@@ -1,0 +1,21 @@
+/* Deportes y países: lista de tarjetas y ficha (usan la lámina) */
+.tarjetas { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); margin: 0; padding: 0; list-style: none; }
+.tarjeta { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1rem; border-radius: 14px; background: var(--panel); color: #fff; }
+.tarjeta:hover { outline: 2px solid var(--lima); }
+.tarjeta-icono { flex-shrink: 0; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--bosque-950); color: var(--lima); }
+.tarjeta-texto { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.tarjeta-etapa { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.etapa { display: inline-block; padding: 0.1rem 0.65rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+.tarjeta img { flex-shrink: 0; width: 56px; height: 38px; object-fit: cover; border-radius: 4px; }
+.tarjeta strong { display: block; font-size: 1.15rem; font-weight: 800; line-height: 1.1; text-transform: uppercase; }
+.tarjeta small { display: block; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
+.volver { display: flex; align-items: center; width: fit-content; margin: 0 0 0.6rem; padding: 0.35rem 0.9rem; border: 2px solid var(--linea); border-radius: 999px; background: var(--superficie); font-size: 0.85rem; font-weight: 700; color: var(--bosque-700); }
+.volver:hover { border-color: var(--bosque-700); }
+/* Pantalla ancha: arriba a la izquierda de la cabecera, a la altura del título; en celular, en su propia línea a la izquierda */
+@media (min-width: 700px) { .lamina-cabecera .volver { position: absolute; top: 1.1rem; left: 1.1rem; margin: 0; } }
+.lamina-cabecera .bandera { display: block; width: 84px; height: 56px; margin: 0 auto 0.6rem; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--linea); }
+.lamina-cabecera .ciclo { margin: 0.25rem 0 0; font-weight: 700; color: var(--tinta-suave); }
+.grupo .enlaces { justify-content: center; margin-bottom: 0.75rem; }
+.grupo .lista { background: transparent; border: 0; border-radius: 0; }
+.grupo .lista li { padding-inline: 0.5rem; border-bottom-color: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 600; }
+.grupo .lista li > span:first-child { color: var(--lima); }

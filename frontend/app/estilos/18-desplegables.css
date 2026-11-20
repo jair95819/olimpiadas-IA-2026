@@ -1,0 +1,26 @@
+/* ---------------------------------------------------------------------------------------------
+   Los deportes, en el celular, como un desplegable (`DesplegableDeLinks`; bajo 760px): la fila de pestañas se oculta y sale la pastilla.
+   Arriba de ese ancho, la fila de siempre. Mismos estilos que los filtros del panel de la Mesa.
+   --------------------------------------------------------------------------------------------- */
+.solo-celular { display: none; }
+@media (max-width: 760px) {
+  .solo-celular { display: block; }
+  .solo-escritorio { display: none; }
+}
+.filtro-desplegable { position: relative; }
+.filtro-pastilla { list-style: none; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1.05rem; border: 2px solid var(--linea); border-radius: 999px; background: var(--superficie); color: var(--bosque-950); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.filtro-pastilla::-webkit-details-marker { display: none; }
+.filtro-pastilla::after { content: ''; width: 0.4rem; height: 0.4rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.filtro-pastilla:hover, .filtro-desplegable[open] > .filtro-pastilla { border-color: var(--bosque-700); }
+.filtro-opciones { position: absolute; z-index: 5; top: calc(100% + 0.4rem); right: 0; display: flex; flex-direction: column; gap: 0.2rem; min-width: 14rem; padding: 0.4rem; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: var(--superficie); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18); }
+.filtro-opcion { display: block; padding: 0.5rem 0.8rem; border-radius: 999px; color: var(--bosque-950); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.filtro-opcion:hover, .filtro-opcion[aria-current='page'] { background: var(--bosque-700); color: var(--lima); }
+/* Centrado bajo el título de la lámina, con el menú justo debajo, centrado; un nombre largo baja de línea en vez de salirse */
+.lamina-cabecera .filtro-desplegable.centrado { width: fit-content; max-width: 100%; margin: 0.9rem auto 0; }
+.filtro-desplegable.centrado > .filtro-pastilla { max-width: 100%; text-align: center; line-height: 1.25; }
+.filtro-desplegable.centrado > .filtro-opciones { left: 50%; right: auto; width: max-content; min-width: 100%; max-width: min(92vw, 26rem); transform: translateX(-50%); }
+.filtro-desplegable.centrado .filtro-opcion { text-align: center; }
+/* Países: el selector de deporte va en el cuerpo de la lámina (centrado, sobre el bloque del deporte); sus opciones son botones, no enlaces */
+.lamina-cuerpo > .filtro-desplegable.centrado { width: fit-content; max-width: 100%; margin: 0 auto 1.25rem; }
+button.filtro-opcion { width: 100%; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
+.selector-deporte button { background: var(--superficie); }

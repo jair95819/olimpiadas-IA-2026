@@ -411,7 +411,7 @@ class IdentidadTests(TestCase):
         return {n: v.strip() for n, v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+);', raiz)}
 
     def test_los_tokens_del_panel_son_los_del_livescore(self):
-        publico = self.tokens('frontend/app/globals.css')
+        publico = self.tokens('frontend/app/estilos/01-tokens-y-base.css')
         panel = self.tokens('panel/static/panel/tokens.css')
         # Las rutas de imagen cambian de lugar (/brand/... vs ../brand/...); el resto debe ser idéntico.
         sin_rutas = {n: v for n, v in panel.items() if 'url(' not in v}

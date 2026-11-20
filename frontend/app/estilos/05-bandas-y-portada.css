@@ -1,0 +1,29 @@
+/* Bandas a todo el ancho, como en el póster: claro con formas, verde oscuro, azulado */
+.banda { margin-inline: calc(50% - 50vw); padding: 2.25rem calc(50vw - 50%); }
+.banda-inicio { margin-top: -1.5rem; }
+.banda-fin { margin-bottom: -3rem; padding-bottom: 3.5rem; }
+.banda-bosque { background: var(--bosque-600) var(--fondo-banda-img) center -380px / var(--mosaico) repeat-y; background-blend-mode: multiply; color: #fff; }
+.banda-azul { background: var(--azul) var(--fondo-banda-img) center -820px / var(--mosaico) repeat-y; background-blend-mode: multiply; color: #fff; }
+.banda h2 { margin-top: 0; color: var(--crema); }
+.banda .vacio { color: var(--tiza); }
+
+/* Portada */
+.hero { padding-block: 0; }
+.hero-interior { position: relative; padding-block: 2.5rem 2.75rem; }
+.hero p { margin: 0 0 0.5rem; font-weight: 700; color: var(--bosque-700); }
+.hero h1 { margin: 0; font-size: clamp(2.6rem, 11vw, 5.5rem); }
+.hero h1 span { display: block; color: var(--lima-texto); }
+.hero-trofeo { position: absolute; right: 0; bottom: 0; height: 92%; width: auto; }
+@media (max-width: 699px) { .hero p { max-width: 62%; } .hero-trofeo { height: 74%; } }
+
+/* Enlace al final de una sección de la portada */
+.ver-todos { display: inline-block; margin-top: 1rem; padding: 0.5rem 1.2rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+.ver-todos:hover { background: var(--lima); color: var(--bosque-950); }
+
+/* Navegación por categoría */
+.pestanas { display: flex; gap: 0.5rem; margin: 1rem 0 1.5rem; flex-wrap: wrap; }
+.pestanas a { padding: 0.5rem 1.1rem; border-radius: 999px; background: var(--superficie); border: 2px solid var(--linea); font-weight: 700; font-size: 0.9rem; color: var(--bosque-700); }
+.pestanas a:hover { border-color: var(--bosque-700); }
+.pestanas a[aria-current='page'] { background: var(--bosque-950); border-color: var(--bosque-950); color: var(--lima); }
+
+.rejilla { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }

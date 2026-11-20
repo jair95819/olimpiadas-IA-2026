@@ -18,4 +18,4 @@
 
 ## Colores (medidos sobre el logo y el póster)
 
-Viven como tokens en `app/globals.css`: `bosque-700 #256117` («OLIMPIADAS»), `bosque-600 #356e1d` (banda), `hoja #83ac55`, `azul #3c7470`, `lima #dae423` (logo), `lima-titulo #b6ce20` («INGENIERÍA»). `bosque-950 #0f2f0a` y `bosque-800 #1b4a10` son oscurecidos de bosque para barra y marcador.
+Viven como tokens en `app/estilos/01-tokens-y-base.css`: `bosque-700 #256117` («OLIMPIADAS»), `bosque-600 #356e1d` (banda), `hoja #83ac55`, `azul #3c7470`, `lima #dae423` (logo), `lima-titulo #b6ce20` («INGENIERÍA»). `bosque-950 #0f2f0a` y `bosque-800 #1b4a10` son oscurecidos de bosque para barra y marcador.

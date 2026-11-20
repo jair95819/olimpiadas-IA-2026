@@ -1,6 +1,6 @@
 /*
   Identidad visual del panel y del admin: los MISMOS tokens que el Livescore.
-  La fuente de verdad es frontend/app/globals.css (bloque :root); aquí solo se copian los colores y la tipografía.
+  La fuente de verdad es frontend/app/estilos/01-tokens-y-base.css (bloque :root); aquí solo se copian los colores y la tipografía.
   Si cambian allá, cambian aquí: panel/tests.py compara los dos y falla si se separan.
 */
 @font-face { font-family: 'Anton'; font-weight: 400; font-display: swap; src: url('../fonts/Anton-latin.woff2') format('woff2'); }

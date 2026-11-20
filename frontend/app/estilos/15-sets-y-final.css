@@ -1,0 +1,37 @@
+/* Puntos por set (vóley): una fila de encabezado (Equipo, 1er, 2do y 3er set) y una fila por equipo con su bandera. Cada set es una
+   casilla redonda: el ganador de un set terminado en lima y el set en juego con el borde lima. */
+.tabla-sets { width: 100%; margin: 0 0 1.25rem; padding: 0.4rem; border-collapse: separate; border-spacing: 0.4rem; overflow: visible; border-radius: var(--radio); background: var(--bosque-950); font-variant-numeric: tabular-nums; text-align: center; }
+.tabla-sets th, .tabla-sets td { padding: 0; border: 0; background: transparent; text-align: center; }
+.tabla-sets thead th { padding: 0.3rem 0.1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
+.tabla-sets thead th.actual { color: var(--lima); }
+.tabla-sets th[scope='row'] { width: 24%; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; }
+.tabla-sets th[scope='row'] img { display: block; width: 44px; height: 30px; margin: 0 auto 0.2rem; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.tabla-sets a { color: inherit; }
+.tabla-sets td > span { display: grid; place-items: center; min-height: 3.2rem; border: 2px solid rgba(255, 255, 255, 0.45); border-radius: 14px; font-family: var(--fuente-titulo); font-size: 1.7rem; line-height: 1; color: #fff; }
+.tabla-sets td.vacio > span { opacity: 0.4; }
+.tabla-sets td.actual > span { border-color: var(--lima); }
+.tabla-sets td.gana > span { border-color: var(--lima); background: var(--lima); color: var(--bosque-950); }
+
+/* La final se distingue de los demás partidos: dorado sobre negro (ver `esFinal` en lib/llaves.ts) */
+.distintivo-final { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+.chip.chip-final { background: linear-gradient(135deg, var(--oro-claro), var(--oro) 55%, #a8851f); color: var(--negro-final); border-color: var(--negro-final); font-weight: 900; }
+.partido.es-final, .grupo .partido.es-final { background: var(--negro-final); color: #fff; border: 2px solid var(--oro); }
+.partido.es-final:hover, .grupo .partido.es-final:hover { border-color: var(--oro-claro); }
+.partido.es-final .partido-meta, .grupo .partido.es-final .partido-meta { color: var(--oro-claro); }
+.partido.es-final .lado .nombre, .partido.es-final .marcador { color: #fff; }
+.partido.es-final .marcador { color: var(--oro); }
+.partido.es-final .lado .ciclo { color: var(--oro); }
+.partido-meta .distintivo-final { margin-left: auto; }
+.cruce.final { background: var(--negro-final); border: 2px solid var(--oro); }
+.cruce.final .cruce-puntos, .cruce.final .cruce-fila.gana .cruce-nombre { color: var(--oro); }
+/* El panel del marcador de la final: negro con borde dorado, como su tarjeta y su cruce */
+.panel.panel-final { background: var(--negro-final); border: 3px solid var(--oro); }
+.panel.panel-final .marcador, .panel.panel-final .lado .ciclo { color: var(--oro); }
+.panel.panel-final .partido-sede { color: var(--oro-claro); }
+.panel.panel-final .gana .nombre { color: var(--oro); }
+.panel.panel-final .reloj-partido { color: var(--oro-claro); }
+
+/* Partidos de una categoría: los de grupos lado a lado; semifinal, tercer puesto y final apiladas abajo, con aire entre bloques */
+.fases-grupo, .fases-eliminatoria { display: flex; flex-direction: column; gap: 1.25rem; }
+.fases-grupo + .fases-eliminatoria { margin-top: 2rem; }
+.partidos.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.6rem; }

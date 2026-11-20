@@ -84,7 +84,7 @@ a.aviso-chip:hover { background: rgba(255, 255, 255, 0.1); }
 .minuto input { width: 4.5rem; padding: 0.3rem 0.5rem; }
 .cambio-pendiente.atendido { opacity: 0.8; }
 
-/* Alineaciones e incidencias (calcado de globals.css) */
+/* Alineaciones e incidencias (calcado de frontend/app/estilos/) */
 h2 { color: var(--bosque-700); }
 .partido-detalle { display: grid; gap: 0 1.5rem; align-items: start; }
 @media (min-width: 1000px) { .partido-detalle { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }

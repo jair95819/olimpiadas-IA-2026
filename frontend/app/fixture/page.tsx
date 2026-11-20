@@ -1,10 +1,10 @@
 import Link from 'next/link'
-import { AutoRefresh } from '@/components/AutoRefresh'
-import { Cronograma } from '@/components/Cronograma'
-import { DesplegableDeLinks } from '@/components/DesplegableDeLinks'
+import { AutoRefresh } from '@/components/comunes/AutoRefresh'
+import { Cronograma } from '@/components/partido/Cronograma'
+import { DesplegableDeLinks } from '@/components/navegacion/DesplegableDeLinks'
 import { api, type Partido } from '@/lib/api'
-import { cargarCategorias } from '@/lib/categorias'
-import { agruparPorHora } from '@/lib/cronograma'
+import { cargarCategorias } from '@/lib/competicion/categorias'
+import { agruparPorHora } from '@/lib/partido/cronograma'
 
 export const metadata = { title: 'Fixture · Olimpiadas 2026' }
 

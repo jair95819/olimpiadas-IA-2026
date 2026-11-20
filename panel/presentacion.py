@@ -1,5 +1,5 @@
 """Lo que las pantallas de la Mesa necesitan de un partido, ya armado (mismo cruce incidencia-jugador que el Livescore:
-`frontend/lib/alineacion.ts`)."""
+`frontend/lib/partido/alineacion.ts`)."""
 
 from torneo import detalle as dj
 from torneo.gestion import cancha_y_banca, set_en_juego, token_de

@@ -1,0 +1,31 @@
+{% load panel_extras %}
+{# Barra lateral del admin: las apps con sus modelos, usuarios y grupos (un «+» para añadir en cada uno) y el camino a la Mesa de Control. Solo lo que los permisos dejan ver. #}
+{% if has_permission and available_apps %}
+{% menu_admin available_apps as menu %}
+<aside class="lateral">
+  <nav class="menu-lateral" aria-label="Administración">
+    {% for app in menu.apps %}
+      <p class="lateral-grupo">{{ app.name }}</p>
+      {% for m in app.models %}
+        <div class="lateral-fila">
+          {% if m.admin_url %}<a class="lateral-enlace" href="{{ m.admin_url }}"{% if m.activo %} aria-current="page"{% endif %}>{{ m.name }}</a>{% else %}<span class="lateral-enlace">{{ m.name }}</span>{% endif %}
+          {% if m.add_url %}<a class="lateral-mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+        </div>
+      {% endfor %}
+    {% endfor %}
+    {% if menu.cuenta %}
+      <p class="lateral-grupo">Cuentas</p>
+      {% for m in menu.cuenta %}
+        <div class="lateral-fila">
+          <a class="lateral-enlace" href="{{ m.admin_url }}"{% if m.activo %} aria-current="page"{% endif %}>{{ m.name }}</a>
+          {% if m.add_url %}<a class="lateral-mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% if rol == 'administrador' %}
+      <p class="lateral-grupo">Operación</p>
+      <a class="lateral-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>
+    {% endif %}
+  </nav>
+</aside>
+{% endif %}

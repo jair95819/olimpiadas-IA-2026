@@ -1,6 +1,7 @@
 import json
 
 from django import template
+from django.urls import reverse
 from django.utils import timezone
 
 from torneo import detalle as dj
@@ -46,7 +47,7 @@ def reloj_partido(partido):
     }
 
 
-# Barra del admin: las apps en este orden y, dentro, los modelos que más se usan primero.
+# Menú del admin: las apps en este orden y, dentro, los modelos que más se usan primero.
 ORDEN_APPS = ['torneo', 'panel']
 ORDEN_MODELOS = ['Partido', 'Equipo', 'Jugador', 'Pais', 'Ciclo', 'Disciplina', 'FaseGrupo', 'VerificacionAlineacion', 'CambioEnviado', 'Capitan']
 
@@ -55,19 +56,29 @@ def _posicion(orden, clave):
     return orden.index(clave) if clave in orden else len(orden)
 
 
-@register.simple_tag
-def menu_admin(available_apps):
-    """Parte `available_apps` (lo que Django ya filtra por permisos) para la barra del admin:
-    `apps` van como menús desplegables y `cuenta` (usuarios y grupos) cuelga del perfil."""
+@register.simple_tag(takes_context=True)
+def menu_admin(context, available_apps):
+    """Parte `available_apps` (lo que Django ya filtra por permisos) para el menú del admin: `apps` y `cuenta` (usuarios y
+    grupos, que no salen como app de «Autenticación») van en la barra lateral y en el cajón del celular. Cada modelo trae
+    `activo` si la página abierta es suya (su lista, su alta o una ficha), para resaltarlo. `perfil_url` es adonde lleva «Mi
+    perfil»: la ficha propia o, si no puede editar usuarios, cambiar la contraseña (nunca un 403)."""
+    request = context.get('request')
+    ruta = request.path if request else ''
+    usuario = context.get('user')
+    if usuario is not None and usuario.has_perm('auth.change_user'):
+        perfil_url = reverse('admin:auth_user_change', args=[usuario.pk])
+    else:
+        perfil_url = reverse('admin:password_change')
     apps, cuenta = [], []
     for app in available_apps or ():
         if app['app_label'] == 'auth':
-            cuenta = [m for m in app['models'] if m['admin_url']]
+            cuenta = [{**m, 'activo': ruta.startswith(m['admin_url'])} for m in app['models'] if m['admin_url']]
             continue
         modelos = sorted(app['models'], key=lambda m: _posicion(ORDEN_MODELOS, m['object_name']))
+        modelos = [{**m, 'activo': bool(m['admin_url']) and ruta.startswith(m['admin_url'])} for m in modelos]
         apps.append({**app, 'models': modelos})
     apps.sort(key=lambda a: _posicion(ORDEN_APPS, a['app_label']))
-    return {'apps': apps, 'cuenta': cuenta}
+    return {'apps': apps, 'cuenta': cuenta, 'perfil_url': perfil_url}
 
 
 @register.filter

@@ -47,15 +47,11 @@ body { position: relative; background: transparent; font-size: 0.9rem; }
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--fondo) var(--fondo-img) center top / var(--mosaico) repeat-y; background-blend-mode: multiply; }
 a:not([role='button'], #header a, #nav-sidebar a, #content-main.app-list a, .object-tools a) { text-decoration-color: var(--lima-texto); text-underline-offset: 3px; }
 
-/* Barra superior: la misma del Livescore */
-/* Como `.barra .contenedor` del Livescore: el contenido centrado en --ancho (1100px) con espacio a los lados.
-   El header de Django no tiene contenedor interno, así que ese margen se calcula en el padding. */
-/* `#container >` le da más peso que el responsive.css de Django, que bajo 1024px apila la cabecera en columna. */
-#container > #header { position: relative; z-index: 100; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.4rem 1rem; padding: 0.7rem max(1rem, calc(50% - var(--ancho) / 2 + 1rem)); border-bottom: 4px solid var(--lima); }
-/* Marca a la izquierda; las opciones (apps y perfil) juntas a la derecha, como el menú del Livescore */
+/* Barra superior: solo la marca (logo y título) a la izquierda y el perfil a la derecha; lo demás va en la barra lateral.
+   `#container >` le da más peso que el responsive.css de Django, que bajo 1024px apila la cabecera en columna. */
+#container > #header { position: relative; z-index: 100; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.4rem 1rem; padding: 0.7rem 1.25rem; border-bottom: 4px solid var(--lima); }
 #header #branding { order: 1; }
-#header .menu-admin { order: 2; margin-left: auto; }
-#header .perfil-admin { order: 3; }
+#header .perfil-admin { order: 3; margin-left: auto; }
 #container > #header #site-name { margin: 0; }
 #site-name a { display: inline-flex; align-items: center; gap: 0.75rem; }
 #site-name img { height: 44px; width: auto; }
@@ -117,11 +113,10 @@ body.login #content { padding: 1.5rem; }
 body.login .submit-row { padding: 0; border: 0; background: transparent; }
 body.login .submit-row input { width: 100%; padding: 0.65rem; }
 
-/* Barra: apps con desplegable al pasar el cursor y perfil a la derecha */
-.menu-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+/* Perfil de la barra superior: desplegable al pasar el cursor (o enfocarlo con el teclado) */
 .menu-item { position: relative; }
-#header .menu-enlace, #header .perfil-enlace { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 999px; color: #fff; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-#header .menu-item:hover > a, #header .menu-item:focus-within > a, #header .menu-enlace:hover { background: var(--bosque-800); color: var(--lima); }
+#header .perfil-enlace { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 999px; color: #fff; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+#header .menu-item:hover > a, #header .menu-item:focus-within > a { background: var(--bosque-800); color: var(--lima); }
 #header .menu-item:has(> .submenu) > a::after { content: ''; margin-top: 3px; border: 4px solid transparent; border-top-color: currentColor; }
 /* El menú nace pegado a la barra (sin hueco) para no perderlo al bajar el cursor */
 .submenu { display: none; position: absolute; top: 100%; left: 0; z-index: 110; min-width: 15rem; margin: 0; padding: 0.4rem; list-style: none; border: 2px solid var(--bosque-800); border-top: 4px solid var(--lima); border-radius: 0 0 14px 14px; background: var(--bosque-950); box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35); }
@@ -139,15 +134,55 @@ body.login .submit-row input { width: 100%; padding: 0.65rem; }
 .perfil-inicial { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--lima); color: var(--bosque-950); font-family: var(--fuente-titulo); font-size: 1rem; letter-spacing: 0; }
 .perfil-nombre { letter-spacing: 0.04em; text-transform: none; }
 .submenu .submenu-titulo { display: block; padding: 0.35rem 0.8rem 0.45rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tiza); }
-/* Celular (bajo 1000px): las apps y el perfil pasan a un cajón lateral que abre el botón de hamburguesa (cajon.css / cajon.js) */
+/* Celular (bajo 1000px): la barra lateral y el perfil pasan a un cajón que abre el botón de hamburguesa (cajon.css / cajon.js) */
 #header .burger { order: 5; margin-left: auto; }
-@media (max-width: 999px) { #header .menu-admin, #header .perfil-admin { display: none; } #header .burger { display: flex; } }
+@media (max-width: 999px) { #header .perfil-admin, .lateral { display: none; } #header .burger { display: flex; } }
 @media (max-width: 479px) { #site-name small { display: none; } }
 #header a:hover, #header a:focus { text-decoration: none; }
 /* Dentro de #header, Django pinta todos los enlaces con su color de cabecera: el «+» del cajón conserva el lima */
 #header .cajon .cajon-mas { color: var(--lima); }
 #header .cajon .cajon-mas:hover { color: var(--bosque-950); }
 #header .cajon .cajon-enlace[aria-current='page'] { color: var(--lima); }
+
+/* Barra lateral: apps y modelos con su «+», y la Mesa. Va pegada a la izquierda; el panel oscuro llega hasta el pie de la página
+   y el menú se queda a la vista (sticky) mientras el contenido se desplaza. */
+.main > .content { min-width: 0; }
+.lateral { flex: 0 0 16.5rem; width: 16.5rem; background: var(--bosque-950); border-right: 4px solid var(--lima); }
+.menu-lateral { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; padding: 0.5rem 0.9rem 2rem; }
+.menu-lateral .lateral-grupo { margin: 1.1rem 0 0.4rem; padding: 0 0.6rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lima); }
+.menu-lateral .lateral-fila { display: flex; align-items: center; gap: 0.25rem; }
+.menu-lateral .lateral-enlace { flex: 1; display: block; padding: 0.55rem 0.8rem; border-radius: 10px; color: #fff; font-size: 0.9rem; font-weight: 700; line-height: 1.25; }
+.menu-lateral span.lateral-enlace { opacity: 0.6; }
+.menu-lateral a.lateral-enlace:hover { background: rgba(255, 255, 255, 0.1); color: var(--lima); }
+.menu-lateral a.lateral-enlace[aria-current='page'] { background: var(--lima); color: var(--bosque-950); }
+.menu-lateral .lateral-mas { flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; color: var(--lima); font-size: 1.15rem; font-weight: 800; line-height: 1; }
+.menu-lateral .lateral-mas:hover { background: var(--lima); color: var(--bosque-950); }
+/* `#container` en el selector: la regla de enlaces de arriba lleva ids y les gana si no */
+#container .menu-lateral a, #container .menu-lateral a:hover, #container .menu-lateral a:focus { text-decoration: none; }
+
+/* Filtro por fecha de una lista (date_hierarchy de Partidos): una tarjeta con el título arriba y cada día, mes o año como pastilla.
+   `#changelist` en el selector: los enlaces de Django (y la regla de subrayado de arriba) llevan ids y les ganarían. */
+#changelist .toplinks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0.8rem 1rem 0.9rem; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: var(--superficie); }
+#changelist .toplinks .toplinks-titulo { flex: 0 0 100%; margin-bottom: 0.1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bosque-700); }
+#changelist .toplinks a, #changelist .toplinks .actual { display: inline-flex; align-items: center; padding: 0.3rem 0.85rem; border: 2px solid var(--linea); border-radius: 999px; font-size: 0.8rem; font-weight: 800; line-height: 1.2; text-decoration: none; }
+#changelist .toplinks a { background: #fff; color: var(--bosque-700); transition: background 0.15s, color 0.15s, border-color 0.15s; }
+#changelist .toplinks a:hover, #changelist .toplinks a:focus-visible { border-color: var(--bosque-950); background: var(--bosque-950); color: var(--lima); }
+/* «‹ 2026»: sube un nivel, más discreto que las opciones */
+#changelist .toplinks a.date-back { border-style: dashed; background: transparent; color: var(--tinta-suave); }
+#changelist .toplinks a.date-back:hover, #changelist .toplinks a.date-back:focus-visible { border-style: solid; color: var(--lima); }
+/* La opción ya elegida (un solo día o mes) no es enlace */
+#changelist .toplinks .actual { border-color: var(--bosque-950); background: var(--bosque-950); color: var(--lima); }
+
+/* Barra de acciones de una lista («Acción: … Ejecutar» y el contador): otra tarjeta como la del filtro por fecha, con el
+   desplegable en pastilla, el botón en bosque con lima y el contador de seleccionados a la derecha. */
+#changelist .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 0.9rem; padding: 0.7rem 1rem; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: var(--superficie); }
+#changelist .actions label { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bosque-700); }
+#changelist .actions select { height: 2.3rem; margin: 0; padding: 0 1rem; border: 2px solid var(--linea); border-radius: 999px; background: #fff; color: var(--tinta); font-size: 0.85rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
+#changelist .actions .button { height: 2.3rem; margin: 0; padding: 0 1.4rem; border: 0; border-radius: 999px; background: var(--bosque-950); box-shadow: none; color: var(--lima); font-size: 0.78rem; line-height: 1; }
+#changelist .actions .button:hover, #changelist .actions .button:focus-visible { background: var(--bosque-700); color: #fff; }
+#changelist .actions span.action-counter { margin: 0 0 0 auto; padding: 0.3rem 0.85rem; border-radius: 999px; background: var(--darkened-bg); color: var(--tinta-suave); font-size: 0.78rem; font-weight: 700; }
+#changelist .actions span.all, #changelist .actions span.question, #changelist .actions span.clear { margin: 0; font-size: 0.78rem; font-weight: 700; }
+#changelist .actions a[role='button'] { font-weight: 800; }
 
 /* El botón «Añadir …»: el ícono de Django va a la derecha y mi relleno le quitaba el lugar (se encimaba con el texto) */
 .object-tools a.addlink:link, .object-tools a.addlink:visited { padding-right: 2.4rem; }

@@ -1,0 +1,3 @@
+{% extends "admin/index.html" %}
+{# Django deja vacío el bloque de la barra lateral en el inicio (el panel de apps ya lo cubría). Aquí sí queremos la barra propia. #}
+{% block nav-sidebar %}{% include "admin/_lateral.html" %}{% endblock %}

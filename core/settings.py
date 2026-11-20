@@ -116,6 +116,7 @@ LANGUAGE_CODE = 'es-pe'
 TIME_ZONE = 'America/Lima'
 
 USE_I18N = True
+LOCALE_PATHS = [BASE_DIR / 'locale']  # textos del admin que Django deja sin traducir
 
 USE_TZ = True
 

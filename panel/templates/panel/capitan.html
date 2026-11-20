@@ -20,7 +20,7 @@
       <div class="grupo">
         {% if proximo %}
           {% url 'panel:capitan_partido' proximo.pk as enlace %}
-          <div class="partidos">{% include "panel/_partido.html" with p=proximo href=enlace estado_alineacion=True %}</div>
+          <div class="partidos">{% include "panel/_partido.html" with p=proximo href=enlace estado_alineacion=True con_deporte=todos %}</div>
           <p class="cta">
             <a class="boton principal grande" href="{{ enlace }}">
               {% if proximo.estado == 'en_vivo' %}Ir al partido{% elif proximo.alineacion_estado == 'sin_registrar' %}Registrar alineación{% elif proximo.alineacion_estado == 'registrada' %}Editar alineación{% else %}Ver alineación{% endif %}
@@ -37,7 +37,7 @@
       <h2 class="seccion-titulo">Partidos por delante</h2>
       <div class="grupo">
         <div class="partidos dos-columnas">
-          {% for p in por_delante %}{% url 'panel:capitan_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace estado_alineacion=True %}{% endfor %}
+          {% for p in por_delante %}{% url 'panel:capitan_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace estado_alineacion=True con_deporte=todos %}{% endfor %}
         </div>
       </div>
     </section>

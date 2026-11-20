@@ -140,6 +140,73 @@ class MiEquipoTests(CapitanBase):
         self.assertEqual(r.context['equipo'], otro)
         self.assertContains(r, 'No tienes partidos por jugar')
 
+    def varios_deportes(self):
+        """El capitán de `a` (fútbol) capitanea también un equipo de vóley, que tiene su propio partido para mañana."""
+        voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        fase = FaseGrupo.objects.create(disciplina=voley, genero='mixto', nombre='Grupo V', tipo='grupo')
+        otro, rival = crear_equipo(voley, 1, 'mixto'), crear_equipo(voley, 2, 'mixto')
+        Capitan.objects.create(usuario=self.capi, equipo=otro)
+        partido = Partido.objects.create(fase_grupo=fase, equipo_a=otro, equipo_b=rival, fecha_hora=timezone.now() + timezone.timedelta(days=1))
+        return otro, partido
+
+    def test_con_varios_equipos_hay_una_pestana_todos_los_deportes(self):
+        self.varios_deportes()
+        r = self.client.get(reverse('panel:capitan'))
+        self.assertContains(r, 'href="?equipo=todos"')
+        self.assertContains(r, 'Todos los deportes')
+        self.assertFalse(r.context['todos'])  # no es la de salida: sigue viéndose el equipo de siempre
+        self.assertEqual(r.context['equipo'], self.a)
+
+    def test_con_un_solo_equipo_no_hay_pestana_ni_vista_de_todos(self):
+        r = self.client.get(reverse('panel:capitan'), {'equipo': 'todos'})
+        self.assertNotContains(r, 'Todos los deportes')
+        self.assertFalse(r.context['todos'])
+        self.assertEqual(r.context['proximo'].pk, self.propio.pk)
+
+    def test_todos_los_deportes_junta_los_partidos_de_todos_sus_equipos(self):
+        otro, voley = self.varios_deportes()
+        r = self.client.get(reverse('panel:capitan'), {'equipo': 'todos'})
+        self.assertTrue(r.context['todos'])
+        self.assertEqual(r.context['proximo'].pk, self.propio.pk)  # el más cercano de todos
+        self.assertEqual([p.pk for p in r.context['por_delante']], [voley.pk])
+        self.assertContains(r, 'Vóley mixto')  # la etiqueta del deporte, porque ahora se mezclan
+        self.assertContains(r, 'Fútbol masculino')
+        self.assertContains(r, 'Todos los deportes</p>')  # la cabecera
+        self.assertContains(r, 'aria-current="page">Todos los deportes</a>')
+        # La alineación de cada partido es la de su equipo.
+        Alineacion.objects.create(partido=voley, jugador=Jugador.objects.create(equipo=otro, nombre='Vera', dorsal=1))
+        por_delante = self.client.get(reverse('panel:capitan'), {'equipo': 'todos'}).context['por_delante'][0]
+        self.assertEqual(por_delante.alineacion_estado, 'registrada')
+        self.assertEqual(r.context['proximo'].alineacion_estado, 'sin_registrar')
+
+    def test_todos_los_deportes_no_trae_partidos_de_otros(self):
+        self.varios_deportes()
+        r = self.client.get(reverse('panel:capitan'), {'equipo': 'todos'})
+        ids = {r.context['proximo'].pk, *(p.pk for p in r.context['por_delante'])}
+        self.assertNotIn(self.ajeno.pk, ids)  # b vs c no es de ninguno de sus equipos
+
+    def test_lo_que_juega_un_equipo_en_vivo_sale_primero_entre_todos(self):
+        _, voley = self.varios_deportes()
+        Partido.objects.filter(pk=voley.pk).update(estado='en_vivo')
+        r = self.client.get(reverse('panel:capitan'), {'equipo': 'todos'})
+        self.assertEqual(r.context['proximo'].pk, voley.pk)
+        self.assertEqual([p.pk for p in r.context['por_delante']], [self.propio.pk])
+
+    def test_todos_los_deportes_se_recuerda_hasta_elegir_un_equipo(self):
+        otro, _ = self.varios_deportes()
+        self.client.get(reverse('panel:capitan'), {'equipo': 'todos'})
+        self.assertTrue(self.client.get(reverse('panel:capitan')).context['todos'])  # el menú no lleva `?equipo=`
+        self.assertEqual(self.client.get(reverse('panel:capitan_jugadores')).context['equipo'], self.a)  # las demás páginas siguen por equipo
+        r = self.client.get(reverse('panel:capitan'), {'equipo': otro.id})
+        self.assertFalse(r.context['todos'])
+        self.assertEqual(r.context['equipo'], otro)
+        self.assertFalse(self.client.get(reverse('panel:capitan')).context['todos'])
+
+    def test_la_pestana_solo_esta_en_mi_equipo(self):
+        self.varios_deportes()
+        for nombre in ('panel:capitan_jugadores', 'panel:capitan_resultados'):
+            self.assertNotContains(self.client.get(reverse(nombre)), 'Todos los deportes')
+
     def test_no_se_puede_mirar_el_equipo_de_otro(self):
         r = self.client.get(reverse('panel:capitan'), {'equipo': self.c.id})  # un equipo que no es suyo: cae en el suyo
         self.assertEqual(r.context['equipo'], self.a)

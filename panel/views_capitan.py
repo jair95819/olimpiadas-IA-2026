@@ -31,6 +31,9 @@ TEXTO_ESTADO = {
 }
 
 
+TODOS = 'todos'  # `?equipo=todos`: Mi equipo con los partidos de todos sus equipos
+
+
 def _equipos(request):
     return list(
         Equipo.objects.filter(capitanes__usuario=request.user).select_related('pais', 'ciclo', 'disciplina').order_by('disciplina__nombre', 'genero')
@@ -79,6 +82,7 @@ def _equipo_elegido(request, equipos):
     elegido = elegido or (equipos[0] if equipos else None)
     if elegido and pedido and str(elegido.id) == pedido:
         request.session['equipo_capitan'] = elegido.id
+        request.session['capitan_todos'] = False  # elegir un equipo deja la vista de todos los deportes
     return elegido
 
 
@@ -92,18 +96,46 @@ def _pagina(request, plantilla, extra=None):
     return render(request, plantilla, contexto)
 
 
+def _por_jugar(partidos):
+    """Los que faltan jugar: primero el que se está jugando y, después, por hora. El primero es el próximo."""
+    por_jugar = [p for p in partidos if p.estado != Partido.Estado.FINALIZADO]
+    por_jugar.sort(key=lambda p: (p.estado != Partido.Estado.EN_VIVO, p.fecha_hora))
+    return {'proximo': por_jugar[0] if por_jugar else None, 'por_delante': por_jugar[1:]}
+
+
+def _partidos_de_todos(equipos):
+    """Los partidos de todos sus equipos, cada uno con el estado de la alineación de su equipo (sin repetir ninguno)."""
+    por_id = {}
+    for equipo in equipos:
+        for p in con_estado_de_alineacion(_partidos_de(equipo), equipo):
+            por_id.setdefault(p.id, p)
+    return list(por_id.values())
+
+
+def _resumen_de(equipos):
+    """Para la cabecera de «Todos los deportes»: el país y el ciclo, si todos sus equipos comparten el mismo."""
+    return {
+        'pais': equipos[0].pais if len({e.pais_id for e in equipos}) == 1 else None,
+        'ciclo': equipos[0].ciclo if len({e.ciclo_id for e in equipos}) == 1 else None,
+    }
+
+
 @rol_requerido(roles.CAPITAN)
 def inicio(request):
-    """Mi equipo: solo lo que urge, el próximo partido (con el estado de su alineación) y los que vienen."""
-
-    def datos(equipo):
-        partidos = con_estado_de_alineacion(_partidos_de(equipo), equipo)
-        por_jugar = [p for p in partidos if p.estado != Partido.Estado.FINALIZADO]
-        # El próximo: el que se está jugando o, si no hay, el más cercano.
-        por_jugar.sort(key=lambda p: (p.estado != Partido.Estado.EN_VIVO, p.fecha_hora))
-        return {'proximo': por_jugar[0] if por_jugar else None, 'por_delante': por_jugar[1:]}
-
-    return _pagina(request, 'panel/capitan.html', datos)
+    """Mi equipo: solo lo que urge, el próximo partido (con el estado de su alineación) y los que vienen. Con varios equipos,
+    la pestaña «Todos los deportes» (`?equipo=todos`, que se recuerda como el equipo elegido) junta los de todos."""
+    equipos = _equipos(request)
+    equipo = _equipo_elegido(request, equipos)
+    varios = len(equipos) > 1
+    if varios and request.GET.get('equipo') == TODOS:
+        request.session['capitan_todos'] = True
+    todos = varios and bool(request.session.get('capitan_todos'))
+    contexto = {'equipos': equipos, 'equipo': equipo, 'con_todos': varios, 'todos': todos}
+    if todos:
+        contexto.update(_por_jugar(_partidos_de_todos(equipos)), resumen_equipos=_resumen_de(equipos))
+    elif equipo:
+        contexto.update(_por_jugar(con_estado_de_alineacion(_partidos_de(equipo), equipo)))
+    return render(request, 'panel/capitan.html', contexto)
 
 
 @rol_requerido(roles.CAPITAN)

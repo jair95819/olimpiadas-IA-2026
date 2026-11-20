@@ -1,11 +1,18 @@
-{# Cabecera de las páginas del capitán: su equipo y, si capitanea varios, las pestañas para cambiar (el enlace `?equipo=` es relativo: se queda en la misma página). Recibe: equipo, equipos. #}
+{# Cabecera de las páginas del capitán: su equipo y, si capitanea varios, las pestañas para cambiar (el enlace `?equipo=` es relativo: se queda en la misma página). Recibe: equipo, equipos; en Mi equipo, además `con_todos` (añade la pestaña «Todos los deportes») y, con ella elegida, `todos` y `resumen_equipos`. #}
 <div class="lamina-cabecera">
+    {% if todos %}
+    {% if resumen_equipos.pais.bandera_url %}<img class="bandera" src="{{ resumen_equipos.pais.bandera_url }}" alt="">{% endif %}
+    <h1>{% if resumen_equipos.pais %}{{ resumen_equipos.pais }}{% else %}Mis equipos{% endif %}</h1>
+    <p class="subtitulo">{% if resumen_equipos.ciclo %}{{ resumen_equipos.ciclo }} · {% endif %}Todos los deportes</p>
+    {% else %}
     {% if equipo.pais.bandera_url %}<img class="bandera" src="{{ equipo.pais.bandera_url }}" alt="">{% endif %}
     <h1>{{ equipo.pais }}</h1>
     <p class="subtitulo">{{ equipo.ciclo }} · {{ equipo.disciplina.nombre }} {{ equipo.get_genero_display|lower }}</p>
+    {% endif %}
     {% if equipos|length > 1 %}
     <nav class="pestanas" aria-label="Mis equipos">
-      {% for e in equipos %}<a href="?equipo={{ e.id }}"{% if e == equipo %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
+      {% if con_todos %}<a href="?equipo=todos"{% if todos %} aria-current="page"{% endif %}>Todos los deportes</a>{% endif %}
+      {% for e in equipos %}<a href="?equipo={{ e.id }}"{% if e == equipo and not todos %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
     </nav>
     {% endif %}
   </div>

@@ -25,23 +25,19 @@
 </div>
 {% endblock %}
 
-{# Perfil: arriba a la derecha. Un clic lleva a la ficha propia; al pasar el cursor se despliegan usuarios, grupos y la sesión. #}
+{# Perfil: arriba a la derecha. Un clic lleva a la ficha propia; al pasar el cursor se despliegan «Mi perfil» y «Salir». #}
 {% block usertools %}
 {% if has_permission %}
 {% menu_admin available_apps as menu %}
 <div class="menu-item perfil-admin">
-  <a class="perfil-enlace" href="{% if perms.auth.change_user %}{% url 'admin:auth_user_change' user.pk %}{% else %}{% url 'admin:password_change' %}{% endif %}" title="Mi perfil">
+  <a class="perfil-enlace" href="{{ menu.perfil_url }}" title="Mi perfil">
     <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
     <span class="perfil-nombre">{{ user.get_username }}</span>
   </a>
   <ul class="submenu derecha">
     <li class="submenu-titulo">{{ user.get_username }}{% if rol_nombre %} · {{ rol_nombre }}{% endif %}</li>
-    {% if perms.auth.change_user %}<li><a href="{% url 'admin:auth_user_change' user.pk %}">Mi perfil</a></li>{% endif %}
-    {% for m in menu.cuenta %}
-      <li><a href="{{ m.admin_url }}">{{ m.name }}</a>{% if m.add_url %}<a class="mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}</li>
-    {% endfor %}
+    <li><a href="{{ menu.perfil_url }}">Mi perfil</a></li>
     <li class="separador" role="separator"></li>
-    {% if user.has_usable_password %}<li><a href="{% url 'admin:password_change' %}">Cambiar contraseña</a></li>{% endif %}
     <li>
       <form method="post" action="{% url 'admin:logout' %}">
         {% csrf_token %}
@@ -53,28 +49,11 @@
 {% endif %}
 {% endblock %}
 
-{# Apps: cada una es un menú que se despliega al pasar el cursor (o al enfocarlo con el teclado). #}
+{# Barra superior: solo la marca y el perfil. Lo demás (apps, modelos, usuarios y grupos, Mesa de Control) vive en la barra lateral de abajo. #}
 {% block nav-global %}
 {% if has_permission and available_apps %}
 {% menu_admin available_apps as menu %}
-<nav class="menu-admin" aria-label="Aplicaciones">
-  {% for app in menu.apps %}
-    <div class="menu-item">
-      <a class="menu-enlace" href="{{ app.app_url }}">{{ app.name }}</a>
-      <ul class="submenu">
-        {% for m in app.models %}
-          <li>
-            {% if m.admin_url %}<a href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span>{{ m.name }}</span>{% endif %}
-            {% if m.add_url %}<a class="mas" href="{{ m.add_url }}" title="Añadir" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
-  {% endfor %}
-  {% if rol == 'administrador' %}<a class="menu-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>{% endif %}
-</nav>
-
-{# Celular (bajo 1000px): las apps y el perfil pasan a un cajón lateral que abre el botón de hamburguesa, como en el Livescore. #}
+{# Celular (bajo 1000px): la barra lateral y el perfil pasan a un cajón que abre el botón de hamburguesa, como en el Livescore. #}
 <button type="button" class="burger" aria-label="Abrir menú" aria-expanded="false" aria-controls="cajon" data-cajon-abrir data-cajon-desde="1000">
   <span></span><span></span><span></span>
 </button>
@@ -93,21 +72,23 @@
       <p class="cajon-grupo">{{ app.name }}</p>
       {% for m in app.models %}
         <div class="cajon-fila">
-          {% if m.admin_url %}<a class="cajon-enlace" href="{{ m.admin_url }}">{{ m.name }}</a>{% else %}<span class="cajon-enlace">{{ m.name }}</span>{% endif %}
+          {% if m.admin_url %}<a class="cajon-enlace" href="{{ m.admin_url }}"{% if m.activo %} aria-current="page"{% endif %}>{{ m.name }}</a>{% else %}<span class="cajon-enlace">{{ m.name }}</span>{% endif %}
           {% if m.add_url %}<a class="cajon-mas" href="{{ m.add_url }}" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
         </div>
       {% endfor %}
     {% endfor %}
+    {% if menu.cuenta %}
+      <p class="cajon-grupo">Cuentas</p>
+      {% for m in menu.cuenta %}
+        <div class="cajon-fila">
+          <a class="cajon-enlace" href="{{ m.admin_url }}"{% if m.activo %} aria-current="page"{% endif %}>{{ m.name }}</a>
+          {% if m.add_url %}<a class="cajon-mas" href="{{ m.add_url }}" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
+        </div>
+      {% endfor %}
+    {% endif %}
     {% if rol == 'administrador' %}<a class="cajon-enlace" href="{% url 'panel:mesa' %}">Mesa de Control</a>{% endif %}
     <p class="cajon-grupo">Mi cuenta</p>
-    {% if perms.auth.change_user %}<a class="cajon-enlace" href="{% url 'admin:auth_user_change' user.pk %}">Mi perfil</a>{% endif %}
-    {% for m in menu.cuenta %}
-      <div class="cajon-fila">
-        <a class="cajon-enlace" href="{{ m.admin_url }}">{{ m.name }}</a>
-        {% if m.add_url %}<a class="cajon-mas" href="{{ m.add_url }}" aria-label="Añadir {{ m.name }}">+</a>{% endif %}
-      </div>
-    {% endfor %}
-    {% if user.has_usable_password %}<a class="cajon-enlace" href="{% url 'admin:password_change' %}">Cambiar contraseña</a>{% endif %}
+    <a class="cajon-enlace" href="{{ menu.perfil_url }}">Mi perfil</a>
     <form method="post" action="{% url 'admin:logout' %}">
       {% csrf_token %}
       <button type="submit" class="cajon-enlace">Salir</button>
@@ -116,3 +97,6 @@
 </aside>
 {% endif %}
 {% endblock %}
+
+{# Barra lateral (la plantilla propia está en admin/_lateral.html; el inicio la repite en admin/panel_index.html, porque Django vacía ahí el bloque). #}
+{% block nav-sidebar %}{% include "admin/_lateral.html" %}{% endblock %}

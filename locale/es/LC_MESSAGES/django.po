@@ -1,0 +1,19 @@
+# Textos del admin de Django que su catálogo en español deja sin traducir (msgstr vacío).
+# Se compila con: msgfmt -o locale/es/LC_MESSAGES/django.mo locale/es/LC_MESSAGES/django.po
+# (el .mo va en el repo, así que no hace falta gettext para correr el sistema).
+msgid ""
+msgstr ""
+"Project-Id-Version: Olimpiadas 2026\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# Primera opción de los desplegables (por ejemplo, la de «Acción:» en las listas)
+msgid "- Select an option -"
+msgstr "- Elige una opción -"
+
+# Botón de la barra de acciones de una lista
+msgid "Run"
+msgstr "Ejecutar"

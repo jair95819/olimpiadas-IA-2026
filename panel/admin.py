@@ -7,7 +7,8 @@ from .models import Capitan
 admin.site.site_title = 'Olimpiadas 2026'
 admin.site.site_header = 'Olimpiadas 2026'
 admin.site.index_title = 'Administración'
-admin.site.enable_nav_sidebar = False  # las apps van en la barra superior (admin/base_site.html)
+admin.site.index_template = 'admin/panel_index.html'  # el inicio también lleva la barra lateral
+admin.site.enable_nav_sidebar = True  # solo abre el hueco: la barra lateral es propia (bloque `nav-sidebar` de admin/base_site.html)
 
 
 class CapitanInline(admin.TabularInline):

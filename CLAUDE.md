@@ -18,7 +18,7 @@ Todo pasa por `make` (`make help` lista los objetivos). Postgres corre en Docker
 - `make demo`: base aparte `sports_demo` con un torneo de prueba + backend (:8000) + frontend (:3000). Crea los usuarios `admin`, `mesa` y `capitan` (clave `demo`; capitán de Perú masculino) y jugadores con DNI `7` + id del equipo (3 cifras) + n.º (4 cifras) y código `U` + id (3) + n.º (3) para probar el lector (el comando imprime un ejemplo). Es la forma de ver el sistema con datos sin tocar la base real. `make dev` hace lo mismo sobre la base real; no pueden correr a la vez (mismos puertos).
 - `make check`: `manage.py check` + todos los tests + tests del frontend + `tsc` + `next build`. Es la revisión completa.
 - Un solo test (requiere `make db`, los tests usan Postgres):
-  `.venv/bin/python manage.py test torneo.tests.PosicionesTests.test_puntos_3_1_0_y_orden`
+  `.venv/bin/python manage.py test torneo.tests.test_posiciones.PosicionesTests.test_puntos_3_1_0_y_orden`
 - Frontend: `cd frontend && npm run typecheck` / `npm run build` / `npm test` (lógica de llaves, con `node --test`). No hay linter configurado.
 
 ## Estructura del código
@@ -35,6 +35,7 @@ Todo está repartido en módulos pequeños por tema; ningún archivo mezcla resp
   - `consultas.py` (consultas compartidas), `destinos.py` (el `next` seguro), `competicion.py` (el armado de la Competición), `llaves.py` (las llaves del celular), `presentacion.py`, `roles.py`, `templatetags/panel_extras.py`.
   - `static/panel/`: `css/` (un archivo numerado por tema, cargados en orden desde `templates/panel/_estilos.html`; la cascada depende del orden), `js/` (módulos ES sin empaquetador, con `panel.js` como entrada), `tokens.css`, `admin.css`, `cajon.*`, `vendor/`.
   - `estaticos.py`: dónde están los CSS y JS (los tests los leen juntos).
+- **Tests**: `torneo/tests/` y `panel/tests/` son paquetes con un módulo por tema (`test_posiciones`, `test_gestion_goles`, `test_mesa_validacion`, `test_capitan_partido`…) y un `base.py` con lo que comparten (equipos de ejemplo, `FutbolBase`, `Datos`, `MesaBase`, `CapitanBase`); los de `livescore/` siguen en `livescore/tests.py`. Un archivo de tests nuevo debe llamarse `test_*.py` o Django no lo encuentra.
 - `livescore/`: la API pública de solo lectura. `core/`: configuración.
 
 **Frontend (Next, `frontend/`)**

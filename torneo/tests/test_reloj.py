@@ -3,10 +3,33 @@
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
-from . import detalle as dj
-from . import gestion, reloj
-from .models import Partido
-from .tests_gestion import T0, FutbolBase, en
+from .. import detalle as dj, gestion, reloj
+from ..models import Partido
+from .base import en, FutbolBase, T0
+
+
+class HitosDelRelojTests(FutbolBase):
+    """Las incidencias llevan el inicio y el fin de cada tiempo (los hitos del reloj)."""
+
+    def test_los_hitos_siguen_las_marcas_del_reloj(self):
+        r = reloj.nuevo(T0)
+        self.assertEqual([h['clave'] for h in reloj.hitos(r)], ['INICIO_1T'])
+        r = reloj.finalizar_primer_tiempo(r, en(15, 40))
+        r = reloj.iniciar_segundo_tiempo(r, en(20))
+        r = reloj.finalizar(r, en(36))
+        hitos = reloj.hitos(r)
+        self.assertEqual(
+            [(h['etiqueta'], h['texto']) for h in hitos],
+            [('Inicio del partido', '00:00'), ('Fin del primer tiempo', '15+00:40'), ('Inicio del segundo tiempo', '15:00'), ('Fin del partido', '30+01:00')],
+        )
+        self.assertEqual([h['peso'] for h in hitos], [-1, 1, -1, 1])
+
+    def test_sin_reloj_no_hay_hitos(self):
+        self.assertEqual(reloj.hitos(None), [])
+        self.assertEqual(reloj.hitos({**reloj.nuevo(T0), 'inicio_1t': None}), [])
+
+    def test_si_termino_en_el_primer_tiempo_el_fin_marca_donde_se_detuvo(self):
+        self.assertEqual(reloj.hitos(reloj.finalizar(reloj.nuevo(T0), en(9, 30)))[-1]['texto'], '09:30')
 
 
 class MinutoTests(SimpleTestCase):

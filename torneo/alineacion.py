@@ -69,7 +69,7 @@ class AlineacionForm(forms.Form):
                     label=str(j), choices=ROLES, required=False,
                     initial='' if convocado is None else 'titular' if convocado.titular else 'suplente',
                     # Bloqueado: equipo validado, jugador ya validado, o jugador inhabilitado que no estaba convocado.
-                    disabled=equipo.id in self.verificados or j.id in self.validados or (not j.habilitado and convocado is None),
+                    disabled=equipo.id in self.verificados or j.id in self.validados or (not j.disponible and convocado is None),
                 )
                 campo.jugador = j  # las pantallas muestran dorsal y nombre por separado
                 campo.validado = j.id in self.validados

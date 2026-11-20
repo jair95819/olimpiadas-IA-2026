@@ -194,3 +194,12 @@ export function soloFinal(partido: Partido, titulo: string): Llaves {
   const final: Cruce = { id: 'final', titulo, a: deEquipo(partido.equipo_a), b: deEquipo(partido.equipo_b), partido }
   return { semifinales: [], final, campeon: ganadorDe(final), tercero: null, sueltos: [] }
 }
+
+/**
+ * La fase que se abre primero en las llaves del celular (que muestran una fase a la vez): la semifinal si alguna sigue por jugar (o sin
+ * partido todavía) y, si no, la final (con el tercer puesto debajo).
+ */
+export function faseActiva(llaves: Llaves): 'semifinal' | 'final' {
+  const pendiente = (c: Cruce) => c.partido?.estado !== 'finalizado'
+  return llaves.semifinales.some(pendiente) ? 'semifinal' : 'final'
+}

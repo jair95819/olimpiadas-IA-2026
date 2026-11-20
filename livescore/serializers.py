@@ -7,7 +7,7 @@ from torneo.models import Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, P
 class PaisSerializer(serializers.ModelSerializer):
     class Meta:
         model = Pais
-        fields = ['id', 'nombre', 'bandera_url']
+        fields = ['id', 'nombre', 'bandera_url', 'abreviatura']
 
 
 class CicloSerializer(serializers.ModelSerializer):

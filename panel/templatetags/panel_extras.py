@@ -30,6 +30,25 @@ def marcador(partido):
     return {'texto': f'{d["sets_a"]} - {d["sets_b"]}', 'nota': '', 'a': d['sets_a'], 'b': d['sets_b']}
 
 
+@register.simple_tag(takes_context=True)
+def enlace_categoria(context, partido, destino='deporte'):
+    """A dónde llevan los chips de un partido, como en el Livescore: el deporte, a los partidos de su categoría; la fase, a la Fase de Grupos
+    si es un grupo o a la Eliminatoria si no. Es la Competición del capitán o la de la Mesa (y el Administrador), según el rol."""
+    nombre = 'panel:competicion' if context.get('rol') == 'capitan' else 'panel:mesa_competicion'
+    fase = partido.fase_grupo
+    vista = 'partidos' if destino == 'deporte' else ('tablas' if fase.tipo == 'grupo' else 'eliminatoria')
+    return f'{reverse(nombre)}?disciplina={fase.disciplina_id}&genero={fase.genero}&vista={vista}'
+
+
+@register.simple_tag
+def enlace_partido(partido, nombre):
+    """A dónde lleva un partido en la Competición: al detalle de solo lectura del capitán o a la gestión de la Mesa (`nombre`, una ruta del
+    panel). La gestión pide los dos equipos: sin ellos no hay enlace («»), la tarjeta se ve pero no lleva a ningún lado."""
+    if nombre == 'panel:partido' and not partido.tiene_equipos:
+        return ''
+    return reverse(nombre, args=[partido.pk])
+
+
 @register.simple_tag
 def reloj_partido(partido):
     """El reloj de un partido de fútbol en vivo para pintarlo: el período, el minuto («23'», «15+2'», «Entretiempo») y

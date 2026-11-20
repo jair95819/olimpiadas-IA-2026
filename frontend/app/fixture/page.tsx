@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { AutoRefresh } from '@/components/AutoRefresh'
 import { Cronograma } from '@/components/Cronograma'
+import { DesplegableDeLinks } from '@/components/DesplegableDeLinks'
 import { api, type Partido } from '@/lib/api'
 import { cargarCategorias } from '@/lib/categorias'
 import { agruparPorHora } from '@/lib/cronograma'
@@ -9,6 +10,7 @@ export const metadata = { title: 'Fixture · Olimpiadas 2026' }
 
 // Todos los partidos, de todos los deportes: los que se juegan ahora, los que vienen y los ya jugados.
 // Los chips filtran por deporte y categoría (`?disciplina=1&genero=masculino`); el filtro vive en la dirección, sin estado en el navegador.
+// En el celular los chips son un desplegable.
 export default async function Fixture({ searchParams }: { searchParams: Promise<{ disciplina?: string; genero?: string }> }) {
   const { disciplina, genero } = await searchParams
   const filtrado = !!disciplina && !!genero
@@ -24,12 +26,21 @@ export default async function Fixture({ searchParams }: { searchParams: Promise<
     { titulo: 'Finalizados', dias: agruparPorHora(por('finalizado'), 'desc') },
   ].filter((s) => s.dias.length)
 
+  const hrefDe = (c: { disciplina: number | string; genero: string }) => `/fixture?disciplina=${c.disciplina}&genero=${c.genero}`
+  const activa = filtrado ? hrefDe({ disciplina: disciplina!, genero: genero! }) : '/fixture'
   return (
     <div className="lamina">
       <header className="lamina-cabecera">
         <h1>Fixture</h1>
         {categorias.length > 0 && (
-          <nav className="pestanas" aria-label="Filtrar por deporte">
+          <DesplegableDeLinks
+            etiqueta="Filtrar por deporte"
+            activa={activa}
+            opciones={[{ href: '/fixture', texto: 'Todos los deportes' }, ...categorias.map((c) => ({ href: hrefDe(c), texto: c.texto }))]}
+          />
+        )}
+        {categorias.length > 0 && (
+          <nav className="pestanas solo-escritorio" aria-label="Filtrar por deporte">
             <Link href="/fixture" aria-current={filtrado ? undefined : 'page'}>Todos</Link>
             {categorias.map((c) => (
               <Link

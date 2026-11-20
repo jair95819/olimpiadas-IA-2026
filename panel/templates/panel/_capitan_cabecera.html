@@ -1,4 +1,4 @@
-{# Cabecera de las páginas del capitán: su equipo y, si capitanea varios, las pestañas para cambiar (el enlace `?equipo=` es relativo: se queda en la misma página). Recibe: equipo, equipos; en Mi equipo, además `con_todos` (añade la pestaña «Todos los deportes») y, con ella elegida, `todos` y `resumen_equipos`. #}
+{# Cabecera de las páginas del capitán: su equipo y, si capitanea varios, la lista (escritorio) o el desplegable (celular) para cambiar (el enlace `?equipo=` es relativo: se queda en la misma página). Recibe: equipo, equipos; en Mi equipo, además `con_todos` (añade la opción «Todos los deportes») y, con ella elegida, `todos` y `resumen_equipos`. #}
 <div class="lamina-cabecera">
     {% if todos %}
     {% if resumen_equipos.pais.bandera_url %}<img class="bandera" src="{{ resumen_equipos.pais.bandera_url }}" alt="">{% endif %}
@@ -10,9 +10,18 @@
     <p class="subtitulo">{{ equipo.ciclo }} · {{ equipo.disciplina.nombre }} {{ equipo.get_genero_display|lower }}</p>
     {% endif %}
     {% if equipos|length > 1 %}
-    <nav class="pestanas" aria-label="Mis equipos">
+    {# Qué equipo (o «Todos los deportes») se ve: una lista de pastillas en pantalla ancha y un desplegable en el celular (bajo 760px). #}
+    <nav class="pestanas solo-escritorio" aria-label="Mis equipos">
       {% if con_todos %}<a href="?equipo=todos"{% if todos %} aria-current="page"{% endif %}>Todos los deportes</a>{% endif %}
       {% for e in equipos %}<a href="?equipo={{ e.id }}"{% if e == equipo and not todos %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
     </nav>
+    {# Con `id` sigue abierto cuando la página se actualiza sola. #}
+    <details class="filtro-desplegable centrado solo-celular" id="elegir-equipo">
+      <summary class="filtro-pastilla">{% if todos %}Todos los deportes{% else %}{{ equipo.pais }} · {{ equipo.disciplina.nombre }} {{ equipo.get_genero_display|lower }}{% endif %}</summary>
+      <nav class="filtro-opciones" aria-label="Mis equipos">
+        {% if con_todos %}<a class="filtro-opcion" href="?equipo=todos"{% if todos %} aria-current="page"{% endif %}>Todos los deportes</a>{% endif %}
+        {% for e in equipos %}<a class="filtro-opcion" href="?equipo={{ e.id }}"{% if e == equipo and not todos %} aria-current="page"{% endif %}>{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</a>{% endfor %}
+      </nav>
+    </details>
     {% endif %}
   </div>

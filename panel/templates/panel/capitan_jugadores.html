@@ -19,26 +19,28 @@
             </thead>
             <tbody>
               {% for f in plantel %}
-              <tr{% if not f.jugador.habilitado %} class="baja"{% endif %}>
+              <tr{% if not f.jugador.disponible %} class="baja"{% endif %}>
                 <td>{{ f.jugador.dorsal|default:"–" }}</td>
                 <td class="izq">{{ f.jugador.nombre }}</td>
                 <td class="opc">{{ f.partidos }}</td>
                 {% if equipo.disciplina.tipo == 'futbol' %}<td class="opc">{{ f.goles }}</td><td class="opc">{{ f.asistencias }}</td>{% endif %}
-                <td class="izq estado">{% if f.jugador.habilitado %}<span class="opc">Disponible</span>{% else %}<span class="etiqueta-baja">Inhabilitado</span>{% endif %}</td>
+                <td class="izq estado">{% if f.jugador.inhabilitado_por_mesa %}<span class="etiqueta-baja">Jugador inhabilitado por la Mesa</span> <small class="motivo-mesa">{{ f.jugador.get_motivo_inhabilitacion_display }}</small>{% elif f.jugador.habilitado %}<span class="opc">Disponible</span>{% else %}<span class="etiqueta-baja">Inhabilitado</span>{% endif %}</td>
                 <td>
+                  {% if not f.jugador.inhabilitado_por_mesa %}
                   <form method="post" action="{% url 'panel:capitan_jugador' f.jugador.pk %}" data-rapido>
                     {% csrf_token %}
                     <input type="hidden" name="habilitado" value="{% if f.jugador.habilitado %}0{% else %}1{% endif %}">
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                     <button type="submit" class="boton{% if not f.jugador.habilitado %} principal{% endif %}">{% if f.jugador.habilitado %}Inhabilitar{% else %}Habilitar{% endif %}</button>
                   </form>
+                  {% endif %}
                 </td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-        <p class="ayuda">Un jugador inhabilitado (por lesión) sigue en tu plantel, pero no se puede convocar a una alineación nueva. Tú lo habilitas de nuevo cuando se recupere.</p>
+        <p class="ayuda">Un jugador inhabilitado (por lesión) sigue en tu plantel, pero no se puede convocar a una alineación nueva. Tú lo habilitas de nuevo cuando se recupere. Si la Mesa inhabilita a un jugador, solo la Mesa puede retirarlo.</p>
         {% else %}
           <p class="vacio">Este equipo todavía no tiene jugadores.</p>
         {% endif %}

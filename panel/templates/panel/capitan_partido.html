@@ -42,14 +42,14 @@
     {% for campo in bloque.campos %}
       <div class="jugador-fila{% if campo.errors %} con-error{% endif %}">
         <span class="dorsal">{{ campo.field.jugador.dorsal|default:"–" }}</span>
-        <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% elif not campo.field.jugador.dni and not campo.field.jugador.codigo %} <span class="etiqueta-baja" title="La Mesa no podrá validarlo escaneando">Sin DNI ni código</span>{% endif %}{% if not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
+        <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% elif not campo.field.jugador.dni and not campo.field.jugador.codigo %} <span class="etiqueta-baja" title="La Mesa no podrá validarlo escaneando">Sin DNI ni código</span>{% endif %}{% if campo.field.jugador.inhabilitado_por_mesa %} <span class="etiqueta-baja" title="{{ campo.field.jugador.get_motivo_inhabilitacion_display }}">Jugador inhabilitado por la Mesa</span>{% elif not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
         {{ campo }}
       </div>
     {% empty %}
       <p class="ayuda">Tu equipo todavía no tiene jugadores: avisa a un administrador.</p>
     {% endfor %}
     {% if editable %}
-      <p class="ayuda">{{ bloque.convocados }} convocado{{ bloque.convocados|pluralize }}. Los jugadores inhabilitados no se pueden convocar: los habilitas en <a href="{% url 'panel:capitan' %}?equipo={{ equipo.pk }}">Mi equipo</a>.</p>
+      <p class="ayuda">{{ bloque.convocados }} convocado{{ bloque.convocados|pluralize }}. Los jugadores inhabilitados no se pueden convocar: los habilitas en <a href="{% url 'panel:capitan' %}?equipo={{ equipo.pk }}">Mi equipo</a> (si los inhabilitó la Mesa, solo la Mesa puede retirarlo).</p>
       <button type="submit" class="boton principal grande">Guardar alineación</button>
     {% endif %}
   </form>

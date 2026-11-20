@@ -163,7 +163,7 @@ def contexto_validacion(partido):
         filas = [
             {
                 'alineacion': a, 'jugador': a.jugador, 'validado': a.validado,
-                'sin_id': not (a.jugador.dni or a.jugador.codigo), 'inhabilitado': not a.jugador.habilitado,
+                'sin_id': not (a.jugador.dni or a.jugador.codigo), 'inhabilitado': not a.jugador.disponible, 'por_mesa': a.jugador.inhabilitado_por_mesa,
             }
             for a in suyos
         ]

@@ -5,25 +5,110 @@
 <div class="lamina">
   <div class="lamina-cabecera">
     <h1>Inhabilitados</h1>
-    <p class="subtitulo">Jugadores que su capitán marcó como no disponibles (lesión). No se pueden convocar a una alineación nueva</p>
+    <p class="subtitulo">Jugadores que no se pueden convocar a una alineación nueva</p>
   </div>
   <div class="lamina-cuerpo">
-    <div class="grupo">
-      {% regroup jugadores by equipo as por_equipo %}
-      {% for g in por_equipo %}
-        <div class="equipo-titulo">
-          {% if g.grouper.pais.bandera_url %}<img src="{{ g.grouper.pais.bandera_url }}" alt="" width="48" height="32">{% endif %}
-          <span class="nombre">{{ g.grouper.pais }}</span>
-          <span class="etapa">{{ g.grouper.ciclo }}</span>
-          <span class="etapa">{{ g.grouper.disciplina.nombre }} {{ g.grouper.get_genero_display|lower }}</span>
-        </div>
-        <table class="plantel">
-          <tbody>{% for j in g.list %}<tr><td>{{ j.dorsal|default:"–" }}</td><td>{{ j.nombre }}</td></tr>{% endfor %}</tbody>
-        </table>
-      {% empty %}
-        <p class="vacio">No hay jugadores inhabilitados.</p>
-      {% endfor %}
-    </div>
+
+    <section>
+      <h2 class="seccion-titulo">Por capitán</h2>
+      <div class="grupo">
+        <p class="ayuda sin-margen">Los que su capitán marcó como no disponibles (lesión). Solo el capitán los habilita de nuevo.</p>
+        {% regroup por_capitan by equipo as por_equipo %}
+        {% for g in por_equipo %}
+          <div class="equipo-titulo">
+            {% if g.grouper.pais.bandera_url %}<img src="{{ g.grouper.pais.bandera_url }}" alt="" width="48" height="32">{% endif %}
+            <span class="nombre">{{ g.grouper.pais }}</span>
+            <span class="etapa">{{ g.grouper.ciclo }}</span>
+            <span class="etapa">{{ g.grouper.disciplina.nombre }} {{ g.grouper.get_genero_display|lower }}</span>
+          </div>
+          <table class="plantel">
+            <tbody>{% for j in g.list %}<tr><td>{{ j.dorsal|default:"–" }}</td><td>{{ j.nombre }}</td></tr>{% endfor %}</tbody>
+          </table>
+        {% empty %}
+          <p class="vacio">No hay jugadores inhabilitados por su capitán.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section>
+      <h2 class="seccion-titulo">Por Mesa/Árbitro</h2>
+      <div class="grupo">
+        <p class="ayuda sin-margen">Los que la Mesa o el árbitro dejaron fuera por un motivo. Su capitán los ve como «Jugador inhabilitado por la Mesa» y no puede levantarlo: se retiran aquí cuando termine la inhabilitación.</p>
+
+        {# Cerrado al entrar: el botón lo abre y la × de la esquina del formulario lo cierra. #}
+        <details class="plegable-nueva" id="nueva-inhabilitacion">
+          <summary class="boton principal">+ Añadir inhabilitación</summary>
+          <form method="post" action="{% url 'panel:inhabilitacion_agregar' %}" class="form-inhabilitar" data-inhabilitar>
+            <button type="button" class="cerrar-formulario" data-cerrar-details aria-label="Cerrar el formulario" title="Cerrar">×</button>
+            {% csrf_token %}
+            <div class="campo">
+              <label for="ih-pais">País</label>
+              <select id="ih-pais" data-sel-pais>
+                <option value="">Todos los países</option>
+                {% for id, nombre in paises %}<option value="{{ id }}">{{ nombre }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="campo">
+              <label for="ih-equipo">Equipo</label>
+              <select id="ih-equipo" data-sel-equipo>
+                <option value="">Todos los equipos</option>
+                {% for e in equipos %}<option value="{{ e.pk }}" data-pais="{{ e.pais_id }}">{{ e.pais }} · {{ e.disciplina.nombre }} {{ e.get_genero_display|lower }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="campo">
+              <label for="ih-jugador">Jugador</label>
+              <select id="ih-jugador" name="jugador" required data-sel-jugador>
+                <option value="">Elige un jugador</option>
+                {% if not grupos %}<option value="" disabled>No hay jugadores registrados: agrégalos en la ficha de cada equipo</option>{% endif %}
+                {% for g in grupos %}
+                <optgroup label="{{ g.equipo.pais }} · {{ g.equipo.disciplina.nombre }} {{ g.equipo.get_genero_display|lower }}" data-pais="{{ g.equipo.pais_id }}" data-equipo="{{ g.equipo.pk }}">
+                  {% for j in g.jugadores %}<option value="{{ j.pk }}">{{ j.dorsal|default:"–" }} · {{ j.nombre }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="campo">
+              <label for="ih-motivo">Motivo</label>
+              <select id="ih-motivo" name="motivo" required>
+                <option value="">Elige un motivo</option>
+                {% for valor, nombre in motivos %}<option value="{{ valor }}">{{ nombre }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-inhabilitar-boton"><button type="submit" class="boton principal">Inhabilitar</button></div>
+          </form>
+        </details>
+
+        {% regroup por_mesa by equipo as por_equipo_mesa %}
+        {% for g in por_equipo_mesa %}
+          <div class="equipo-titulo">
+            {% if g.grouper.pais.bandera_url %}<img src="{{ g.grouper.pais.bandera_url }}" alt="" width="48" height="32">{% endif %}
+            <span class="nombre">{{ g.grouper.pais }}</span>
+            <span class="etapa">{{ g.grouper.ciclo }}</span>
+            <span class="etapa">{{ g.grouper.disciplina.nombre }} {{ g.grouper.get_genero_display|lower }}</span>
+          </div>
+          <table class="plantel plantel-mesa">
+            <tbody>
+              {% for j in g.list %}
+              <tr>
+                <td>{{ j.dorsal|default:"–" }}</td>
+                <td class="izq">{{ j.nombre }}<small class="desde">desde {{ j.inhabilitado_desde|date:"j M, H:i" }}</small></td>
+                <td class="izq"><span class="etiqueta-motivo">{{ j.get_motivo_inhabilitacion_display }}</span></td>
+                <td class="retirar">
+                  <form method="post" action="{% url 'panel:inhabilitacion_retirar' j.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="boton" title="La inhabilitación terminó: vuelve a poder convocarse">Retirar</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% empty %}
+          <p class="vacio">No hay jugadores inhabilitados por la Mesa.</p>
+        {% endfor %}
+      </div>
+    </section>
+
   </div>
 </div>
 {% endblock %}

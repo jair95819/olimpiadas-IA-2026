@@ -24,7 +24,7 @@ export default async function CategoriaLayout({
     <div className="lamina">
       <header className="lamina-cabecera">
         <h1>{nombre}</h1>
-        <Pestanas items={[
+        <Pestanas deslizable items={[
           { href: `${base}/partidos`, texto: 'Partidos' },
           ...(conGrupos ? [{ href: `${base}/grupos`, texto: 'Fase de Grupos' }] : []),
           { href: `${base}/eliminatoria`, texto: 'Eliminatoria' },

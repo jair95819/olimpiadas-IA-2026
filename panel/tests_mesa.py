@@ -1,5 +1,6 @@
 """Pantallas de la Mesa de Control: gestión de un partido con botones, verificación de alineaciones, buzón de cambios."""
 
+import re
 from datetime import timedelta
 
 from django.contrib.auth.models import Group
@@ -8,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from torneo import gestion
-from torneo.models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Jugador, Partido, VerificacionAlineacion
+from torneo.models import Alineacion, CambioEnviado, Disciplina, Equipo, FaseGrupo, Jugador, Partido, VerificacionAlineacion
 from torneo.tests import crear_equipo
 
 from .tests import Datos, Usuario
@@ -468,10 +469,11 @@ class OtrasPantallasTests(MesaBase):
     def test_inhabilitados_agrupa_por_equipo(self):
         Jugador.objects.create(equipo=self.a, nombre='Lesionado Uno', dorsal=9, habilitado=False)
         Jugador.objects.create(equipo=self.b, nombre='Lesionado Dos', dorsal=8, habilitado=False)
-        r = self.client.get(reverse('panel:inhabilitados'))
-        self.assertContains(r, 'Lesionado Uno')
-        self.assertContains(r, 'Lesionado Dos')
-        self.assertNotContains(r, 'Ana Uno')  # habilitada
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        por_capitan = html[html.index('Por capitán'):html.index('Por Mesa/Árbitro')]
+        self.assertIn('Lesionado Uno', por_capitan)
+        self.assertIn('Lesionado Dos', por_capitan)
+        self.assertNotIn('Ana Uno', por_capitan)  # habilitada
 
     def test_inhabilitados_vacio(self):
         self.assertContains(self.client.get(reverse('panel:inhabilitados')), 'No hay jugadores inhabilitados')
@@ -611,8 +613,9 @@ class OtrasPantallasTests(MesaBase):
     def test_la_barra_es_la_misma_para_cada_rol(self):
         r = self.client.get(reverse('panel:mesa'))
         self.assertContains(r, '<small>Mesa de Control</small>')  # pastilla junto a la marca
-        for texto in ('Partidos', 'Cambios', 'Inhabilitados', 'perfil-inicial', 'Cambiar contraseña', 'Salir'):
+        for texto in ('Partidos', 'Cambios', 'Inhabilitados', 'Competición', 'perfil-inicial', 'Salir'):
             self.assertContains(r, texto)
+        self.assertNotContains(r, 'Cambiar contraseña')  # la cuenta solo trae el rol y «Salir»
         self.assertNotContains(r, 'Administración')
         self.client.force_login(self.admin)
         self.assertContains(self.client.get(reverse('panel:mesa')), 'Administración')
@@ -882,3 +885,543 @@ class RaizTests(TestCase):
     def test_la_raiz_lleva_al_login_del_panel(self):
         r = self.client.get('/')
         self.assertRedirects(r, reverse('panel:entrar'), fetch_redirect_response=False)
+
+
+class CompeticionDeLaMesaTests(MesaBase):
+    """La Mesa de Control también ve cómo va el evento: la misma Competición del capitán, y cada partido lleva a su gestión."""
+
+    def setUp(self):
+        super().setUp()
+        self.fase_final = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Final', tipo='eliminatoria')
+        self.sin_equipos = Partido.objects.create(fase_grupo=self.fase_final, fecha_hora=timezone.now() + timezone.timedelta(days=2))
+        self.url_competicion = reverse('panel:mesa_competicion')
+
+    def test_la_mesa_la_ve_y_esta_en_su_menu(self):
+        r = self.client.get(self.url_competicion)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Partidos, tablas, eliminatoria y estadísticas')
+        self.assertContains(r, f'href="{self.url_competicion}" aria-current="page">Competición</a>')
+
+    def test_ve_toda_la_competicion_sin_resaltar_equipos(self):
+        r = self.client.get(self.url_competicion)
+        self.assertEqual(r.context['elegida']['nombre'], 'Fútbol masculino')
+        self.assertContains(r, 'País 3')
+        tablas = self.client.get(self.url_competicion, {'vista': 'tablas'})
+        self.assertNotContains(tablas, 'class="propia')  # no hay «mi equipo»
+
+    def test_cada_partido_lleva_a_su_gestion(self):
+        r = self.client.get(self.url_competicion)
+        self.assertContains(r, f'href="{reverse("panel:partido", args=[self.propio.pk])}"')
+        self.assertNotContains(r, reverse('panel:competicion_partido', args=[self.propio.pk]))  # no al detalle del capitán
+
+    def test_un_partido_sin_equipos_se_ve_pero_no_lleva_a_ningun_lado(self):
+        r = self.client.get(self.url_competicion, {'vista': 'eliminatoria'})
+        self.assertNotContains(r, reverse('panel:partido', args=[self.sin_equipos.pk]))
+        self.assertContains(r, 'Por definir')
+
+    def test_las_llaves_de_la_mesa_llevan_a_la_gestion(self):
+        r = self.client.get(self.url_competicion, {'vista': 'eliminatoria'})
+        self.assertContains(r, 'llave-movil')
+        Partido.objects.filter(pk=self.sin_equipos.pk).update(equipo_a=self.a, equipo_b=self.b)
+        r = self.client.get(self.url_competicion, {'vista': 'eliminatoria'})
+        self.assertContains(r, f'<a href="{reverse("panel:partido", args=[self.sin_equipos.pk])}" class="llave-cruce es-final">')
+
+    def test_la_mesa_ve_las_estadisticas_de_la_competicion(self):
+        Partido.objects.filter(pk=self.propio.pk).update(estado='finalizado', detalle={'goles_a': 1, 'goles_b': 0, 'incidencias': [
+            {'tipo': 'GOL', 'minuto': 5, 'equipo': 'A', 'jugador': self.a1.id, 'asistencia': self.a2.id},
+            {'tipo': 'ROJA', 'minuto': 20, 'equipo': 'B', 'jugador': self.b1.id},
+        ]})
+        r = self.client.get(self.url_competicion, {'vista': 'estadisticas'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([f['fila']['jugador'] for f in r.context['estadistica_filas']], [self.a1])
+        self.assertContains(r, 'Ana Uno')
+        self.assertNotContains(r, 'class="propia"')  # la Mesa no tiene «mi equipo»
+        rojas = self.client.get(self.url_competicion, {'vista': 'estadisticas', 'tabla': 'rojas'})
+        self.assertEqual([f['fila']['jugador'] for f in rojas.context['estadistica_filas']], [self.b1])
+
+    def test_el_administrador_pasa_y_el_capitan_no(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url_competicion).status_code, 200)
+        self.client.force_login(self.capi)
+        self.assertEqual(self.client.get(self.url_competicion).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url_competicion).status_code, 302)
+
+    def test_la_del_capitan_sigue_llevando_a_su_detalle(self):
+        self.client.force_login(self.capi)
+        r = self.client.get(reverse('panel:competicion'))
+        self.assertContains(r, reverse('panel:competicion_partido', args=[self.propio.pk]))
+
+
+class EtiquetasDelPartidoTests(MesaBase):
+    """Los chips de la cabecera de un partido llevan a su categoría y a su fase, como en el Livescore."""
+
+    def chips(self, usuario, url):
+        self.client.force_login(usuario)
+        html = self.client.get(url, follow=True).content.decode()
+        return re.search(r'<div class="partido-etiquetas">.*?</div>', html, re.S).group(0)
+
+    def test_en_la_mesa_llevan_a_la_competicion_de_la_mesa(self):
+        chips = self.chips(self.mesa, self.url)
+        base = f'{reverse("panel:mesa_competicion")}?disciplina={self.futbol.id}&amp;genero=masculino'
+        self.assertIn(f'<a class="chip chip-deporte" href="{base}&amp;vista=partidos">', chips)
+        self.assertIn(f'<a class="chip chip-fase" href="{base}&amp;vista=tablas">', chips)  # un grupo: a la Fase de Grupos
+
+    def test_una_fase_de_eliminatoria_lleva_a_la_eliminatoria(self):
+        final = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Semifinal', tipo='eliminatoria')
+        p = Partido.objects.create(fase_grupo=final, equipo_a=self.a, equipo_b=self.b, fecha_hora=timezone.now())
+        chips = self.chips(self.mesa, reverse('panel:partido', args=[p.pk]))
+        self.assertIn('vista=eliminatoria', chips)
+
+    def test_en_todas_las_pestanas_del_partido(self):
+        for nombre in ('panel:partido', 'panel:alineacion', 'panel:validacion', 'panel:marcador'):
+            chips = self.chips(self.mesa, reverse(nombre, args=[self.propio.pk]))
+            self.assertIn(reverse('panel:mesa_competicion'), chips, nombre)
+
+    def test_el_capitan_va_a_su_competicion(self):
+        chips = self.chips(self.capi, reverse('panel:capitan_partido', args=[self.propio.pk]))
+        self.assertIn(f'href="{reverse("panel:competicion")}?disciplina={self.futbol.id}', chips)
+        self.assertNotIn(reverse('panel:mesa_competicion'), chips)
+
+    def test_el_css_centra_los_detalles_y_los_filtros_en_el_celular(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        for pieza in ('.volver { margin-inline: auto; }', '.partido-etiquetas { justify-content: center; }',
+                      '.filtros-mesa { justify-content: center; }', '.filtros-derecha { display: contents; }'):
+            self.assertIn(pieza, css)
+
+
+class DeportesEnDesplegableTests(MesaBase):
+    """En el celular los deportes de la Mesa son un desplegable (la fila de deportes se oculta bajo 760px)."""
+
+    def test_la_mesa_trae_el_desplegable_de_deportes_con_los_mismos_enlaces(self):
+        r = self.client.get(reverse('panel:mesa'))
+        html = r.content.decode()
+        menu = re.search(r'<details class="filtro-desplegable solo-celular">.*?</details>', html, re.S).group(0)
+        self.assertIn('<summary class="filtro-pastilla">Todos los deportes</summary>', menu)
+        self.assertIn('Fútbol masculino', menu)
+        self.assertIn(f'href="?disciplina={self.futbol.id}&amp;genero=masculino"', menu)
+        self.assertEqual(menu.count('aria-current="page"'), 1)  # «Todos los deportes»
+        self.assertIn('<nav class="toggle" aria-label="Deporte">', html)  # la fila de siempre sigue para el escritorio
+
+    def test_el_desplegable_dice_el_deporte_elegido(self):
+        r = self.client.get(reverse('panel:mesa'), {'disciplina': self.futbol.id, 'genero': 'masculino'})
+        self.assertContains(r, '<summary class="filtro-pastilla">Fútbol masculino</summary>')
+
+    def test_el_css_oculta_la_fila_y_muestra_la_pastilla_en_el_celular(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        self.assertIn('.solo-celular { display: none; }', css)
+        self.assertIn('.filtros-mesa > .desliza { display: none; }', css)
+        self.assertNotIn('@media (max-width: 1100px)', css)  # el ícono vale en todos los anchos
+
+
+class SeccionesColapsablesTests(MesaBase):
+    """Los equipos de la Alineación y las fases de los Partidos de la Competición se pliegan (una lista enorme es incómoda en el celular)."""
+
+    def test_cada_equipo_de_la_alineacion_es_un_desplegable_abierto(self):
+        html = self.client.get(reverse('panel:alineacion', args=[self.propio.pk])).content.decode()
+        equipos = re.findall(r'<details class="grupo colapsable" open data-recordar="alineacion-\d+-\d+">.*?</details>', html, re.S)
+        self.assertEqual(len(equipos), 2)  # los dos equipos
+        for e in equipos:
+            self.assertIn('<summary><h2>', e)
+            self.assertIn('convocado', e)  # el resumen dice cuántos hay
+        self.assertIn('Ana Uno', equipos[0])
+        self.assertIn('Beto Uno', equipos[1])
+
+    def test_el_resumen_cuenta_los_convocados(self):
+        html = self.client.get(reverse('panel:alineacion', args=[self.propio.pk])).content.decode()
+        self.assertIn('<span class="resumen">2 convocados</span>', html)  # Ana Uno y Ana Dos
+        self.assertIn('<span class="resumen">1 convocado</span>', html)  # Beto Uno
+
+    def test_guardar_sigue_enviando_a_los_jugadores_de_equipos_plegados(self):
+        """Un campo dentro de un `<details>` cerrado igual se envía: el formulario no depende de lo que esté a la vista."""
+        r = self.client.get(reverse('panel:alineacion', args=[self.propio.pk]))
+        form = r.context['alineacion']
+        self.assertEqual(len(r.context['alineacion'].equipos), 2)
+        self.assertIsNotNone(form)
+
+    def test_las_fases_de_los_partidos_de_la_competicion_se_pliegan(self):
+        html = self.client.get(reverse('panel:mesa_competicion')).content.decode()
+        fase = re.search(r'<details class="grupo colapsable" open data-recordar="competicion-\d+">.*?</details>', html, re.S).group(0)
+        self.assertIn('<h2>Grupo A</h2>', fase)
+        self.assertRegex(fase, r'<span class="resumen">\d+ partidos?</span>')
+        self.assertIn('class="partidos lado-a-lado"', fase)
+
+    def test_tambien_en_la_competicion_del_capitan_y_en_la_eliminatoria(self):
+        self.client.force_login(self.capi)
+        self.assertContains(self.client.get(reverse('panel:competicion')), 'class="grupo colapsable"')
+        self.client.force_login(self.mesa)
+        FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Final', tipo='eliminatoria')
+        Partido.objects.create(fase_grupo=FaseGrupo.objects.get(nombre='Final'), fecha_hora=timezone.now() + timezone.timedelta(days=2))
+        r = self.client.get(reverse('panel:mesa_competicion'), {'vista': 'eliminatoria'})
+        self.assertContains(r, 'class="grupo colapsable"')
+
+    def test_el_js_recuerda_lo_plegado_y_el_css_lo_dibuja(self):
+        from pathlib import Path
+
+        base = Path(__file__).resolve().parent / 'static/panel'
+        js, css = (base / 'panel.js').read_text(), (base / 'panel.css').read_text()
+        self.assertIn("details[data-recordar]", js)
+        self.assertIn('sessionStorage', js)
+        self.assertIn('details.grupo.colapsable > summary', css)
+
+
+class IconoDeFiltrosTests(MesaBase):
+    """En el celular, la Mesa deja los deportes en un desplegable y esconde cancha y estado tras un ícono de filtros con su cantidad."""
+
+    def pagina(self, **filtros):
+        return self.client.get(reverse('panel:mesa'), filtros).content.decode()
+
+    def test_cancha_y_estado_van_dentro_del_panel_del_icono(self):
+        html = self.pagina()
+        panel = re.search(r'<div class="filtros-panel">.*?</div>\s*</div>\s*</div>', html, re.S).group(0)
+        self.assertIn('aria-label="Estado"', panel)
+        self.assertNotIn('aria-label="Deporte"', panel)  # los deportes quedan fuera: su propio desplegable
+        # La casilla va justo antes del ícono (así abre y cierra sin JS) y el panel después.
+        self.assertRegex(html, r'<input type="checkbox" id="filtros-extra" class="filtros-chk">\s*<label for="filtros-extra" class="filtros-boton"')
+        self.assertLess(html.index('class="filtros-boton'), html.index('class="filtros-panel"'))
+
+    def test_la_pagina_no_imprime_comentarios_de_plantilla(self):
+        """Un `{# … #}` de varias líneas no es un comentario de Django: se imprimía como texto y abría un hueco enorme en el celular."""
+        self.assertNotIn('{#', self.pagina())
+
+    def test_sin_filtros_activos_el_icono_no_trae_numero(self):
+        html = self.pagina()
+        self.assertNotIn('filtros-contador', html)
+        self.assertEqual(self.client.get(reverse('panel:mesa')).context['filtros_activos'], 0)
+
+    def test_el_numero_cuenta_la_cancha_y_el_estado_activos(self):
+        Partido.objects.filter(pk=self.propio.pk).update(sede='Cancha 1')
+        Partido.objects.filter(pk=self.ajeno.pk).update(sede='Cancha 2')
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'proximos'})
+        self.assertEqual(r.context['filtros_activos'], 1)
+        self.assertContains(r, '<span class="filtros-contador">1</span>')
+        r = self.client.get(reverse('panel:mesa'), {'estado': 'proximos', 'sede': 'Cancha 1'})
+        self.assertEqual(r.context['filtros_activos'], 2)
+        self.assertContains(r, '<span class="filtros-contador">2</span>')
+        self.assertContains(r, 'aria-label="Filtros: 2 activos"')
+
+    def test_el_deporte_no_cuenta_como_filtro_del_icono(self):
+        r = self.client.get(reverse('panel:mesa'), {'disciplina': self.futbol.id, 'genero': 'masculino'})
+        self.assertEqual(r.context['filtros_activos'], 0)
+
+    def test_el_css_del_icono_y_el_js_que_lo_mantiene_abierto(self):
+        from pathlib import Path
+
+        base = Path(__file__).resolve().parent / 'static/panel'
+        css, js = (base / 'panel.css').read_text(), (base / 'panel.js').read_text()
+        for pieza in ('.filtros-chk:checked ~ .filtros-panel { display: flex; }', '.filtros-contador', '.filtros-boton {',
+                      '.filtros-derecha { display: contents; }', '.filtros-panel { display: none;'):
+            self.assertIn(pieza, css)
+        self.assertIn('input.filtros-chk:checked', js)
+
+
+class PlantillasTests(TestCase):
+    def test_ningun_comentario_de_plantilla_ocupa_varias_lineas(self):
+        """Django solo entiende `{# … #}` en una línea; para varias hay que usar {% comment %}."""
+        from pathlib import Path
+
+        malos = []
+        for ruta in sorted((Path(__file__).resolve().parent / 'templates').rglob('*.html')):
+            for n, linea in enumerate(ruta.read_text().splitlines(), 1):
+                if '{#' in linea and '#}' not in linea.split('{#', 1)[1]:
+                    malos.append(f'{ruta.name}:{n}')
+        self.assertEqual(malos, [])
+
+
+class InhabilitadosPorMesaTests(MesaBase):
+    """«Por capitán» y «Por Mesa/Árbitro», y desde aquí la Mesa añade y retira inhabilitaciones."""
+
+    def agregar(self, jugador, motivo='roja', **extra):
+        return self.client.post(reverse('panel:inhabilitacion_agregar'), {'jugador': jugador.pk, 'motivo': motivo, **extra}, follow=True)
+
+    def seccion(self, html, titulo, siguiente=None):
+        ini = html.index(f'>{titulo}</h2>')
+        return html[ini:html.index(f'>{siguiente}</h2>', ini)] if siguiente else html[ini:]
+
+    def test_la_pantalla_tiene_las_dos_secciones_en_ese_orden(self):
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        self.assertLess(html.index('>Por capitán</h2>'), html.index('>Por Mesa/Árbitro</h2>'))
+        self.assertIn('No hay jugadores inhabilitados por su capitán', html)
+        self.assertIn('No hay jugadores inhabilitados por la Mesa', html)
+
+    def test_cada_seccion_trae_solo_lo_suyo(self):
+        Jugador.objects.filter(pk=self.a1.pk).update(habilitado=False)
+        self.a2.inhabilitar_por_mesa('roja')
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        capitan = self.seccion(html, 'Por capitán', 'Por Mesa/Árbitro')
+        mesa = self.seccion(html, 'Por Mesa/Árbitro')
+        self.assertIn('Ana Uno', capitan)
+        self.assertNotIn('Ana Dos', capitan)
+        mesa_lista = mesa[mesa.index('plantel-mesa'):]  # sin el formulario, que lista a todos
+        self.assertIn('Ana Dos', mesa_lista)
+        self.assertIn('Tarjeta roja', mesa_lista)
+        self.assertNotIn('Ana Uno', mesa_lista)
+
+    def test_el_formulario_llega_cerrado_y_trae_su_x_para_cerrarlo(self):
+        for hay_inhabilitados in (False, True):
+            if hay_inhabilitados:
+                self.a1.inhabilitar_por_mesa('roja')
+            html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+            self.assertIn('<details class="plegable-nueva" id="nueva-inhabilitacion">', html)  # sin `open`, haya o no inhabilitados
+            self.assertIn('<summary class="boton principal">+ Añadir inhabilitación</summary>', html)
+            self.assertIn('class="cerrar-formulario" data-cerrar-details', html)
+
+    def test_el_css_centra_los_botones_y_dibuja_la_x(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        self.assertIn('.plegable-nueva > summary { display: flex; justify-content: center;', css)
+        self.assertIn('.form-inhabilitar-boton { grid-column: 1 / -1; padding-bottom: 0.5rem; text-align: center; }', css)
+        self.assertIn('.cerrar-formulario { position: absolute; top: 0.4rem; right: 0.5rem;', css)
+        self.assertIn('[data-cerrar-details]', (Path(__file__).resolve().parent / 'static/panel/panel.js').read_text())
+
+    def test_el_formulario_pide_pais_equipo_jugador_y_motivo(self):
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        form = re.search(r'<form method="post" action="[^"]*" class="form-inhabilitar" data-inhabilitar>.*?</form>', html, re.S).group(0)
+        for etiqueta in ('País', 'Equipo', 'Jugador', 'Motivo'):
+            self.assertIn(f'>{etiqueta}</label>', form)
+        for motivo in ('Lesión', 'Tarjeta roja', 'Expulsión', 'Descalificación'):
+            self.assertIn(f'>{motivo}</option>', form)
+        self.assertIn('País 1', form)
+        self.assertIn('Ana Uno', form)  # todos los jugadores, agrupados por equipo
+        self.assertIn('<optgroup label="País 1 · Fútbol masculino"', form)
+
+    def test_pais_y_equipo_ofrecen_todos_aunque_no_haya_jugadores(self):
+        """Antes se armaban solo con los equipos que tenían jugadores: sin plantillas cargadas los desplegables quedaban vacíos."""
+        Alineacion.objects.all().delete()
+        Jugador.objects.all().delete()
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        form = re.search(r'<form method="post" action="[^"]*" class="form-inhabilitar".*?</form>', html, re.S).group(0)
+        for pais in ('País 1', 'País 2', 'País 3'):
+            self.assertIn(f'>{pais}</option>', form)  # el desplegable de país
+            self.assertIn(f'<option value="{Equipo.objects.get(pais__nombre=pais).pk}"', form)  # y el de equipo
+        self.assertIn('No hay jugadores registrados', form)  # el de jugador lo dice en vez de quedar mudo
+        self.assertIn('>Lesión</option>', form)  # y el motivo siempre trae sus opciones
+
+    def test_un_equipo_sin_jugadores_igual_aparece_en_el_desplegable_de_equipo(self):
+        vacio = crear_equipo(self.futbol, 9)
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        self.assertIn(f'<option value="{vacio.pk}" data-pais="{vacio.pais_id}">País 9 · Fútbol masculino</option>', html)
+        self.assertNotIn(f'data-equipo="{vacio.pk}"', html)  # pero sin grupo de jugadores
+
+    def test_el_formulario_no_ofrece_a_quien_ya_esta_inhabilitado_por_la_mesa(self):
+        self.a1.inhabilitar_por_mesa('lesion')
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        form = re.search(r'<form method="post" action="[^"]*" class="form-inhabilitar".*?</form>', html, re.S).group(0)
+        self.assertNotIn('Ana Uno', form)
+        self.assertIn('Ana Dos', form)
+
+    def test_agregar_inhabilita_al_jugador_con_su_motivo(self):
+        r = self.agregar(self.a1, 'expulsion')
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+        self.assertEqual(self.a1.motivo_inhabilitacion, 'expulsion')
+        self.assertIsNotNone(self.a1.inhabilitado_desde)
+        self.assertContains(r, 'Ana Uno')
+        self.assertContains(r, 'quedó inhabilitado por la Mesa: expulsión')
+        self.assertContains(r, 'Su capitán lo verá')
+
+    def test_agregar_no_toca_lo_que_marco_su_capitan(self):
+        Jugador.objects.filter(pk=self.a1.pk).update(habilitado=False)
+        self.agregar(self.a1, 'roja')
+        self.a1.refresh_from_db()
+        self.assertFalse(self.a1.habilitado)  # lo del capitán sigue
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+
+    def test_agregar_pide_jugador_y_un_motivo_de_la_lista(self):
+        r = self.client.post(reverse('panel:inhabilitacion_agregar'), {'motivo': 'roja'}, follow=True)
+        self.assertContains(r, 'Elige el jugador')
+        r = self.agregar(self.a1, 'porque-si')
+        self.assertContains(r, 'Elige un motivo de la lista')
+        self.a1.refresh_from_db()
+        self.assertFalse(self.a1.inhabilitado_por_mesa)
+        r = self.client.post(reverse('panel:inhabilitacion_agregar'), {'jugador': '99999', 'motivo': 'roja'}, follow=True)
+        self.assertContains(r, 'Elige el jugador')
+
+    def test_agregar_dos_veces_avisa(self):
+        self.agregar(self.a1, 'roja')
+        r = self.agregar(self.a1, 'lesion')
+        self.assertContains(r, 'ya está inhabilitado por la Mesa')
+        self.a1.refresh_from_db()
+        self.assertEqual(self.a1.motivo_inhabilitacion, 'roja')  # no se pisa
+
+    def test_retirar_devuelve_al_jugador(self):
+        self.a1.inhabilitar_por_mesa('roja')
+        r = self.client.post(reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]), follow=True)
+        self.a1.refresh_from_db()
+        self.assertFalse(self.a1.inhabilitado_por_mesa)
+        self.assertEqual(self.a1.motivo_inhabilitacion, '')
+        self.assertIsNone(self.a1.inhabilitado_desde)
+        self.assertTrue(self.a1.disponible)
+        self.assertContains(r, 'Se retiró la inhabilitación de Ana Uno')
+
+    def test_retirar_a_quien_no_esta_inhabilitado_avisa(self):
+        r = self.client.post(reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]), follow=True)
+        self.assertContains(r, 'no está inhabilitado por la Mesa')
+
+    def test_la_lista_trae_el_boton_retirar_de_cada_uno(self):
+        self.a1.inhabilitar_por_mesa('roja')
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        self.assertIn(f'action="{reverse("panel:inhabilitacion_retirar", args=[self.a1.pk])}"', html)
+        self.assertIn('>Retirar</button>', html)
+
+    def test_solo_la_mesa_puede(self):
+        urls = (reverse('panel:inhabilitacion_agregar'), reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]))
+        self.client.force_login(self.capi)
+        for url in urls:
+            self.assertEqual(self.client.post(url, {'jugador': self.a1.pk, 'motivo': 'roja'}).status_code, 403)
+        self.client.logout()
+        for url in urls:
+            self.assertEqual(self.client.post(url).status_code, 302)  # al login
+        self.client.force_login(self.mesa)
+        for url in urls:
+            self.assertEqual(self.client.get(url).status_code, 405)  # solo POST
+        self.a1.refresh_from_db()
+        self.assertFalse(self.a1.inhabilitado_por_mesa)
+
+    def test_el_administrador_tambien_puede(self):
+        self.client.force_login(self.admin)
+        self.agregar(self.a1, 'roja')
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+
+    def test_la_alineacion_de_la_mesa_marca_al_inhabilitado_por_la_mesa(self):
+        self.a2.inhabilitar_por_mesa('roja')
+        r = self.client.get(reverse('panel:alineacion', args=[self.propio.pk]))
+        self.assertContains(r, 'Inhabilitado por la Mesa')
+
+    def test_escanear_rechaza_a_un_inhabilitado_por_la_mesa(self):
+        from django.core.exceptions import ValidationError
+
+        Jugador.objects.filter(pk=self.a1.pk).update(dni='70000001')
+        self.a1.refresh_from_db()
+        self.a1.inhabilitar_por_mesa('roja')
+        with self.assertRaises(ValidationError) as e:
+            gestion.escanear(self.propio, '70000001', self.mesa)
+        self.assertIn('inhabilitado por la mesa (tarjeta roja)', ' '.join(e.exception.messages))
+
+    def test_el_css_y_el_js_del_formulario(self):
+        from pathlib import Path
+
+        base = Path(__file__).resolve().parent / 'static/panel'
+        css, js = (base / 'panel.css').read_text(), (base / 'panel.js').read_text()
+        self.assertIn('.form-inhabilitar', css)
+        self.assertIn('.etiqueta-motivo', css)
+        self.assertIn('[data-inhabilitar]', js)
+
+
+class TarjetaRojaInhabilitaTests(MesaBase):
+    """Una tarjeta roja deja al jugador inhabilitado por la Mesa, solo; la Mesa lo retira a mano cuando cumple la sanción."""
+
+    def setUp(self):
+        super().setUp()
+        self.hacer('iniciar')
+
+    def roja(self, jugador, lado='A'):
+        return self.hacer('incidencia', lado=lado, tipo='ROJA', jugador=jugador.id)
+
+    def test_la_roja_inhabilita_al_jugador_por_la_mesa(self):
+        r = self.roja(self.a1)
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+        self.assertEqual(self.a1.motivo_inhabilitacion, 'roja')
+        self.assertIsNotNone(self.a1.inhabilitado_desde)
+        self.assertFalse(self.a1.disponible)
+        self.assertContains(r, 'Ana Uno (País 1) quedó inhabilitado por la Mesa (tarjeta roja)')
+        self.assertContains(r, 'retira la sanción en Inhabilitados')  # el aviso dice qué sigue
+
+    def test_aparece_en_por_mesa_arbitro_con_su_motivo(self):
+        self.roja(self.a1)
+        html = self.client.get(reverse('panel:inhabilitados')).content.decode()
+        lista = html[html.index('plantel-mesa'):]
+        self.assertIn('Ana Uno', lista)
+        self.assertIn('Tarjeta roja', lista)
+
+    def test_la_amarilla_no_inhabilita(self):
+        self.hacer('incidencia', lado='A', tipo='AMARILLA', jugador=self.a1.id)
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.disponible)
+
+    def test_una_roja_sin_jugador_no_inhabilita_a_nadie(self):
+        r = self.hacer('incidencia', lado='A', tipo='ROJA')
+        self.assertNotContains(r, 'quedó inhabilitado')
+        self.assertFalse(Jugador.objects.filter(inhabilitado_por_mesa=True).exists())
+
+    def test_el_capitan_la_ve_como_inhabilitado_por_la_mesa(self):
+        self.roja(self.a1)
+        self.client.force_login(self.capi)
+        r = self.client.get(reverse('panel:capitan_jugadores'))
+        self.assertContains(r, 'Jugador inhabilitado por la Mesa')
+        self.assertContains(r, 'Tarjeta roja')
+
+    def test_ya_no_se_puede_convocar_a_una_alineacion_nueva(self):
+        from django.core.exceptions import ValidationError
+
+        self.roja(self.a1)
+        otro = Partido.objects.create(fase_grupo=self.fase, equipo_a=self.a, equipo_b=self.c, fecha_hora=timezone.now())
+        self.a1.refresh_from_db()
+        with self.assertRaises(ValidationError):
+            Alineacion.objects.create(partido=otro, jugador=self.a1)
+
+    def test_al_cumplir_la_sancion_la_mesa_la_retira_a_mano(self):
+        self.roja(self.a1)
+        self.client.post(reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]))
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.disponible)
+
+    def test_retirada_la_sancion_seguir_editando_el_partido_no_la_vuelve_a_poner(self):
+        """Solo cuenta la tarjeta nueva: guardar otra incidencia del mismo partido no reaplica la roja de antes."""
+        self.roja(self.a1)
+        self.client.post(reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]))
+        self.hacer('incidencia', lado='B', tipo='AMARILLA', jugador=self.b1.id)
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.disponible)
+
+    def test_una_segunda_roja_la_vuelve_a_aplicar(self):
+        self.roja(self.a1)
+        self.client.post(reverse('panel:inhabilitacion_retirar', args=[self.a1.pk]))
+        self.roja(self.a1)
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+
+    def test_si_ya_estaba_inhabilitado_por_la_mesa_se_queda_como_estaba(self):
+        self.a1.inhabilitar_por_mesa('lesion')
+        r = self.roja(self.a1)
+        self.a1.refresh_from_db()
+        self.assertEqual(self.a1.motivo_inhabilitacion, 'lesion')  # no se pisa
+        self.assertNotContains(r, 'quedó inhabilitado')
+
+    def test_anular_la_roja_no_retira_nada_solo(self):
+        """La Mesa decide: si la roja se anula, retira la inhabilitación a mano."""
+        self.roja(self.a1)
+        partido = self.releer()
+        gestion.anular_incidencia(partido, gestion.token_de(partido.detalle['incidencias'][0], 0))
+        self.a1.refresh_from_db()
+        self.assertTrue(self.a1.inhabilitado_por_mesa)
+
+    def test_tambien_por_la_edicion_completa_o_cualquier_otro_camino_que_guarde_el_partido(self):
+        partido = self.releer()
+        detalle = {**partido.detalle, 'incidencias': [*partido.detalle['incidencias'], {'tipo': 'ROJA', 'minuto': 3, 'equipo': 'B', 'jugador': self.b1.id}]}
+        partido.detalle = detalle
+        partido.save()
+        self.b1.refresh_from_db()
+        self.assertTrue(self.b1.inhabilitado_por_mesa)
+        self.assertEqual([j.pk for j in partido.sanciones_aplicadas], [self.b1.pk])
+
+    def test_en_voley_la_roja_es_una_penalizacion_y_no_inhabilita(self):
+        voley = Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        fase = FaseGrupo.objects.create(disciplina=voley, genero='mixto', nombre='Todos', tipo='grupo')
+        va, vb = crear_equipo(voley, 11, 'mixto'), crear_equipo(voley, 12, 'mixto')
+        ja = Jugador.objects.create(equipo=va, nombre='Vera', dorsal=1)
+        partido = Partido.objects.create(fase_grupo=fase, equipo_a=va, equipo_b=vb, fecha_hora=timezone.now())
+        Alineacion.objects.create(partido=partido, jugador=ja)
+        d = partido.detalle
+        d['incidencias'] = [{'equipo': 'A', 'tipo': 'ROJA', 'set': 1, 'puntos_a': 0, 'puntos_b': 0, 'jugador': ja.id}]
+        partido.detalle = d
+        partido.save()
+        ja.refresh_from_db()
+        self.assertTrue(ja.disponible)

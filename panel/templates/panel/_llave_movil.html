@@ -1,0 +1,17 @@
+{# Las llaves al estilo de la FIFA, solo en el celular (bajo 760px; arriba se listan los partidos): botones de fase y, debajo, solo la fase elegida (panel.js). En «Final» va la final y, debajo, el tercer puesto. Recibe: llave (ver panel/llaves.py) y ruta_partido. #}
+{% load panel_extras %}
+<div class="llave-movil" data-llave>
+  <nav class="pestanas llave-chips" aria-label="Fases">
+    {% for f in llave.fases %}<button type="button" data-llave-fase="{{ f.clave }}"{% if f.clave == llave.activa %} aria-current="true"{% endif %}>{{ f.nombre }}</button>{% endfor %}
+  </nav>
+  {% for f in llave.fases %}
+  <section class="llave-fase" data-llave-panel="{{ f.clave }}" aria-label="{{ f.nombre }}"{% if f.clave != llave.activa %} hidden{% endif %}>
+    {% for b in f.bloques %}
+    <div class="llave-bloque">
+      {% if b.titulo %}<h3 class="llave-titulo{% if b.final %} es-final{% endif %}">{{ b.titulo }}</h3>{% endif %}
+      {% for c in b.cruces %}{% include "panel/_llave_cruce.html" with final=b.final %}{% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>

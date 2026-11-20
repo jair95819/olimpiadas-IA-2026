@@ -3,6 +3,7 @@
   <a class="{{ clase }}" href="{% url 'panel:mesa' %}"{% if ruta == 'mesa' or ruta == 'partido' or ruta == 'marcador' or ruta == 'alineacion' or ruta == 'validacion' %} aria-current="page"{% endif %}>Partidos</a>
   <a class="{{ clase }}" href="{% url 'panel:cambios' %}"{% if ruta == 'cambios' %} aria-current="page"{% endif %}>Cambios{% if cambios_pendientes %} <span class="insignia" title="Cambios por registrar">{{ cambios_pendientes }}</span>{% endif %}</a>
   <a class="{{ clase }}" href="{% url 'panel:inhabilitados' %}"{% if ruta == 'inhabilitados' %} aria-current="page"{% endif %}>Inhabilitados</a>
+  <a class="{{ clase }}" href="{% url 'panel:mesa_competicion' %}"{% if ruta == 'mesa_competicion' %} aria-current="page"{% endif %}>Competición</a>
 {% endif %}
 {% if rol == 'capitan' %}
   <a class="{{ clase }}" href="{% url 'panel:capitan' %}"{% if ruta == 'capitan' or ruta == 'capitan_partido' %} aria-current="page"{% endif %}>Mi equipo</a>

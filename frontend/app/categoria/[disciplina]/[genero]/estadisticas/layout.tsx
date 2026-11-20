@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { tiposDe } from '@/lib/estadisticas'
 
 // Estadísticas de la categoría, con una pestaña por tabla: Goles, Asistencias, Tarjetas Amarillas y Tarjetas Rojas
-// (en vóley solo las tarjetas: no hay goles ni asistencias).
+// (en vóley solo las tarjetas: no hay goles ni asistencias). Siempre en una sola fila, que se desliza a los lados si no caben.
 export default async function EstadisticasLayout({
   children,
   params,
@@ -20,7 +20,7 @@ export default async function EstadisticasLayout({
   const base = `/categoria/${disciplina}/${genero}/estadisticas`
   return (
     <>
-      <Pestanas items={tiposDe(d.tipo).map((t) => ({ href: `${base}/${t.slug}`, texto: t.titulo }))} />
+      <Pestanas deslizable items={tiposDe(d.tipo).map((t) => ({ href: `${base}/${t.slug}`, texto: t.titulo }))} />
       {children}
     </>
   )

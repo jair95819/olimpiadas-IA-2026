@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Equipo, Fase, Genero, Partido } from './api'
-import { armarLlaves, soloFinal, type Tabla } from './llaves.ts'
+import { armarLlaves, faseActiva, soloFinal, type Tabla } from './llaves.ts'
 
 // --- datos de prueba ---------------------------------------------------------
 
 let contador = 0
 const equipo = (nombre: string): Equipo => ({
   id: ++contador, disciplina: 1, genero: 'masculino' as Genero,
-  pais: { id: contador, nombre, bandera_url: '' }, ciclo: { id: contador, nombre: `${contador}.º ciclo`, numero_orden: contador },
+  pais: { id: contador, nombre, bandera_url: '', abreviatura: '' }, ciclo: { id: contador, nombre: `${contador}.º ciclo`, numero_orden: contador },
 })
 const fase = (id: number, nombre: string, tipo: Fase['tipo'], deporte: Fase['deporte'] = 'futbol'): Fase =>
   ({ id, disciplina: 1, deporte, genero: 'masculino', nombre, tipo })
@@ -237,4 +237,29 @@ test('vóley: no tiene tercer puesto; un partido de ese nombre no se esconde', (
   const llaves = armarLlaves('voley', [tabla(vg, eq)], [...partidos, t])!
   assert.equal(llaves.tercero, null)
   assert.deepEqual(llaves.sueltos.map((p) => p.id), [t.id])
+})
+
+// --- fase que se abre en las llaves del celular ------------------------------
+
+test('faseActiva: la semifinal mientras alguna esté por jugar o sin partido; la final cuando ya terminaron', () => {
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(equipo)
+  const grupo = fase(100, 'Grupo A', 'grupo', 'voley')
+  const semi = fase(101, 'Semifinal', 'eliminatoria', 'voley')
+  const tablaVoley = tabla(grupo, [a, b, c, d])
+  const jugados = [
+    partido(grupo, a, b, 'finalizado', a), partido(grupo, a, c, 'finalizado', a), partido(grupo, a, d, 'finalizado', a),
+    partido(grupo, b, c, 'finalizado', b), partido(grupo, b, d, 'finalizado', b), partido(grupo, c, d, 'finalizado', c),
+  ]
+  const sinPartidos = armarLlaves('voley', [tablaVoley], jugados)!
+  assert.equal(faseActiva(sinPartidos), 'semifinal')
+  const s1 = partido(semi, a, d, 'finalizado', a)
+  const s2 = partido(semi, b, c, 'en_vivo')
+  assert.equal(faseActiva(armarLlaves('voley', [tablaVoley], [...jugados, s1, s2])!), 'semifinal')
+  const s2fin = partido(semi, b, c, 'finalizado', b)
+  assert.equal(faseActiva(armarLlaves('voley', [tablaVoley], [...jugados, s1, s2fin])!), 'final')
+})
+
+test('faseActiva: un partido único es solo la final', () => {
+  const final = fase(200, 'Final', 'eliminatoria')
+  assert.equal(faseActiva(soloFinal(partido(final, equipo('X'), equipo('Y')), 'Final')), 'final')
 })

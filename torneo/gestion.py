@@ -370,9 +370,10 @@ def escanear(partido, codigo, usuario=None):
             f'{jugador.nombre} ({equipo.pais}) es del plantel, pero no está en la alineación enviada: no puede ingresar al '
             'encuentro. Su capitán debe ajustar la alineación para reemplazarlo o incluirlo.'
         )
-    if not jugador.habilitado:
+    if not jugador.disponible:
         raise ValidationError(
-            f'{jugador.nombre} ({equipo.pais}) está inhabilitado y no puede ingresar al encuentro. Su capitán debe reemplazarlo.'
+            f'{jugador.nombre} ({equipo.pais}) está inhabilitado y no puede ingresar al encuentro ({jugador.inhabilitacion.lower()}). '
+            'Su capitán debe reemplazarlo.'
         )
     if convocado.validado:
         return Escaneo(jugador, equipo, ya=True)

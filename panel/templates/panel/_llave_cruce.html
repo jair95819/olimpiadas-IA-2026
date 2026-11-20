@@ -1,0 +1,23 @@
+{% load panel_extras %}
+{# Un cruce de las llaves del celular: el estado o la fecha (y, en las semifinales, cuál es) arriba y, debajo, los dos equipos con bandera, abreviatura y tanteo. Recibe: c (ver panel/llaves.py) y `final` (la final va en dorado sobre negro, como en el Livescore). #}
+{% enlace_partido c.partido ruta_partido as enlace %}
+<{% if enlace %}a href="{{ enlace }}"{% else %}div{% endif %} class="llave-cruce{% if final %} es-final{% endif %}">
+  <span class="llave-estado">
+    {% if c.etiqueta %}<strong>{{ c.etiqueta }}</strong>{% endif %}
+    {% if c.partido.estado == 'en_vivo' %}<span class="en-vivo">En vivo</span>{% elif c.partido.estado == 'finalizado' %}<span>Finalizado{% if c.wo %} · W.O.{% endif %}</span>{% else %}<span>{{ c.partido.fecha_hora|date:"D j M · H:i" }}</span>{% endif %}
+  </span>
+  <span class="llave-equipos">
+    {% for l in c.lados %}
+    <span class="llave-eq{% if l.gana %} gana{% endif %}{% if l.perdio %} perdio{% endif %}{% if l.mia %} mia{% endif %}{% if not l.equipo %} espera{% endif %}">
+      {% if l.equipo %}
+        {% if l.equipo.pais.bandera_url %}<img src="{{ l.equipo.pais.bandera_url }}" alt="">{% else %}<span class="llave-sin-bandera" aria-hidden="true"></span>{% endif %}
+        <abbr class="codigo" title="{{ l.equipo.pais }}">{% firstof l.equipo.pais.abreviatura l.equipo.pais %}</abbr>
+        {% if l.tanteo is not None %}<b class="tanteo">{{ l.tanteo }}</b>{% endif %}
+      {% else %}
+        <span class="llave-espera">{{ l.espera }}</span>
+      {% endif %}
+    </span>
+    {% endfor %}
+  </span>
+  {% if final and c.campeon %}<span class="llave-campeon">Campeón · {{ c.campeon.pais }}</span>{% endif %}
+</{% if enlace %}a{% else %}div{% endif %}>

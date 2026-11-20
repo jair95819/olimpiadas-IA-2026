@@ -14,8 +14,9 @@
 
   <div class="grupos validacion-equipos">
     {% for e in alineacion.equipos %}
-    <section class="grupo">
-      <h2>{{ e.equipo.pais }} <span class="etapa">{{ e.equipo.ciclo }}</span></h2>
+    {# Cada equipo se pliega: una lista enorme de jugadores es incómoda en el celular. El resumen dice cuántos hay convocados. #}
+    <details class="grupo colapsable" open data-recordar="alineacion-{{ p.pk }}-{{ e.equipo.pk }}">
+      <summary><h2>{{ e.equipo.pais }} <span class="etapa">{{ e.equipo.ciclo }}</span></h2><span class="resumen">{{ e.convocados }} convocado{{ e.convocados|pluralize }}{% if e.verificada %} · Validada ✓{% endif %}</span></summary>
       {% if e.verificada %}
         <p class="verificacion ok"><strong>Validada</strong> a las {{ e.verificacion.verificada_en|date:"H:i" }}: todos sus jugadores pasaron el escaneo. Está bloqueada.</p>
       {% else %}
@@ -26,13 +27,13 @@
       {% for campo in e.campos %}
         <div class="jugador-fila{% if campo.errors %} con-error{% endif %}">
           <span class="dorsal">{{ campo.field.jugador.dorsal|default:"–" }}</span>
-          <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% endif %}{% if not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
+          <label for="{{ campo.id_for_label }}">{{ campo.field.jugador.nombre }}{% if campo.field.validado %} <span class="marca-ok">✓ Validado</span>{% endif %}{% if campo.field.jugador.inhabilitado_por_mesa %} <span class="etiqueta-baja" title="{{ campo.field.jugador.get_motivo_inhabilitacion_display }}">Inhabilitado por la Mesa</span>{% elif not campo.field.jugador.habilitado %} <span class="etiqueta-baja">Inhabilitado</span>{% endif %}</label>
           {{ campo }}
         </div>
       {% empty %}
         <p class="ayuda">Este equipo no tiene jugadores: agrégalos en <a href="{% url 'admin:torneo_equipo_change' e.equipo.pk %}">su ficha</a>.</p>
       {% endfor %}
-    </section>
+    </details>
     {% endfor %}
   </div>
 

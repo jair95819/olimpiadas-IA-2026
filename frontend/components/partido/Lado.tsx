@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { Equipo } from '@/lib/api'
 import { rutaPais } from '@/lib/comun/rutas'
+import { Bandera } from '@/components/paises/Bandera'
 
 // Sin equipo todavía (una semifinal o final ya programada) el lado dice «Por definir».
 // `forma` es lo que va debajo del equipo (su rendimiento reciente). `enlace`: todo el lado lleva a la página del país; en la
@@ -26,7 +27,7 @@ export function Lado({ equipo, derecha, gana, forma, enlace }: {
   }
   const contenido = (
     <>
-      {equipo.pais.bandera_url && <img src={equipo.pais.bandera_url} alt="" />}
+      <Bandera pais={equipo.pais} />
       <div>
         <span className="nombre">{equipo.pais.nombre}</span>
         <span className="ciclo">{equipo.ciclo.nombre}</span>

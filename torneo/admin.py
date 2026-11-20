@@ -10,7 +10,7 @@ from .models import CambioEnviado, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador
 
 @admin.register(Pais)
 class PaisAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'abreviatura', 'bandera_url')
+    list_display = ('nombre', 'abreviatura', 'bandera')
     list_display_links = ('nombre',)
     list_editable = ('abreviatura',)  # se llena de corrido desde la lista
     search_fields = ('nombre', 'abreviatura')

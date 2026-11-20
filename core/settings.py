@@ -127,10 +127,11 @@ USE_TZ = True
 STATIC_URL = 'static/'
 
 # El panel y el admin usan los mismos fondos, fuentes y logo que el Livescore: se sirven desde donde ya viven,
-# sin copiarlos. Quedan en /static/fonts/ y /static/brand/.
+# sin copiarlos. Quedan en /static/fonts/, /static/brand/ y /static/banderas/.
 STATICFILES_DIRS = [
     ('fonts', BASE_DIR / 'frontend' / 'app' / 'fonts'),
     ('brand', BASE_DIR / 'frontend' / 'public' / 'brand'),
+    ('banderas', BASE_DIR / 'frontend' / 'public' / 'banderas'),
 ]
 
 

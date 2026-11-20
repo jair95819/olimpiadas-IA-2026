@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { FilaEstadistica } from '@/lib/api'
 import type { TipoEstadistica } from '@/lib/competicion/estadisticas'
 import { rutaPais } from '@/lib/comun/rutas'
+import { Bandera } from '@/components/paises/Bandera'
 
 // Una tabla de jugadores con el mismo estilo que las posiciones: puesto, jugador, país y el total en lima.
 export function TablaEstadistica({ filas, tipo }: { filas: FilaEstadistica[]; tipo: TipoEstadistica }) {
@@ -29,7 +30,7 @@ export function TablaEstadistica({ filas, tipo }: { filas: FilaEstadistica[]; ti
               <td className="izq">
                 <div className="celda-equipo">
                   <Link href={rutaPais(f.equipo.pais.id)} className="celda-pais">
-                    {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
+                    <Bandera pais={f.equipo.pais} />
                     <span>{f.equipo.pais.nombre}</span>
                   </Link>
                   <small>· {f.equipo.ciclo.nombre}</small>

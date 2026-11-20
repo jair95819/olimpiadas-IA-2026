@@ -3,6 +3,7 @@ import type { Equipo, Partido } from '@/lib/api'
 import type { Casilla, Cruce, Llaves as DatosLlaves } from '@/lib/competicion/llaves'
 import { NombrePais } from '@/components/navegacion/Enlaces'
 import { Estado, puntosDe } from './comun'
+import { Bandera } from '@/components/paises/Bandera'
 
 // La bandera en su ficha de esquinas desiguales; sin bandera, las tres primeras letras; sin equipo todavía, «?».
 function Ficha({ equipo, tamano }: { equipo: Equipo | null; tamano?: 'grande' | 'campeon' }) {
@@ -10,7 +11,7 @@ function Ficha({ equipo, tamano }: { equipo: Equipo | null; tamano?: 'grande' | 
   if (!equipo) return <span className={clase}>?</span>
   return (
     <span className={clase}>
-      {equipo.pais.bandera_url ? <img src={equipo.pais.bandera_url} alt="" /> : equipo.pais.nombre.slice(0, 3)}
+      {equipo.pais.bandera ? <Bandera pais={equipo.pais} /> : equipo.pais.nombre.slice(0, 3)}
     </span>
   )
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { api, type Equipo } from '@/lib/api'
+import { Bandera } from '@/components/paises/Bandera'
 
 export const metadata = { title: 'Países · Olimpiadas 2026' }
 
@@ -22,7 +23,7 @@ export default async function Paises() {
             {paises.map(({ pais, ciclo }) => (
               <li key={pais.id}>
                 <Link href={`/paises/${pais.id}`} className="tarjeta">
-                  {pais.bandera_url && <img src={pais.bandera_url} alt="" />}
+                  <Bandera pais={pais} />
                   <span>
                     <strong>{pais.nombre}</strong>
                     <small>{ciclo.nombre}</small>

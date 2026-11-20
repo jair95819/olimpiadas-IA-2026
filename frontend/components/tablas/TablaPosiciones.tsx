@@ -1,6 +1,7 @@
 import type { Deporte, Fila, FilaFutbol, FilaVoley } from '@/lib/api'
 import { rutaPais } from '@/lib/comun/rutas'
 import Link from 'next/link'
+import { Bandera } from '@/components/paises/Bandera'
 
 type Columnas = [clave: string, titulo: string][]
 
@@ -48,7 +49,7 @@ export function TablaPosiciones({ filas, deporte, destacar, clasifican = 0 }: {
                 <td className="izq">
                   <div className={`celda-equipo${f.equipo.pais.abreviatura ? ' con-abrev' : ''}`}>
                     <Link href={rutaPais(f.equipo.pais.id)} className="celda-pais">
-                      {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
+                      <Bandera pais={f.equipo.pais} />
                       <span className="nombre-pais">{f.equipo.pais.nombre}</span>
                       {f.equipo.pais.abreviatura && <abbr className="abrev" title={f.equipo.pais.nombre}>{f.equipo.pais.abreviatura}</abbr>}
                     </Link>

@@ -19,6 +19,7 @@ import { esFinal } from '@/lib/competicion/llaves'
 import { esWalkover } from '@/lib/partido/marcador'
 import { relojDe, relojEnVivo } from '@/lib/partido/reloj'
 import { tablaDeSets } from '@/lib/partido/sets'
+import { Bandera } from '@/components/paises/Bandera'
 
 export default async function PartidoPagina({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -113,7 +114,7 @@ function PuntosPorSet({ partido: p, detalle, nombre }: { partido: PartidoDetalle
     return (
       <tr>
         <th scope="row">
-          {equipo?.pais.bandera_url && <img src={equipo.pais.bandera_url} alt="" />}
+          {equipo?.pais.bandera && <Bandera pais={equipo.pais} />}
           {nombre(lado)}
         </th>
         {sets.map((f) => {

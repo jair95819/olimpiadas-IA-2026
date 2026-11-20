@@ -4,6 +4,10 @@ import type { NextConfig } from 'next'
 const UNA_SEMANA = 'public, max-age=604800, stale-while-revalidate=86400'
 
 const nextConfig: NextConfig = {
+  // La página se llamó /fixture: el enlace viejo sigue llevando al cronograma.
+  async redirects() {
+    return [{ source: '/fixture', destination: '/cronograma', permanent: true }]
+  },
   async headers() {
     return ['/banderas/:archivo*', '/brand/:archivo*'].map((source) => ({
       source,

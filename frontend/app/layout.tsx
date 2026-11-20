@@ -12,7 +12,7 @@ const texto = localFont({ src: './fonts/Montserrat-latin.woff2', weight: '100 90
 
 export const metadata: Metadata = {
   title: 'Olimpiadas 2026',
-  description: 'Resultados, fixture y posiciones en vivo de las Olimpiadas Ingeniería Ambiental 2026.',
+  description: 'Resultados, cronograma y posiciones en vivo de las Olimpiadas Ingeniería Ambiental 2026.',
 }
 
 export const viewport: Viewport = { themeColor: '#0f2f0a' }

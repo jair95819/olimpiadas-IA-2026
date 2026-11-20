@@ -1,4 +1,4 @@
-// Partidos en orden de tiempo (el fixture), juntando los que se juegan a la misma hora (en simultáneo).
+// Partidos en orden de tiempo (el cronograma), juntando los que se juegan a la misma hora (en simultáneo).
 // Función pura (no pide nada a la API) para probarla con `npm test`.
 
 import type { Partido } from '../api'

@@ -1,7 +1,7 @@
 /* Próximos partidos: por día, y dentro del día por hora; los de la misma hora van juntos, uno al lado del otro */
 .franja + .franja { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .franja-hora { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; font-family: var(--fuente-titulo); font-weight: 400; font-size: 1.8rem; line-height: 1; letter-spacing: 0.02em; color: #fff; }
-/* Fixture: los partidos van en columnas, así los simultáneos quedan lado a lado */
+/* Cronograma: los partidos van en columnas, así los simultáneos quedan lado a lado */
 .lamina-cuerpo .cronograma-titulo { margin: 0 0 0.9rem; font-family: var(--fuente-titulo); font-weight: 400; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: 0.02em; }
 .cronograma-seccion + .cronograma-seccion { margin-top: 2.25rem; }
 .cronograma .partidos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }

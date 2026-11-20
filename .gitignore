@@ -18,6 +18,9 @@ db.sqlite3-journal
 media/
 # Solo la carpeta de collectstatic de la raíz; las de cada app (panel/static/) sí se suben.
 /static/
+/staticfiles/
+# Respaldos de la base de Render (make bajar-base): llevan datos reales.
+/backups/
 
 # =========================
 # Docker & Secretos

@@ -29,14 +29,15 @@ Todo está repartido en módulos pequeños por tema; ningún archivo mezcla resp
 - `torneo/`: el dominio, sin pantallas.
   - `models/`: `catalogo` (géneros, países, ciclos, disciplinas), `equipos` (equipos, jugadores e inhabilitaciones), `partidos` (fases y partidos) y `alineaciones` (alineación, verificación y cambios enviados).
   - `gestion/`: lo que la Mesa hace sobre un partido: `estado` (iniciar, finalizar y el reloj), `voley`, `incidencias`, `cancha`, `validacion` (escaneo) y `cambios`.
-  - `detalle.py` (forma del JSON), `reglas.py` (vóley), `reloj.py`, `posiciones.py`, `estadisticas.py`, `alineacion.py` y `marcador.py` (formularios), `admin.py`, `management/commands/cargar_demo.py`.
+  - `seed.py` y `fixtures/seed.json` (el torneo antes de empezar), `detalle.py` (forma del JSON), `reglas.py` (vóley), `reloj.py`, `posiciones.py`, `estadisticas.py`, `alineacion.py` y `marcador.py` (formularios), `admin.py`, `management/commands/cargar_demo.py`.
 - `panel/`: las pantallas de Mesa, Capitán y Competición, y el admin retemado.
   - `views/`: `acceso`, `mesa`, `partido`, `inhabilitados`, `capitan` y `competicion`; `urls.py` agrupa las rutas por quién las usa.
   - `consultas.py` (consultas compartidas), `destinos.py` (el `next` seguro), `competicion.py` (el armado de la Competición), `llaves.py` (las llaves del celular), `presentacion.py`, `roles.py`, `templatetags/panel_extras.py`.
   - `static/panel/`: `css/` (un archivo numerado por tema, cargados en orden desde `templates/panel/_estilos.html`; la cascada depende del orden), `js/` (módulos ES sin empaquetador, con `panel.js` como entrada), `tokens.css`, `admin.css`, `cajon.*`, `vendor/`.
   - `estaticos.py`: dónde están los CSS y JS (los tests los leen juntos).
 - **Tests**: `torneo/tests/` y `panel/tests/` son paquetes con un módulo por tema (`test_posiciones`, `test_gestion_goles`, `test_mesa_validacion`, `test_capitan_partido`…) y un `base.py` con lo que comparten (equipos de ejemplo, `FutbolBase`, `Datos`, `MesaBase`, `CapitanBase`); los de `livescore/` siguen en `livescore/tests.py`. Un archivo de tests nuevo debe llamarse `test_*.py` o Django no lo encuentra.
-- `livescore/`: la API pública de solo lectura. `core/`: configuración.
+- `livescore/`: la API pública de solo lectura. `core/`: configuración, `storage.py` (estáticos de producción con huella en el nombre) y `views.py` (`/healthz/`).
+- Despliegue: `render.yaml`, `gunicorn.conf.py` y `DESPLIEGUE.md` (ver «Despliegue» más abajo); `panel/management/commands/asegurar_admin.py` crea al Administrador en el arranque y `torneo/management/commands/cargar_seed.py` carga el seed.
 
 **Frontend (Next, `frontend/`)**
 - `app/`: rutas (`categoria/`, `eliminatoria/`, `fixture/`, `paises/`, `partido/`, `deportes/`) y `estilos/` (un CSS por tema, numerados, importados en orden desde `estilos/index.ts`; `01-tokens-y-base.css` tiene los tokens de color y tipografía).
@@ -44,6 +45,17 @@ Todo está repartido en módulos pequeños por tema; ningún archivo mezcla resp
 - `lib/`, funciones puras con tests (`npm test`): `api/` (`tipos` y `cliente`, se importa todo desde `@/lib/api`), `partido/` (reloj, marcador, sets, alineación, forma, cronograma), `competicion/` (llaves, eliminatoria, etapa, categorías, clasificados, estadísticas) y `comun/` (formato y rutas).
 
 **Reglas que viven en dos sitios** (a mano, con tests de cada lado): el reloj (`torneo/reloj.py`, `frontend/lib/partido/reloj.ts`, `panel/static/panel/js/reloj.js`), las llaves (`frontend/lib/competicion/llaves.ts` calcula quién clasifica; `panel/llaves.py` solo muestra los partidos reales), los clasificados por grupo y las tablas de estadísticas (`panel/competicion.py` y `frontend/lib/competicion/`) y los tokens de color (`frontend/app/estilos/01-tokens-y-base.css` y `panel/static/panel/tokens.css`, con un test que los compara).
+
+## Despliegue
+
+Livescore en **Vercel** (raíz `frontend/`, variable `API_URL` con la dirección del backend) y backend + Postgres en **Render, plan gratis** (`render.yaml`, Blueprint). Pasos y límites en `DESPLIEGUE.md`; lo que conviene saber al tocar código:
+
+- **Configuración por entorno**: `DATABASE_URL` (si existe manda sobre las `POSTGRES_*`), `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0` (con DEBUG apagado: cookies seguras, HSTS y `SECURE_PROXY_SSL_HEADER`), `RENDER_EXTERNAL_HOSTNAME` (Render lo pone y entra a `ALLOWED_HOSTS`), `LIVESCORE_URL`, `CORS_ALLOWED_ORIGINS`, `ADMIN_USERNAME`/`ADMIN_PASSWORD`. Los secretos se escriben en el panel de Render, nunca en el repo.
+- **Estáticos**: WhiteNoise + `core.storage.EstaticosVersionados` (huella en el nombre, comprimidos y con los `import` de los módulos JS reescritos). `collectstatic` va en el build (`STATIC_ROOT = staticfiles/`, fuera de git) y necesita `frontend/` (fuentes, logo y banderas salen de ahí): el build parte de la raíz del repo. Un `url(...)` relativo roto en un CSS hace fallar `collectstatic` (un test lo vigila). Sin `collectstatic` (desarrollo, tests) se sirve el nombre de siempre.
+- **Plan gratis**: no hay terminal ni `preDeployCommand`, así que `migrate` y `asegurar_admin` corren al arrancar (`startCommand`); el servicio duerme tras 15 min sin tráfico y un monitor externo pide `/healthz/` cada 5 min (no toca la base); la base gratis caduca a los 30 días y no tiene backups.
+- **Seed**: el torneo antes de empezar (países, ciclos, deportes, fases, equipos y partidos programados) está en `torneo/fixtures/seed.json` (`torneo/seed.py` dice qué entra). `cargar_seed` lo carga al arrancar **solo si la base está vacía** y nunca pisa datos; `make exportar-seed` regenera el archivo desde la base actual (se niega si hay partidos jugados) y `make seed` lo carga en local. **No lleva jugadores** (DNI y códigos son datos personales y no van al repo), ni alineaciones, ni usuarios: el Administrador sale de `ADMIN_*` y la Mesa y los Capitanes se crean en el admin. Si cambia la estructura del torneo, se corrige en la base local y se vuelve a exportar.
+- **Copiar la base entera**: `make subir-base` (reemplaza la de Render con la local, usuarios incluidos), `make bajar-base` (respaldo en `backups/`, fuera de git) y `make restaurar-base` (en una base local nueva); usan Postgres 17, la versión fijada en `render.yaml`.
+- En producción no existen los usuarios de `make demo` (esa base es aparte y nunca se sube).
 
 ## Arquitectura
 

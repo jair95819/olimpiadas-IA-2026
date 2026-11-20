@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,6 +24,10 @@ SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS')
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):  # Render lo define solo, con la dirección pública del servicio
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+# Orígenes https desde los que se aceptan formularios (solo hace falta con un dominio propio detrás de otro proxy).
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
 
 
 # Application definition
@@ -43,6 +48,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # sirve los estáticos en producción, sin nginx
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -76,17 +82,20 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ['POSTGRES_DB'],
-        'USER': os.environ['POSTGRES_USER'],
-        'PASSWORD': os.environ['POSTGRES_PASSWORD'],
-        'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5433'),
+# En producción (Render) llega una sola dirección en DATABASE_URL; en desarrollo, las POSTGRES_* del .env.
+if os.environ.get('DATABASE_URL'):
+    DATABASES = {'default': dj_database_url.config(conn_max_age=600, conn_health_checks=True)}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ['POSTGRES_DB'],
+            'USER': os.environ['POSTGRES_USER'],
+            'PASSWORD': os.environ['POSTGRES_PASSWORD'],
+            'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
+            'PORT': os.environ.get('POSTGRES_PORT', '5433'),
+        }
     }
-}
-
 
 
 # Password validation
@@ -125,6 +134,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# `collectstatic` junta aquí los estáticos de todo el proyecto (con versión en el nombre) y WhiteNoise los sirve.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'core.storage.EstaticosVersionados'},
+}
 
 # El panel y el admin usan los mismos fondos, fuentes y logo que el Livescore: se sirven desde donde ya viven,
 # sin copiarlos. Quedan en /static/fonts/, /static/brand/ y /static/banderas/.
@@ -166,6 +181,14 @@ REST_FRAMEWORK = {
 # Dirección pública del Livescore: el panel del capitán enlaza ahí al cartel de llaves. Vacío = sin enlace.
 
 LIVESCORE_URL = os.environ.get('LIVESCORE_URL', '').rstrip('/')
+
+
+# En producción (DEBUG apagado) la conexión llega por el proxy de Render, que ya terminó el https.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 3600  # subir a un año cuando el sitio lleve tiempo estable con https
 
 
 # CORS: solo el frontend del Livescore puede llamar a la API desde el navegador.

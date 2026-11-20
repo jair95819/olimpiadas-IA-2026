@@ -1,22 +1,35 @@
 {% extends "panel/base.html" %}
+{% load panel_extras %}
 {% block titulo %}Competición{% endblock %}
 
 {% block contenido %}
 <div class="lamina">
   <div class="lamina-cabecera">
     <h1>Competición</h1>
-    <p class="subtitulo">Partidos, tablas y eliminatoria</p>
+    <p class="subtitulo">Partidos, tablas, eliminatoria y estadísticas</p>
+    {# La categoría (deporte y género): una lista de pastillas en pantalla ancha y un desplegable en el celular (bajo 760px). Las vistas de abajo (Partidos, Fase de Grupos, Eliminatoria) siguen siendo pestañas. #}
     {% if categorias %}
-    <nav class="pestanas" aria-label="Categorías">
+    <nav class="pestanas solo-escritorio" aria-label="Categorías">
       {% for c in categorias %}<a href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}&amp;vista={{ vista }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
     </nav>
+    <details class="filtro-desplegable centrado solo-celular">
+      <summary class="filtro-pastilla">{{ elegida.nombre }}</summary>
+      <nav class="filtro-opciones" aria-label="Categorías">
+        {% for c in categorias %}<a class="filtro-opcion" href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}&amp;vista={{ vista }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
+      </nav>
+    </details>
     {% endif %}
   </div>
   <div class="lamina-cuerpo">
+    {# Partidos, Fase de Grupos y Eliminatoria: siempre en una sola fila; si no caben se deslizan a los lados y una flecha tenue avisa que hay más. #}
     {% if elegida %}
-    <nav class="pestanas sub" aria-label="Vista">
-      {% for clave, nombre in vistas %}<a href="?disciplina={{ elegida.disciplina }}&amp;genero={{ elegida.genero }}&amp;vista={{ clave }}"{% if vista == clave %} aria-current="page"{% endif %}>{{ nombre }}</a>{% endfor %}
-    </nav>
+    <div class="desliza vistas" data-desliza>
+      <button type="button" class="desliza-flecha izq" data-desliza-paso="-1" aria-label="Ver las opciones anteriores" tabindex="-1"></button>
+      <nav class="pestanas" aria-label="Vista">
+        {% for clave, nombre in vistas %}<a href="?disciplina={{ elegida.disciplina }}&amp;genero={{ elegida.genero }}&amp;vista={{ clave }}"{% if vista == clave %} aria-current="page"{% endif %}>{{ nombre }}</a>{% endfor %}
+      </nav>
+      <button type="button" class="desliza-flecha der" data-desliza-paso="1" aria-label="Ver más opciones" tabindex="-1"></button>
+    </div>
     {% endif %}
 
     {% if vista == 'tablas' %}
@@ -28,9 +41,9 @@
               <thead><tr><th>POS</th><th class="izq">PAÍS</th>{% for c in t.columnas %}<th class="{% if c.pts %}pts{% endif %}{% if c.opc %} opc{% endif %}">{{ c.titulo }}</th>{% endfor %}</tr></thead>
               <tbody>
                 {% for f in t.filas %}
-                <tr{% if f.mia %} class="propia"{% endif %}>
+                <tr class="{% if f.mia %}propia{% endif %}{% if f.clasifica %} clasifica{% endif %}">
                   <td>{{ f.fila.posicion }}{% if f.fila.empate_pendiente %}*{% endif %}</td>
-                  <td class="izq"><div class="celda-equipo">{% if f.fila.equipo.pais.bandera_url %}<img src="{{ f.fila.equipo.pais.bandera_url }}" alt="">{% endif %}<span>{{ f.fila.equipo.pais }}</span><small>· {{ f.fila.equipo.ciclo }}</small></div></td>
+                  <td class="izq"><div class="celda-equipo{% if f.fila.equipo.pais.abreviatura %} con-abrev{% endif %}">{% if f.fila.equipo.pais.bandera_url %}<img src="{{ f.fila.equipo.pais.bandera_url }}" alt="">{% endif %}<span class="nombre-pais">{{ f.fila.equipo.pais }}</span>{% if f.fila.equipo.pais.abreviatura %}<abbr class="abrev" title="{{ f.fila.equipo.pais }}">{{ f.fila.equipo.pais.abreviatura }}</abbr>{% endif %}<small>· {{ f.fila.equipo.ciclo }}</small></div></td>
                   {% for c in f.celdas %}<td class="{% if c.pts %}pts{% endif %}{% if c.opc %} opc{% endif %}">{{ c.valor }}</td>{% endfor %}
                 </tr>
                 {% endfor %}
@@ -42,26 +55,62 @@
       {% empty %}
         <p class="vacio">Esta categoría no tiene fase de grupos, así que no hay tablas.</p>
       {% endfor %}
+    {% elif vista == 'estadisticas' %}
+      {# Goles, asistencias y tarjetas de la categoría (en vóley, solo las tarjetas): una pestaña por tabla, en una fila que se desliza. #}
+      {% if estadistica %}
+        <div class="desliza vistas" data-desliza>
+          <button type="button" class="desliza-flecha izq" data-desliza-paso="-1" aria-label="Ver las opciones anteriores" tabindex="-1"></button>
+          <nav class="pestanas" aria-label="Tabla de estadísticas">
+            {% for t in estadistica_tablas %}<a href="?disciplina={{ elegida.disciplina }}&amp;genero={{ elegida.genero }}&amp;vista=estadisticas&amp;tabla={{ t.clave }}"{% if t.activa %} aria-current="page"{% endif %}>{{ t.titulo }}</a>{% endfor %}
+          </nav>
+          <button type="button" class="desliza-flecha der" data-desliza-paso="1" aria-label="Ver más opciones" tabindex="-1"></button>
+        </div>
+        <section class="grupo">
+          <h2>{{ estadistica.titulo }}</h2>
+          {% if estadistica_filas %}
+          <div class="tabla-scroll">
+            <table class="tabla-posiciones tabla-estadistica">
+              <thead><tr><th>POS</th><th class="izq">JUGADOR</th><th class="izq">PAÍS</th><th class="pts">{{ estadistica.columna }}</th></tr></thead>
+              <tbody>
+                {% for f in estadistica_filas %}
+                <tr{% if f.mia %} class="propia"{% endif %}>
+                  <td>{{ f.fila.posicion }}</td>
+                  <td class="izq"><div class="celda-equipo"><span>{{ f.fila.jugador.nombre }}{% if f.fila.jugador.dorsal is not None %}<small> · #{{ f.fila.jugador.dorsal }}</small>{% endif %}</span></div></td>
+                  <td class="izq"><div class="celda-equipo{% if f.fila.equipo.pais.abreviatura %} con-abrev{% endif %}">{% if f.fila.equipo.pais.bandera_url %}<img src="{{ f.fila.equipo.pais.bandera_url }}" alt="">{% endif %}<span class="nombre-pais">{{ f.fila.equipo.pais }}</span>{% if f.fila.equipo.pais.abreviatura %}<abbr class="abrev" title="{{ f.fila.equipo.pais }}">{{ f.fila.equipo.pais.abreviatura }}</abbr>{% endif %}<small>· {{ f.fila.equipo.ciclo }}</small></div></td>
+                  <td class="pts">{{ f.fila.total }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="vacio">{{ estadistica.vacio }}</p>
+          {% endif %}
+        </section>
+      {% else %}
+        <p class="vacio">Esta categoría no tiene estadísticas.</p>
+      {% endif %}
     {% else %}
       {% if vista == 'eliminatoria' and url_llaves %}
         <p class="cta"><a class="boton" href="{{ url_llaves }}" target="_blank" rel="noopener">Ver el cartel de llaves en el Livescore ↗</a></p>
       {% endif %}
+      {% if llave %}{% include "panel/_llave_movil.html" %}{% endif %}
       {% if secciones %}
-        {# Grupos: sus partidos lado a lado; eliminatoria (semifinal, tercer puesto, final): apilada, en ese orden #}
+        {# Grupos: sus partidos lado a lado; eliminatoria (semifinal, tercer puesto, final): apilada, en ese orden. Cada fase se pliega. #}
         <div class="fases-grupo">
           {% for s in secciones %}{% if s.fase.tipo == 'grupo' %}
-            <section class="grupo">
-              <h2>{{ s.fase.nombre }}</h2>
-              <div class="partidos lado-a-lado">{% for p in s.partidos %}{% url 'panel:competicion_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
-            </section>
+            <details class="grupo colapsable" open data-recordar="competicion-{{ s.fase.pk }}">
+              <summary><h2>{{ s.fase.nombre }}</h2><span class="resumen">{{ s.partidos|length }} partido{{ s.partidos|length|pluralize }}</span></summary>
+              <div class="partidos lado-a-lado">{% for p in s.partidos %}{% enlace_partido p ruta_partido as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
+            </details>
           {% endif %}{% endfor %}
         </div>
-        <div class="fases-eliminatoria">
+        <div class="fases-eliminatoria{% if llave %} con-llave{% endif %}">
           {% for s in secciones %}{% if s.fase.tipo != 'grupo' %}
-            <section class="grupo">
-              <h2>{{ s.fase.nombre }}</h2>
-              <div class="partidos">{% for p in s.partidos %}{% url 'panel:competicion_partido' p.pk as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
-            </section>
+            <details class="grupo colapsable" open data-recordar="competicion-{{ s.fase.pk }}">
+              <summary><h2>{{ s.fase.nombre }}</h2><span class="resumen">{{ s.partidos|length }} partido{{ s.partidos|length|pluralize }}</span></summary>
+              <div class="partidos">{% for p in s.partidos %}{% enlace_partido p ruta_partido as enlace %}{% include "panel/_partido.html" with href=enlace %}{% endfor %}</div>
+            </details>
           {% endif %}{% endfor %}
         </div>
       {% else %}

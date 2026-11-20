@@ -1,8 +1,9 @@
 {% load panel_extras %}
-{# Chips de la cabecera de un partido, como en el Livescore. Recibe: partido. #}
+{# Chips de la cabecera de un partido, como en el Livescore: el deporte y la fase llevan a su Competición. Recibe: partido. #}
+{% enlace_categoria partido as url_deporte %}{% enlace_categoria partido 'fase' as url_fase %}
 <div class="partido-etiquetas">
-  <span class="chip chip-deporte">{% include "panel/_icono_deporte.html" with tipo=partido.tipo_deporte tam=18 %} {{ partido.fase_grupo.disciplina.nombre }} {{ partido.fase_grupo.get_genero_display|lower }}</span>
-  <span class="chip chip-fase{% if partido.fase_grupo|es_final %} chip-final{% endif %}">{{ partido.fase_grupo.nombre }}</span>
+  <a class="chip chip-deporte" href="{{ url_deporte }}">{% include "panel/_icono_deporte.html" with tipo=partido.tipo_deporte tam=18 %} {{ partido.fase_grupo.disciplina.nombre }} {{ partido.fase_grupo.get_genero_display|lower }}</a>
+  <a class="chip chip-fase{% if partido.fase_grupo|es_final %} chip-final{% endif %}" href="{{ url_fase }}">{{ partido.fase_grupo.nombre }}</a>
   <span class="chip chip-fecha">{% include "panel/_icono_reloj.html" with tam=16 %} {{ partido.fecha_hora|date:"D j M, H:i" }}</span>
   {% if partido.estado == 'en_vivo' %}<span class="estado vivo">En vivo</span>{% elif partido.estado == 'finalizado' %}<span class="chip chip-fin">Finalizado</span>{% endif %}
 </div>

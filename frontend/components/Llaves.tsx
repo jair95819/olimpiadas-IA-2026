@@ -3,7 +3,9 @@ import type { Equipo, Partido } from '@/lib/api'
 import { fechaHora } from '@/lib/formato'
 import type { Casilla, Cruce, Llaves as DatosLlaves } from '@/lib/llaves'
 import { resumen } from '@/lib/marcador'
+import { faseActiva } from '@/lib/llaves'
 import { NombrePais } from './Enlaces'
+import { LlavesPorFase, type FaseDeLlaves } from './LlavesPorFase'
 import { PartidoCard } from './PartidoCard'
 
 // Lo que se muestra a la derecha del equipo: goles o sets, o W.O. si ganó por walkover.
@@ -70,8 +72,63 @@ function CruceCard({ cruce, final }: { cruce: Cruce; final?: boolean }) {
     : <div className={clase}>{contenido}</div>
 }
 
+// --- El celular: una fase a la vez, con los colores del evento (la final, dorada) ---------------------------------------------------
+
+// Un lado del cruce: bandera, abreviatura (o el nombre, si no la tienen) y los puntos; si todavía no se sabe quién, de dónde sale («1.º Grupo A»).
+function LadoMovil({ casilla, partido }: { casilla: Casilla; partido: Partido | null }) {
+  const { equipo, etiqueta } = casilla
+  const puntos = equipo ? puntosDe(partido, equipo.id) : null
+  const gana = !!equipo && !!partido?.ganador && partido.ganador === equipo.id
+  const pierde = !!equipo && partido?.estado === 'finalizado' && !!partido.ganador && partido.ganador !== equipo.id
+  if (!equipo) {
+    return <div className="llave-eq espera"><span className="llave-sin-bandera" aria-hidden="true">?</span><span className="llave-espera">{etiqueta}</span></div>
+  }
+  return (
+    <div className={`llave-eq${gana ? ' gana' : ''}${pierde ? ' perdio' : ''}`}>
+      {equipo.pais.bandera_url ? <img src={equipo.pais.bandera_url} alt="" /> : <span className="llave-sin-bandera" aria-hidden="true" />}
+      <abbr className="codigo" title={equipo.pais.nombre}>{equipo.pais.abreviatura || equipo.pais.nombre}</abbr>
+      {puntos !== null && <b className="tanteo">{puntos}</b>}
+    </div>
+  )
+}
+
+// `conTitulo`: las semifinales dicen cuál es («Semifinal 1»); la final y el tercer puesto ya lo dicen en el título de arriba.
+function CruceMovil({ cruce, conTitulo, final, campeon }: { cruce: Cruce; conTitulo?: boolean; final?: boolean; campeon?: Equipo | null }) {
+  const clase = `llave-cruce${final ? ' es-final' : ''}`
+  const contenido = (
+    <>
+      <div className="llave-estado">{conTitulo ? <strong>{cruce.titulo}</strong> : <span />}<Estado cruce={cruce} /></div>
+      <div className="llave-equipos">
+        <LadoMovil casilla={cruce.a} partido={cruce.partido} />
+        <LadoMovil casilla={cruce.b} partido={cruce.partido} />
+      </div>
+      {final && campeon && <div className="llave-campeon">Campeón · {campeon.pais.nombre}</div>}
+    </>
+  )
+  return cruce.partido
+    ? <Link href={`/partido/${cruce.partido.id}`} className={clase}>{contenido}</Link>
+    : <div className={clase}>{contenido}</div>
+}
+
+function fasesDelCelular(llaves: DatosLlaves): FaseDeLlaves[] {
+  const fases: FaseDeLlaves[] = []
+  if (llaves.semifinales.length) {
+    fases.push({ clave: 'semifinal', nombre: 'Semifinal', bloques: [{ cruces: llaves.semifinales.map((c) => <CruceMovil key={c.id} cruce={c} conTitulo />) }] })
+  }
+  fases.push({
+    clave: 'final',
+    nombre: 'Final',
+    bloques: [
+      { titulo: 'Final', final: true, cruces: [<CruceMovil key={llaves.final.id} cruce={llaves.final} final campeon={llaves.campeon} />] },
+      ...(llaves.tercero ? [{ titulo: 'Tercer puesto', cruces: [<CruceMovil key={llaves.tercero.id} cruce={llaves.tercero} />] }] : []),
+    ],
+  })
+  return fases
+}
+
 // Formato del cartel de llaves del Mundial 26: tablero oscuro con el nombre de la competición, las semifinales en los
-// extremos, el campeón y la final al centro y la copa abajo, saliendo del borde. En celular todo se apila.
+// extremos, el campeón y la final al centro y la copa abajo, saliendo del borde. En el celular (bajo 760px) el cartel se cambia por las llaves
+// de una fase a la vez (`LlavesPorFase`).
 // Un partido único (sin semifinales) es solo el centro: campeón, final y copa.
 // `titulo` es el nombre de la competición; con `href` lleva a la página de ese deporte. `hrefGrupos` pone el botón «Ver grupos»
 // (solo si el deporte tiene fase de grupos).
@@ -80,6 +137,11 @@ export function Llaves({ llaves, titulo, href, hrefGrupos }: { llaves: DatosLlav
   const conSemis = !!izquierda && !!derecha
   return (
     <>
+      <LlavesPorFase
+        fases={fasesDelCelular(llaves)}
+        activa={faseActiva(llaves)}
+        accion={hrefGrupos ? <Link href={hrefGrupos} className="cartel-boton">Ver grupos</Link> : undefined}
+      />
       <div className="cartel">
         {hrefGrupos && (
           <div className="cartel-acciones">

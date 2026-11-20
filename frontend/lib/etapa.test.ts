@@ -7,7 +7,7 @@ import { etapaActual } from './etapa.ts'
 let contador = 0
 const equipo = (nombre: string): Equipo => ({
   id: ++contador, disciplina: 1, genero: 'masculino',
-  pais: { id: contador, nombre, bandera_url: '' }, ciclo: { id: contador, nombre: `${contador}.º ciclo`, numero_orden: contador },
+  pais: { id: contador, nombre, bandera_url: '', abreviatura: '' }, ciclo: { id: contador, nombre: `${contador}.º ciclo`, numero_orden: contador },
 })
 const fase = (id: number, nombre: string, tipo: Fase['tipo']): Fase =>
   ({ id, disciplina: 1, deporte: 'futbol', genero: 'masculino', nombre, tipo })

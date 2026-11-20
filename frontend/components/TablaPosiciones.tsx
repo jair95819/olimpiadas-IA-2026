@@ -21,13 +21,19 @@ type FilaTabla = Fila<FilaFutbol> | Fila<FilaVoley>
 
 const valor = (f: FilaTabla, clave: string) => (f as unknown as Record<string, number>)[clave]
 
-// `destacar`: id del equipo cuya fila se resalta (en la tabla del grupo de un equipo).
-export function TablaPosiciones({ filas, deporte, destacar }: { filas: FilaTabla[]; deporte: Deporte; destacar?: number }) {
+// `destacar`: id del equipo cuya fila se resalta (en la tabla del grupo de un equipo). `clasifican`: cuántos de la tabla pasan a la eliminatoria
+// (`lib/clasifican.ts`): en el celular llevan una franja verde a la izquierda y los demás, gris.
+export function TablaPosiciones({ filas, deporte, destacar, clasifican = 0 }: {
+  filas: FilaTabla[]
+  deporte: Deporte
+  destacar?: number
+  clasifican?: number
+}) {
   const columnas = COLUMNAS[deporte]
   return (
     <>
       <div className="tabla-scroll">
-        <table>
+        <table className="tabla-posiciones">
           <thead>
             <tr>
               <th>POS</th>
@@ -37,13 +43,14 @@ export function TablaPosiciones({ filas, deporte, destacar }: { filas: FilaTabla
           </thead>
           <tbody>
             {filas.map((f) => (
-              <tr key={f.equipo.id} className={f.equipo.id === destacar ? 'propia' : undefined}>
+              <tr key={f.equipo.id} className={[f.equipo.id === destacar && 'propia', f.posicion <= clasifican && 'clasifica'].filter(Boolean).join(' ') || undefined}>
                 <td>{f.posicion}{f.empate_pendiente && '*'}</td>
                 <td className="izq">
-                  <div className="celda-equipo">
+                  <div className={`celda-equipo${f.equipo.pais.abreviatura ? ' con-abrev' : ''}`}>
                     <Link href={rutaPais(f.equipo.pais.id)} className="celda-pais">
                       {f.equipo.pais.bandera_url && <img src={f.equipo.pais.bandera_url} alt="" />}
-                      <span>{f.equipo.pais.nombre}</span>
+                      <span className="nombre-pais">{f.equipo.pais.nombre}</span>
+                      {f.equipo.pais.abreviatura && <abbr className="abrev" title={f.equipo.pais.nombre}>{f.equipo.pais.abreviatura}</abbr>}
                     </Link>
                     <small>· {f.equipo.ciclo.nombre}</small>
                   </div>

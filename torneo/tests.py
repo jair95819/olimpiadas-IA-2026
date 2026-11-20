@@ -6,7 +6,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from . import detalle as dj
-from .models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
+from .models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, MotivoInhabilitacion, Pais, Partido
 
 # Ejemplos tal como los definió Jair.
 FUTBOL = {
@@ -164,6 +164,22 @@ class EquipoJugadorTests(TestCase):
     def setUp(self):
         self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
         self.a = crear_equipo(self.futbol, 1)
+
+    def test_la_abreviatura_del_pais_es_opcional_y_se_guarda_en_mayusculas(self):
+        pais = Pais.objects.create(nombre='Chile')
+        self.assertEqual(pais.abreviatura, '')  # opcional: a mano
+        pais.abreviatura = ' chi '
+        pais.save()
+        pais.refresh_from_db()
+        self.assertEqual(pais.abreviatura, 'CHI')
+        self.assertEqual(Pais.objects.create(nombre='Perú', abreviatura='per').abreviatura, 'PER')
+
+    def test_el_admin_deja_llenar_la_abreviatura_desde_la_lista(self):
+        from django.contrib import admin
+
+        modelo = admin.site._registry[Pais]
+        self.assertIn('abreviatura', modelo.list_display)
+        self.assertIn('abreviatura', modelo.list_editable)
 
     def test_pais_puede_tener_masculino_y_femenino(self):
         Equipo.objects.create(disciplina=self.futbol, genero='femenino', pais=self.a.pais, ciclo=self.a.ciclo)
@@ -552,6 +568,85 @@ class MarcadorAdminTests(TestCase):
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_change', args=[p.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_add')).status_code, 200)
         self.assertEqual(self.client.get(reverse('admin:torneo_partido_changelist')).status_code, 200)
+
+
+class InhabilitacionPorMesaTests(TestCase):
+    def setUp(self):
+        self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.a = crear_equipo(self.futbol, 1)
+        self.j = Jugador.objects.create(equipo=self.a, nombre='Uno', dorsal=9)
+
+    def test_un_jugador_normal_esta_disponible(self):
+        self.assertTrue(self.j.disponible)
+        self.assertEqual(self.j.inhabilitacion, '')
+
+    def test_inhabilitar_por_mesa_guarda_motivo_y_momento(self):
+        self.j.inhabilitar_por_mesa('roja')
+        self.j.refresh_from_db()
+        self.assertTrue(self.j.inhabilitado_por_mesa)
+        self.assertEqual(self.j.motivo_inhabilitacion, 'roja')
+        self.assertIsNotNone(self.j.inhabilitado_desde)
+        self.assertFalse(self.j.disponible)
+        self.assertEqual(self.j.inhabilitacion, 'Jugador inhabilitado por la Mesa (Tarjeta roja)')
+
+    def test_los_motivos_son_los_conocidos(self):
+        self.assertEqual(
+            [valor for valor, _ in MotivoInhabilitacion.choices], ['lesion', 'roja', 'expulsion', 'descalificacion'],
+        )
+
+    def test_un_motivo_que_no_existe_se_rechaza(self):
+        with self.assertRaises(ValidationError):
+            self.j.inhabilitar_por_mesa('capricho')
+        with self.assertRaises(ValidationError):
+            self.j.inhabilitar_por_mesa('')
+        self.assertFalse(Jugador.objects.get(pk=self.j.pk).inhabilitado_por_mesa)
+
+    def test_no_se_inhabilita_dos_veces(self):
+        self.j.inhabilitar_por_mesa('roja')
+        with self.assertRaises(ValidationError):
+            self.j.inhabilitar_por_mesa('lesion')
+        self.assertEqual(self.j.motivo_inhabilitacion, 'roja')
+
+    def test_retirar_la_deja_como_nueva(self):
+        self.j.inhabilitar_por_mesa('roja')
+        self.j.retirar_inhabilitacion()
+        self.j.refresh_from_db()
+        self.assertFalse(self.j.inhabilitado_por_mesa)
+        self.assertEqual(self.j.motivo_inhabilitacion, '')
+        self.assertIsNone(self.j.inhabilitado_desde)
+        self.assertTrue(self.j.disponible)
+
+    def test_no_se_retira_lo_que_no_hay(self):
+        with self.assertRaises(ValidationError):
+            self.j.retirar_inhabilitacion()
+
+    def test_es_independiente_de_lo_que_marca_el_capitan(self):
+        self.j.habilitado = False
+        self.j.save()
+        self.assertEqual(self.j.inhabilitacion, 'Jugador inhabilitado por su capitán')
+        self.j.inhabilitar_por_mesa('lesion')
+        self.assertIn('por la Mesa', self.j.inhabilitacion)  # la de la Mesa manda
+        self.j.retirar_inhabilitacion()
+        self.assertFalse(self.j.disponible)  # el capitán lo sigue teniendo fuera
+
+    def test_la_base_exige_motivo_si_esta_inhabilitado_y_prohibe_motivo_si_no(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Jugador.objects.filter(pk=self.j.pk).update(inhabilitado_por_mesa=True)  # sin motivo
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Jugador.objects.filter(pk=self.j.pk).update(motivo_inhabilitacion='roja')  # motivo sin inhabilitación
+
+    def test_no_entra_a_una_alineacion_nueva_pero_el_ya_convocado_sigue(self):
+        fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        b = crear_equipo(self.futbol, 2)
+        partido = Partido.objects.create(fase_grupo=fase, equipo_a=self.a, equipo_b=b, fecha_hora=timezone.now())
+        otro = Jugador.objects.create(equipo=self.a, nombre='Dos', dorsal=10)
+        Alineacion.objects.create(partido=partido, jugador=otro)  # ya convocado
+        self.j.inhabilitar_por_mesa('roja')
+        otro.inhabilitar_por_mesa('roja')
+        with self.assertRaises(ValidationError) as e:
+            Alineacion.objects.create(partido=partido, jugador=self.j)
+        self.assertIn('Jugador inhabilitado por la Mesa (Tarjeta roja)', str(e.exception))
+        self.assertEqual(partido.alineacion.count(), 1)  # el ya convocado sigue en la lista
 
 
 class AlineacionTests(TestCase):

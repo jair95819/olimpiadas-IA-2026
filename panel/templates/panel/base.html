@@ -28,14 +28,13 @@
       <nav class="menu" aria-label="Principal">
         {% include "panel/_menu_enlaces.html" with clase="menu-enlace" %}
         <div class="menu-item perfil">
-          <a class="perfil-enlace" href="{% url 'panel:clave' %}" title="Mi cuenta">
+          {# Solo abre el menú (rol y «Salir»): ya no hay opciones de cuenta que llevar a otra página. #}
+          <span class="perfil-enlace" tabindex="0" role="button" aria-haspopup="true">
             <span class="perfil-inicial" aria-hidden="true">{{ user.get_username|slice:":1"|upper }}</span>
             <span class="perfil-nombre">{{ user.get_username }}</span>
-          </a>
+          </span>
           <ul class="submenu derecha">
             <li class="submenu-titulo">{{ user.get_username }}{% if rol_nombre %} · {{ rol_nombre }}{% endif %}</li>
-            <li><a href="{% url 'panel:clave' %}">Cambiar contraseña</a></li>
-            <li class="separador" role="separator"></li>
             <li>
               <form method="post" action="{% url 'panel:salir' %}">
                 {% csrf_token %}
@@ -62,7 +61,6 @@
         <nav class="cajon-nav" aria-label="Secciones">
           {% include "panel/_menu_enlaces.html" with clase="cajon-enlace" %}
           <p class="cajon-grupo">Mi cuenta</p>
-          <a class="cajon-enlace" href="{% url 'panel:clave' %}">Cambiar contraseña</a>
           <form method="post" action="{% url 'panel:salir' %}">
             {% csrf_token %}
             <button type="submit" class="cajon-enlace">Salir</button>

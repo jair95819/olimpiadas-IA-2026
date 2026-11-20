@@ -19,20 +19,35 @@
       </div>
       {# A la derecha: cancha (la sede de los partidos) y estado. Cada mesa ve solo lo de su cancha. #}
       <div class="filtros-derecha">
-        {% if opciones_sede|length > 1 %}
-        <details class="filtro-desplegable">
-          <summary class="filtro-pastilla">{{ sede_nombre }}</summary>
-          <nav class="filtro-opciones" aria-label="Cancha">
-            {% for o in opciones_sede %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+        {# Bajo 1100px, cancha y estado van tras un ícono de filtros con su cantidad (casilla, sin JS), a la derecha de los deportes, que van centrados; bajo 760px los deportes son además un desplegable. Arriba de 1100px, los dos filtros sueltos a la derecha. #}
+        <details class="filtro-desplegable solo-celular">
+          <summary class="filtro-pastilla">{% if elegida %}{{ elegida.nombre }}{% else %}Todos los deportes{% endif %}</summary>
+          <nav class="filtro-opciones" aria-label="Deporte">
+            <a class="filtro-opcion" href="{% url 'panel:mesa' %}"{% if not elegida %} aria-current="page"{% endif %}>Todos los deportes</a>
+            {% for c in categorias %}<a class="filtro-opcion" href="?disciplina={{ c.disciplina }}&amp;genero={{ c.genero }}"{% if c == elegida %} aria-current="page"{% endif %}>{{ c.nombre }}</a>{% endfor %}
           </nav>
         </details>
-        {% endif %}
-        <details class="filtro-desplegable">
-          <summary class="filtro-pastilla">{{ estado_nombre }}</summary>
-          <nav class="filtro-opciones" aria-label="Estado">
-            {% for o in opciones_estado %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
-          </nav>
-        </details>
+        <input type="checkbox" id="filtros-extra" class="filtros-chk">
+        <label for="filtros-extra" class="filtros-boton" title="Filtros" aria-label="Filtros{% if filtros_activos %}: {{ filtros_activos }} activo{{ filtros_activos|pluralize }}{% endif %}">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+          {% if filtros_activos %}<span class="filtros-contador">{{ filtros_activos }}</span>{% endif %}
+        </label>
+        <div class="filtros-panel">
+          {% if opciones_sede|length > 1 %}
+          <details class="filtro-desplegable">
+            <summary class="filtro-pastilla">{{ sede_nombre }}</summary>
+            <nav class="filtro-opciones" aria-label="Cancha">
+              {% for o in opciones_sede %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+            </nav>
+          </details>
+          {% endif %}
+          <details class="filtro-desplegable">
+            <summary class="filtro-pastilla">{{ estado_nombre }}</summary>
+            <nav class="filtro-opciones" aria-label="Estado">
+              {% for o in opciones_estado %}<a class="filtro-opcion" href="{{ o.url }}"{% if o.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+            </nav>
+          </details>
+        </div>
       </div>
     </div>
   </div>

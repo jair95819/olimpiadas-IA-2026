@@ -10,8 +10,10 @@ from .models import CambioEnviado, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador
 
 @admin.register(Pais)
 class PaisAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'bandera_url')
-    search_fields = ('nombre',)
+    list_display = ('nombre', 'abreviatura', 'bandera_url')
+    list_display_links = ('nombre',)
+    list_editable = ('abreviatura',)  # se llena de corrido desde la lista
+    search_fields = ('nombre', 'abreviatura')
 
 
 @admin.register(Ciclo)
@@ -59,8 +61,8 @@ class IdentificacionFilter(admin.SimpleListFilter):
 
 @admin.register(Jugador)
 class JugadorAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'dorsal', 'equipo', 'ciclo', 'habilitado', 'dni', 'codigo')
-    list_filter = ('habilitado', IdentificacionFilter, 'equipo__disciplina', 'equipo__genero', 'ciclo')
+    list_display = ('nombre', 'dorsal', 'equipo', 'ciclo', 'habilitado', 'inhabilitado_por_mesa', 'dni', 'codigo')
+    list_filter = ('habilitado', 'inhabilitado_por_mesa', IdentificacionFilter, 'equipo__disciplina', 'equipo__genero', 'ciclo')
     search_fields = ('nombre', 'dni', 'codigo')
     autocomplete_fields = ('equipo',)
     readonly_fields = ('ciclo',)  # se copia del equipo al guardar

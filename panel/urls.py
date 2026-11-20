@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_capitan
+from . import competicion, views, views_capitan
 
 app_name = 'panel'
 
@@ -12,6 +12,9 @@ urlpatterns = [
     path('mesa/', views.mesa, name='mesa'),
     path('mesa/cambios/', views.cambios, name='cambios'),
     path('mesa/inhabilitados/', views.inhabilitados, name='inhabilitados'),
+    path('mesa/inhabilitados/agregar/', views.inhabilitacion_agregar, name='inhabilitacion_agregar'),
+    path('mesa/inhabilitados/<int:pk>/retirar/', views.inhabilitacion_retirar, name='inhabilitacion_retirar'),
+    path('mesa/competicion/', competicion.competicion_mesa, name='mesa_competicion'),
     path('mesa/partidos/<int:pk>/', views.partido, name='partido'),
     path('mesa/partidos/<int:pk>/accion/', views.accion, name='accion'),
     path('mesa/partidos/<int:pk>/validacion/', views.validacion, name='validacion'),

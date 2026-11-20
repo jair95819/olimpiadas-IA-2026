@@ -1,8 +1,11 @@
+from collections import Counter
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 
 from . import detalle as detalle_json
 from . import reglas
@@ -17,6 +20,10 @@ class Genero(models.TextChoices):
 class Pais(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     bandera_url = models.URLField(blank=True)
+    abreviatura = models.CharField(
+        max_length=4, blank=True,
+        help_text='Opcional, a mano: 3 letras (ESP, BEL…). En el celular las tablas de grupo la muestran junto a la bandera en lugar del nombre.',
+    )
 
     class Meta:
         verbose_name = 'país'
@@ -25,6 +32,10 @@ class Pais(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        self.abreviatura = (self.abreviatura or '').strip().upper()  # siempre en mayúsculas y sin espacios
+        super().save(*args, **kwargs)
 
 
 class Ciclo(models.Model):
@@ -77,6 +88,16 @@ class Equipo(models.Model):
         return f'{self.pais} ({self.ciclo}) · {self.disciplina} {self.get_genero_display().lower()}'
 
 
+class MotivoInhabilitacion(models.TextChoices):
+    """Por qué la Mesa o el árbitro deja fuera a un jugador: la lesión que ya conocía su capitán y las sanciones de los partidos
+    (tarjeta roja, y en vóley la expulsión del set y la descalificación del partido)."""
+
+    LESION = 'lesion', 'Lesión'
+    ROJA = 'roja', 'Tarjeta roja'
+    EXPULSION = 'expulsion', 'Expulsión'
+    DESCALIFICACION = 'descalificacion', 'Descalificación'
+
+
 class Jugador(models.Model):
     equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='jugadores')
     # Se copia de `equipo.ciclo` al guardar y debe coincidir con él.
@@ -91,11 +112,21 @@ class Jugador(models.Model):
     # Inhabilitado (por ejemplo, lesionado): sigue en el plantel pero no entra a ninguna alineación nueva.
     # Lo cambia el capitán de su equipo; la Mesa de Control lo ve.
     habilitado = models.BooleanField(default=True)
+    # Inhabilitado por la Mesa de Control o el árbitro (lesión, sanción…), con su motivo y desde cuándo. Es independiente del de arriba: lo
+    # pone y lo retira la Mesa, y el capitán no puede levantarlo. Mientras dure, el jugador no entra a ninguna alineación nueva.
+    inhabilitado_por_mesa = models.BooleanField('inhabilitado por la Mesa', default=False)
+    motivo_inhabilitacion = models.CharField('motivo', max_length=20, choices=MotivoInhabilitacion, blank=True)
+    inhabilitado_desde = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name_plural = 'jugadores'
         ordering = ['equipo', 'dorsal', 'nombre']
         constraints = [
+            # Un jugador inhabilitado por la Mesa siempre tiene motivo; uno que no lo está, no.
+            models.CheckConstraint(
+                condition=(Q(inhabilitado_por_mesa=True) & ~Q(motivo_inhabilitacion='')) | (Q(inhabilitado_por_mesa=False) & Q(motivo_inhabilitacion='')),
+                name='jugador_motivo_si_inhabilitado_por_mesa',
+            ),
             models.UniqueConstraint(
                 fields=['equipo', 'dorsal'], condition=Q(dorsal__isnull=False),
                 name='jugador_dorsal_unico_por_equipo',
@@ -112,6 +143,39 @@ class Jugador(models.Model):
 
     def __str__(self):
         return f'{self.dorsal or "–"} {self.nombre}'
+
+    @property
+    def disponible(self):
+        """Puede entrar a una alineación nueva: ni su capitán ni la Mesa lo dejaron fuera."""
+        return self.habilitado and not self.inhabilitado_por_mesa
+
+    @property
+    def inhabilitacion(self):
+        """Quién lo dejó fuera, para mostrarlo: «Jugador inhabilitado por la Mesa (Tarjeta roja)», «Jugador inhabilitado por su capitán» o ''.
+        La de la Mesa manda: el capitán no la puede levantar."""
+        if self.inhabilitado_por_mesa:
+            return f'Jugador inhabilitado por la Mesa ({self.get_motivo_inhabilitacion_display()})'
+        return '' if self.habilitado else 'Jugador inhabilitado por su capitán'
+
+    def inhabilitar_por_mesa(self, motivo):
+        """La Mesa (o el árbitro) deja fuera al jugador por `motivo` hasta que la retire. No toca lo que haya marcado su capitán."""
+        if motivo not in MotivoInhabilitacion.values:
+            raise ValidationError('Elige un motivo de la lista.')
+        if self.inhabilitado_por_mesa:
+            raise ValidationError(f'{self.nombre} ya está inhabilitado por la Mesa ({self.get_motivo_inhabilitacion_display()}).')
+        self.inhabilitado_por_mesa = True
+        self.motivo_inhabilitacion = motivo
+        self.inhabilitado_desde = timezone.now()
+        self.save(update_fields=['inhabilitado_por_mesa', 'motivo_inhabilitacion', 'inhabilitado_desde'])
+
+    def retirar_inhabilitacion(self):
+        """La inhabilitación de la Mesa terminó: el jugador vuelve a ser convocable (si su capitán no lo dejó fuera por su cuenta)."""
+        if not self.inhabilitado_por_mesa:
+            raise ValidationError(f'{self.nombre} no está inhabilitado por la Mesa.')
+        self.inhabilitado_por_mesa = False
+        self.motivo_inhabilitacion = ''
+        self.inhabilitado_desde = None
+        self.save(update_fields=['inhabilitado_por_mesa', 'motivo_inhabilitacion', 'inhabilitado_desde'])
 
     def clean(self):
         if self.ciclo_id and self.equipo_id and self.ciclo_id != self.equipo.ciclo_id:
@@ -290,10 +354,34 @@ class Partido(models.Model):
         if errores:
             raise ValidationError(errores)
 
+    @staticmethod
+    def _rojas_vigentes(detalle):
+        """{id del jugador: cuántas tarjetas rojas vigentes (no anuladas) lleva} en el detalle de un partido de fútbol."""
+        if not detalle or detalle_json.es_walkover(detalle):
+            return Counter()
+        return Counter(
+            i['jugador'] for i in detalle.get('incidencias', ())
+            if i.get('tipo') == 'ROJA' and not i.get('anulada') and 'jugador' in i
+        )
+
+    def _jugadores_con_roja_nueva(self):
+        """Los jugadores a los que este guardado les suma una tarjeta roja respecto de lo que ya había en la base. Solo fútbol: en vóley la roja
+        es una penalización de punto, no una sanción de partidos."""
+        if self.tipo_deporte != 'futbol':
+            return []
+        ahora = self._rojas_vigentes(self.detalle)
+        if not ahora:
+            return []
+        antes = Counter()
+        if not self._state.adding:
+            antes = self._rojas_vigentes(Partido.objects.filter(pk=self.pk).values_list('detalle', flat=True).first())
+        return [jugador_id for jugador_id, n in ahora.items() if n > antes[jugador_id]]
+
     def save(self, *args, **kwargs):
         if not self.detalle:
             self.detalle = detalle_json.plantilla(self.tipo_deporte)
         self.clean()
+        con_roja = self._jugadores_con_roja_nueva()
         update_fields = kwargs.get('update_fields')
         if self.estado == self.Estado.FINALIZADO and self.ganador_id is None:
             lado = detalle_json.lado_ganador(self.tipo_deporte, self.detalle)
@@ -304,6 +392,14 @@ class Partido(models.Model):
         if update_fields is not None:
             kwargs['update_fields'] = {*kwargs['update_fields'], 'detalle'}
         super().save(*args, **kwargs)
+        # Una tarjeta roja deja al jugador inhabilitado por la Mesa (motivo «Tarjeta roja») hasta que la Mesa retire la sanción a mano, cuando
+        # la cumpla. Si ya estaba inhabilitado por la Mesa (por lo que sea) se queda como estaba. Las que quedaron aplicadas se guardan en
+        # `sanciones_aplicadas` para que la pantalla avise.
+        self.sanciones_aplicadas = []
+        for jugador in Jugador.objects.filter(pk__in=con_roja).select_related('equipo__pais'):
+            if not jugador.inhabilitado_por_mesa:
+                jugador.inhabilitar_por_mesa(MotivoInhabilitacion.ROJA)
+                self.sanciones_aplicadas.append(jugador)
 
 
 class Alineacion(models.Model):
@@ -347,8 +443,8 @@ class Alineacion(models.Model):
         if VerificacionAlineacion.objects.filter(partido_id=self.partido_id, equipo_id=self.jugador.equipo_id).exists():
             raise ValidationError('La alineación de este equipo ya está verificada: la Mesa de Control debe quitar la verificación para cambiarla.')
         # Un jugador inhabilitado no entra a una alineación nueva; si ya estaba convocado y se lesiona, sigue.
-        if self._state.adding and not self.jugador.habilitado:
-            raise ValidationError({'jugador': f'{self.jugador.nombre} está inhabilitado y no puede ser convocado.'})
+        if self._state.adding and not self.jugador.disponible:
+            raise ValidationError({'jugador': f'{self.jugador.nombre} está inhabilitado y no puede ser convocado. {self.jugador.inhabilitacion}.'})
 
     def save(self, *args, **kwargs):
         self.clean()

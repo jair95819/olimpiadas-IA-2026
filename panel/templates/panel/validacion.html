@@ -70,7 +70,7 @@
           <span class="jugador-nombre">{{ f.jugador.nombre }}<small>{% if f.alineacion.titular %}Titular{% else %}Suplente{% endif %}</small></span>
           <span class="validable-estado">
             {% if f.validado %}<span class="marca-ok">✓ {{ f.alineacion.validado_en|date:"H:i" }}</span>
-            {% elif f.inhabilitado %}<span class="etiqueta-baja">Inhabilitado</span>
+            {% elif f.inhabilitado %}<span class="etiqueta-baja">{% if f.por_mesa %}Inhabilitado por la Mesa{% else %}Inhabilitado{% endif %}</span>
             {% elif f.sin_id %}<span class="etiqueta-baja">Sin DNI ni código</span>
             {% else %}<span class="pendiente">Pendiente</span>{% endif %}
           </span>

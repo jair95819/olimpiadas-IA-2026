@@ -20,6 +20,12 @@ CICLO_DE = {
 }
 
 
+ABREVIATURA_DE = {
+    'Brasil': 'BRA', 'Argentina': 'ARG', 'Francia': 'FRA', 'México': 'MEX', 'Perú': 'PER',
+    'Chile': 'CHI', 'España': 'ESP', 'Japón': 'JPN', 'Italia': 'ITA', 'Marruecos': 'MAR',
+}
+
+
 def futbol(a, b, incidencias=()):
     return {'goles_a': a, 'goles_b': b, 'incidencias': list(incidencias)}
 
@@ -97,7 +103,7 @@ class Command(BaseCommand):
 
         # A la hora en punto: así los partidos «al mismo tiempo» (mismo instante) se ven como un horario redondo.
         ahora = timezone.now().replace(minute=0, second=0, microsecond=0)
-        paises = {n: Pais.objects.create(nombre=n) for n in CICLO_DE}
+        paises = {n: Pais.objects.create(nombre=n, abreviatura=ABREVIATURA_DE[n]) for n in CICLO_DE}
         ciclos = {i: Ciclo.objects.create(nombre=f'{i}.º ciclo', numero_orden=i) for i in range(1, 13)}
         fut = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
         vol = Disciplina.objects.create(nombre='Vóley', tipo='voley')

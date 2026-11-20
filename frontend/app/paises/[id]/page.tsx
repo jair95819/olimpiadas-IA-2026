@@ -4,14 +4,17 @@ import { AutoRefresh } from '@/components/AutoRefresh'
 import { NombreDeporte } from '@/components/Enlaces'
 import { Forma } from '@/components/Forma'
 import { PestanasEquipo } from '@/components/PestanasEquipo'
+import { SelectorDeDeporte } from '@/components/SelectorDeDeporte'
 import { ResultadosEquipo } from '@/components/ResultadosEquipo'
 import { TablaPlantel } from '@/components/TablaPlantel'
 import { TablasEquipo } from '@/components/TablasEquipo'
 import { api, type EquipoDetalle, type FilaFutbol, type FilaVoley } from '@/lib/api'
+import { clasifican } from '@/lib/clasifican'
 import { GENERO } from '@/lib/formato'
 import { rachaDe } from '@/lib/forma'
 
-// Un país con un bloque por cada deporte en que juega. Cada bloque tiene pestañas que cambian ahí mismo:
+// Un país con un bloque por cada deporte en que juega; se ve uno a la vez y el deporte se elige en una lista (o, en el celular, en un desplegable).
+// Cada bloque tiene pestañas que cambian ahí mismo:
 // Jugadores, Resultados y Tablas; solo la eliminatoria, que es de toda la competición, lleva a otra página.
 export default async function Pais({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -39,8 +42,8 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
       </header>
 
       <div className="lamina-cuerpo">
-        <div className="grupos anchos">
-          {detalles.map((e) => {
+        <SelectorDeDeporte
+          bloques={detalles.map((e) => {
             const disciplina = disciplinas.find((d) => d.id === e.disciplina)
             const delGrupo = grupos.filter((f) => f.disciplina === e.disciplina && f.genero === e.genero && suyos(e).some((p) => p.fase_grupo.id === f.id))
             // Sin fase de grupos (el partido único del fútbol femenino, llamado «Final») no hay tabla que enseñar.
@@ -59,22 +62,29 @@ export default async function Pais({ params }: { params: Promise<{ id: string }>
                 ? [{
                     clave: 'tablas',
                     titulo: 'Tablas',
-                    contenido: <TablasEquipo tablas={delGrupo.map((f) => ({ fase: f, filas: tablas.get(f.id) ?? null }))} destacar={e.id} />,
+                    contenido: <TablasEquipo tablas={delGrupo.map((f) => ({ fase: f, filas: tablas.get(f.id) ?? null }))} destacar={e.id} clasifican={disciplina ? clasifican(disciplina.tipo, propias) : 0} />,
                   }]
                 : []),
             ]
-            return (
-              <section key={e.id} className="grupo">
-                <h2><NombreDeporte disciplina={e.disciplina} genero={e.genero}>{disciplina?.nombre} {GENERO[e.genero].toLowerCase()}</NombreDeporte></h2>
-                <p className="forma-linea">Últimos partidos <Forma racha={rachaDe(e.id, partidos)} /></p>
-                <PestanasEquipo
-                  paneles={paneles}
-                  enlaces={[{ href: `/eliminatoria/${e.disciplina}/${e.genero}`, texto: 'Eliminatoria' }]}
-                />
-              </section>
-            )
+            const texto = `${disciplina?.nombre} ${GENERO[e.genero].toLowerCase()}`
+            return {
+              clave: String(e.id),
+              texto,
+              contenido: (
+                <div className="grupos anchos">
+                  <section className="grupo">
+                    <h2><NombreDeporte disciplina={e.disciplina} genero={e.genero}>{texto}</NombreDeporte></h2>
+                    <p className="forma-linea">Últimos partidos <Forma racha={rachaDe(e.id, partidos)} /></p>
+                    <PestanasEquipo
+                      paneles={paneles}
+                      enlaces={[{ href: `/eliminatoria/${e.disciplina}/${e.genero}`, texto: 'Eliminatoria' }]}
+                    />
+                  </section>
+                </div>
+              ),
+            }
           })}
-        </div>
+        />
       </div>
       <footer className="lamina-pie">{pais.nombre} · Olimpiadas 2026</footer>
       <AutoRefresh />

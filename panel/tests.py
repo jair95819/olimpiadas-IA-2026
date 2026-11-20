@@ -409,10 +409,10 @@ class CajonDelCelularTests(Datos):
 
     def test_la_mesa_ve_en_el_cajon_lo_mismo_que_en_la_barra(self):
         _, barra, cajon = self.cajon(self.mesa)
-        for texto in ('Partidos', 'Cambios', 'Inhabilitados'):
+        for texto in ('Partidos', 'Cambios', 'Inhabilitados', 'Competición'):
             self.assertIn(texto, barra)
             self.assertIn(texto, cajon)
-        for texto in ('Mi equipo', 'Jugadores', 'Resultados', 'Competición', 'Administración'):
+        for texto in ('Mi equipo', 'Jugadores', 'Resultados', 'Administración'):
             self.assertNotIn(texto, cajon)
         self.assertIn('mesa', cajon)
         self.assertIn('Mesa de Control', cajon)  # quién está dentro y con qué rol
@@ -430,11 +430,16 @@ class CajonDelCelularTests(Datos):
         for texto in ('Partidos', 'Cambios', 'Inhabilitados', 'Administración'):
             self.assertIn(texto, cajon)
 
-    def test_el_cajon_trae_cambiar_la_clave_y_salir(self):
-        _, _, cajon = self.cajon(self.mesa)
-        self.assertIn(reverse('panel:clave'), cajon)
-        self.assertIn(f'action="{reverse("panel:salir")}"', cajon)
-        self.assertIn('Salir', cajon)
+    def test_los_menus_del_panel_solo_traen_salir_no_cambiar_la_clave(self):
+        for usuario in (self.mesa, self.capi, self.admin):
+            html, _, cajon = self.cajon(usuario, 'panel:mesa' if usuario != self.capi else 'panel:inicio')
+            self.assertIn(f'action="{reverse("panel:salir")}"', cajon)
+            self.assertIn('Salir', cajon)
+            self.assertNotIn('Cambiar contraseña', html)  # ni en el cajón ni en el menú de la cuenta
+            self.assertNotIn(f'href="{reverse("panel:clave")}"', html)
+            perfil = re.search(r'<div class="menu-item perfil">.*?</ul>', html, re.S).group(0)
+            self.assertIn('Salir', perfil)
+            self.assertNotIn('<a ', perfil)  # el desplegable ya no lleva a ninguna otra página
 
     def test_los_cambios_por_registrar_salen_tambien_en_el_cajon(self):
         a1 = Jugador.objects.create(equipo=self.a, nombre='Uno', dorsal=1)

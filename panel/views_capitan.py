@@ -3,7 +3,6 @@ y la competición (solo lectura). Un capitán solo toca lo de sus equipos: cualq
 
 from collections import Counter
 
-from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -16,13 +15,13 @@ from django.views.decorators.http import require_POST
 from torneo import gestion
 from torneo.alineacion import AlineacionForm
 from torneo.estadisticas import resumen_de_plantel
-from torneo.models import Alineacion, CambioEnviado, Equipo, FaseGrupo, Jugador, Partido, VerificacionAlineacion
-from torneo.posiciones import posiciones
+from torneo.models import Alineacion, CambioEnviado, Equipo, Jugador, Partido, VerificacionAlineacion
 
 from . import roles
+from .competicion import contexto_competicion
 from .presentacion import contexto_gestion
 from .roles import rol_requerido
-from .views import PARTIDOS, categorias, orden_fase
+from .views import PARTIDOS
 
 TEXTO_ESTADO = {
     'verificada': 'Alineación validada',
@@ -165,6 +164,9 @@ def resultados(request):
 def jugador_estado(request, pk):
     """Inhabilitar (lesión) o volver a habilitar a un jugador de su equipo."""
     jugador = get_object_or_404(Jugador.objects.filter(equipo__capitanes__usuario=request.user), pk=pk)
+    if jugador.inhabilitado_por_mesa:
+        messages.error(request, f'{jugador.nombre}: {jugador.inhabilitacion}. Solo la Mesa puede retirar la inhabilitación.')
+        return redirect(_siguiente(request, f'{reverse("panel:capitan_jugadores")}?equipo={jugador.equipo_id}'))
     jugador.habilitado = request.POST.get('habilitado') == '1'
     jugador.save(update_fields=['habilitado'])
     messages.success(
@@ -240,20 +242,6 @@ def cambio(request, pk):
 
 # --- La competición (solo lectura) ----------------------------------------
 
-# (clave, título, secundaria): en el celular las secundarias se ocultan (la diferencia ya resume goles, sets y puntos), como en el Livescore.
-COLUMNAS = {
-    'futbol': [
-        ('pts', 'PTS', False), ('pj', 'PJ', False), ('g', 'PG', False), ('e', 'PE', False), ('p', 'PP', False),
-        ('gf', 'GF', True), ('gc', 'GC', True), ('dg', 'DF', False),
-    ],
-    'voley': [
-        ('pts', 'PTS', False), ('pj', 'PJ', False), ('g', 'PG', False), ('p', 'PP', False), ('sf', 'SF', True), ('sc', 'SC', True),
-        ('ds', 'DS', False), ('pf', 'PF', True), ('pc', 'PC', True), ('dp', 'DP', False),
-    ],
-}
-VISTAS = [('partidos', 'Partidos'), ('tablas', 'Fase de Grupos'), ('eliminatoria', 'Eliminatoria')]
-
-
 @rol_requerido(roles.CAPITAN)
 def partido_competicion(request, pk):
     """El detalle de cualquier partido de la competición, solo lectura: para ver cómo le fue a los rivales."""
@@ -267,46 +255,10 @@ def partido_competicion(request, pk):
 
 @rol_requerido(roles.CAPITAN)
 def competicion(request):
-    """Partidos, tablas y eliminatoria de cada categoría; se abre la de su equipo."""
-    todas = categorias()
-    suyas = {(e.disciplina_id, e.genero) for e in _equipos(request)}
-    elegida = next(
-        (c for c in todas if str(c['disciplina']) == request.GET.get('disciplina') and c['genero'] == request.GET.get('genero')),
-        next((c for c in todas if (c['disciplina'], c['genero']) in suyas), todas[0] if todas else None),
+    """Partidos, fase de grupos y eliminatoria de cada categoría; se abre la de su equipo y se resaltan los suyos."""
+    equipos = _equipos(request)
+    contexto = contexto_competicion(
+        request, 'panel:competicion_partido',
+        suyas={(e.disciplina_id, e.genero) for e in equipos}, mias={e.id for e in equipos},
     )
-    vista = request.GET.get('vista') if request.GET.get('vista') in dict(VISTAS) else 'partidos'
-    contexto = {'categorias': todas, 'elegida': elegida, 'vista': vista, 'vistas': VISTAS, 'secciones': [], 'tablas': []}
-
-    if elegida:
-        fases = sorted(
-            FaseGrupo.objects.select_related('disciplina').filter(disciplina_id=elegida['disciplina'], genero=elegida['genero']),
-            key=lambda f: (orden_fase(f), f.nombre),
-        )
-        mias = {e.id for e in _equipos(request)}
-        if vista == 'tablas':
-            for f in fases:
-                if f.tipo == FaseGrupo.Tipo.GRUPO:
-                    columnas = COLUMNAS[f.disciplina.tipo]
-                    filas = [
-                        {
-                            'fila': fila, 'mia': fila['equipo'].id in mias,
-                            'celdas': [{'valor': fila[k], 'pts': k == 'pts', 'opc': opc} for k, _, opc in columnas],
-                        }
-                        for fila in posiciones(f)
-                    ]
-                    contexto['tablas'].append({
-                        'fase': f, 'filas': filas,
-                        'columnas': [{'titulo': t, 'pts': k == 'pts', 'opc': opc} for k, t, opc in columnas],
-                    })
-        else:
-            solo_eliminatoria = vista == 'eliminatoria'
-            partidos = list(PARTIDOS.filter(fase_grupo__in=fases))
-            for f in fases:
-                if solo_eliminatoria and f.tipo != FaseGrupo.Tipo.ELIMINATORIA:
-                    continue
-                suyos = [p for p in partidos if p.fase_grupo_id == f.id]
-                if suyos:
-                    contexto['secciones'].append({'fase': f, 'partidos': suyos})
-        if settings.LIVESCORE_URL and elegida:
-            contexto['url_llaves'] = f'{settings.LIVESCORE_URL}/eliminatoria/{elegida["disciplina"]}/{elegida["genero"]}'
     return render(request, 'panel/competicion.html', contexto)

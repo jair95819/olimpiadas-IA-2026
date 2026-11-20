@@ -12,7 +12,11 @@
     segura (https o localhost): los navegadores no dejan abrir la cámara desde una dirección http de la red local.
   - Las filas `[data-desliza]` (pestañas de un partido, deporte de la Mesa) van siempre en una sola fila: si no caben se deslizan
     y una flecha tenue (`mas-izq` / `mas-der`) avisa que hay más opciones hacia ese lado. La opción elegida queda a la vista.
-  - Las listas «Ver más» (`<details id>`) siguen abiertas cuando la página se actualiza sola.
+  - Las listas «Ver más» (`<details id>`) y el panel de filtros del celular de la Mesa (`input.filtros-chk`) siguen abiertos cuando la página se actualiza sola.
+  - El formulario de inhabilitación de la Mesa (`[data-inhabilitar]`) filtra el equipo y el jugador según el país elegido; su × (`[data-cerrar-details]`) lo cierra.
+  - Los `<details data-recordar="clave">` (equipos de la Alineación, fases de la Competición) recuerdan en la sesión si quedaron abiertos o plegados;
+    uno con errores de formulario se abre siempre.
+  - Los botones de fase de las llaves del celular (`[data-llave-fase]`) muestran solo los cruces de esa fase (`[data-llave-panel]`).
   - Los relojes de fútbol (`[data-reloj]`, con sus marcas y la hora del servidor) se mueven cada segundo: dos tiempos de 15
     minutos con segundos (07:32) y, pasado el tiempo sin que la Mesa lo finalice, tiempo adicional (15+00:30…). Es la misma regla de
     `torneo/reloj.py` y `frontend/lib/reloj.ts`.
@@ -31,16 +35,37 @@
 
   /** Reemplaza el <main> por el de la respuesta (misma estructura, datos nuevos), sin cerrar las listas «Ver más» abiertas
    * ni mover las filas que se deslizan. */
+  /** Los `<details data-recordar>` vuelven a como los dejó la persona en esta sesión del navegador (sessionStorage; si no hay, quedan como llegaron). */
+  function iniciarRecordados() {
+    document.querySelectorAll('details[data-recordar]').forEach((d) => {
+      if (d.dataset.listo) return
+      d.dataset.listo = '1'
+      const clave = `panel:${d.dataset.recordar}`
+      try {
+        const guardado = sessionStorage.getItem(clave)
+        if (guardado === '0') d.removeAttribute('open')
+        else if (guardado === '1') d.setAttribute('open', '')
+      } catch { /* sin almacenamiento: queda como llegó */ }
+      if (d.querySelector('.errorlist, .con-error')) d.setAttribute('open', '') // lo que falló no se esconde
+      d.addEventListener('toggle', () => {
+        try { sessionStorage.setItem(clave, d.open ? '1' : '0') } catch { /* nada */ }
+      })
+    })
+  }
+
   function reemplazarMain(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html')
     const nuevo = doc.querySelector('main')
     if (!nuevo) throw new Error('respuesta sin contenido')
     const abiertas = [...document.querySelectorAll('details[id][open]')].map((d) => d.id)
+    const filtros = [...document.querySelectorAll('input.filtros-chk:checked')].map((c) => c.id)
     const desplazadas = [...document.querySelectorAll('[data-desliza] > nav')].map((n) => n.scrollLeft)
     document.querySelector('main').replaceWith(nuevo)
     document.title = doc.title
     abiertas.forEach((id) => document.getElementById(id)?.setAttribute('open', ''))
+    filtros.forEach((id) => { const c = document.getElementById(id); if (c) c.checked = true })
     iniciarDeslizables(desplazadas)
+    iniciarRecordados()
     mostrarAvisos()
     enfocarLector()
   }
@@ -459,6 +484,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     iniciarDeslizables()
+    iniciarRecordados()
     mostrarAvisos()
     moverRelojes()
     enfocarLector()
@@ -480,6 +506,52 @@
     }
   }, 2000)
 })()
+
+// Añadir inhabilitación (Mesa): país → equipo → jugador. Los jugadores vienen agrupados por equipo (`optgroup` con su país y su equipo); al elegir el país
+// el equipo ofrece solo los de ese país, y al elegir el equipo el jugador ofrece solo los de ese equipo. Sin JS se elige el jugador de la lista agrupada.
+document.querySelectorAll('[data-inhabilitar]').forEach((form) => {
+  const pais = form.querySelector('[data-sel-pais]')
+  const equipo = form.querySelector('[data-sel-equipo]')
+  const jugador = form.querySelector('[data-sel-jugador]')
+  if (!pais || !equipo || !jugador) return
+  const opcionesEquipo = [...equipo.querySelectorAll('option[data-pais]')]
+  const grupos = [...jugador.querySelectorAll('optgroup')]
+  const vacioJugador = jugador.querySelector('option[value=""]')
+  const sinJugadores = document.createElement('option')
+  sinJugadores.disabled = true
+  sinJugadores.textContent = 'No hay jugadores registrados aquí'
+  function filtrar(cambio) {
+    if (cambio === 'pais') {
+      const visibles = opcionesEquipo.filter((o) => !pais.value || o.dataset.pais === pais.value)
+      equipo.replaceChildren(equipo.querySelector('option[value=""]'), ...visibles)
+      // Un país con un solo equipo (un solo deporte): ya queda elegido.
+      equipo.value = pais.value && visibles.length === 1 ? visibles[0].value : ''
+    }
+    const visibles = grupos.filter((g) => (!pais.value || g.dataset.pais === pais.value) && (!equipo.value || g.dataset.equipo === equipo.value))
+    jugador.replaceChildren(vacioJugador, ...(visibles.length ? visibles : [sinJugadores]))
+    jugador.value = ''
+  }
+  pais.addEventListener('change', () => filtrar('pais'))
+  equipo.addEventListener('change', () => filtrar('equipo'))
+})
+
+// La × de un formulario plegable (`<button data-cerrar-details>`): lo cierra
+document.addEventListener('click', (e) => {
+  const boton = e.target.closest('[data-cerrar-details]')
+  const d = boton && boton.closest('details')
+  if (!d) return
+  d.removeAttribute('open')
+  d.querySelector('summary')?.focus()
+})
+
+// Llaves de la eliminatoria en el celular (Competición): el botón de una fase muestra solo esa fase
+document.addEventListener('click', (e) => {
+  const boton = e.target.closest('[data-llave-fase]')
+  const raiz = boton && boton.closest('[data-llave]')
+  if (!raiz) return
+  raiz.querySelectorAll('[data-llave-fase]').forEach((b) => (b === boton ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')))
+  raiz.querySelectorAll('[data-llave-panel]').forEach((p) => { p.hidden = p.dataset.llavePanel !== boton.dataset.llaveFase })
+})
 
 // Desplegable de estado de la Mesa: se cierra al tocar fuera o con Escape (al elegir una opción la página se recarga sola)
 document.addEventListener('click', (e) => {

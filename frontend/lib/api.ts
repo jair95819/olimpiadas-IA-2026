@@ -5,7 +5,7 @@ export type Genero = 'masculino' | 'femenino' | 'mixto'
 export type Deporte = 'futbol' | 'voley'
 export type Estado = 'programado' | 'en_vivo' | 'finalizado'
 
-export interface Pais { id: number; nombre: string; bandera_url: string }
+export interface Pais { id: number; nombre: string; bandera_url: string; /** Tres letras, a mano; vacía si no se la pusieron. */ abreviatura: string }
 export interface Ciclo { id: number; nombre: string; numero_orden: number }
 export interface Disciplina { id: number; nombre: string; tipo: Deporte }
 export interface Fase {

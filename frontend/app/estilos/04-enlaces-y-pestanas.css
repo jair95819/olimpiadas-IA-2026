@@ -1,0 +1,10 @@
+/* Enlaces en píldora (paneles de equipo) */
+.enlaces { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.enlaces a { padding: 0.3rem 0.85rem; border-radius: 999px; border: 2px solid var(--lima); font-size: 0.8rem; font-weight: 700; color: var(--lima); }
+.enlaces a:hover { background: var(--lima); color: var(--bosque-950); }
+/* Pestañas del equipo (Jugadores, Resultados, Tablas): botones con el aspecto de las pastillas; la elegida va rellena */
+.enlaces button { padding: 0.3rem 0.85rem; border: 2px solid var(--lima); background: transparent; font-size: 0.8rem; color: var(--lima); }
+.enlaces button:hover, .enlaces button[aria-pressed='true'] { background: var(--lima); color: var(--bosque-950); }
+
+.contenedor { max-width: var(--ancho); margin-inline: auto; padding-inline: 1rem; }
+main.contenedor { padding-block: 1.5rem 3rem; }

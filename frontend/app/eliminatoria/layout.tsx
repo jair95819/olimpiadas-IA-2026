@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { DesplegableDeLinks } from '@/components/DesplegableDeLinks'
-import { Pestanas } from '@/components/Pestanas'
-import { cargarCategorias } from '@/lib/categorias'
+import { DesplegableDeLinks } from '@/components/navegacion/DesplegableDeLinks'
+import { Pestanas } from '@/components/navegacion/Pestanas'
+import { cargarCategorias } from '@/lib/competicion/categorias'
 
 // Cada competición tiene su propia eliminatoria: fútbol masculino y femenino se juegan aparte, así que van en pestañas (en el celular, en un desplegable).
 export default async function EliminatoriaLayout({ children }: { children: ReactNode }) {

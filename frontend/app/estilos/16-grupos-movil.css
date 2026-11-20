@@ -1,0 +1,23 @@
+/* ---------------------------------------------------------------------------------------------
+   Fase de Grupos en el celular (bajo 560px), con la estructura de las tablas de la FIFA pero en el panel verde del evento: a la izquierda de cada
+   fila una franja verde si el equipo clasifica (gris si no; `lib/clasifican.ts`), luego bandera y abreviatura del país (`Pais.abreviatura`, a mano;
+   sin ella, el nombre), las columnas y los puntos al final. En pantalla ancha, la tabla de siempre.
+   --------------------------------------------------------------------------------------------- */
+.celda-equipo .abrev { display: none; text-decoration: none; letter-spacing: 0.04em; }
+@media (max-width: 560px) {
+  .celda-equipo.con-abrev .nombre-pais { display: none; }
+  .celda-equipo.con-abrev .abrev { display: inline; }
+  .lamina .tabla-posiciones, .lamina .tabla-posiciones thead, .lamina .tabla-posiciones tbody { display: block; }
+  .lamina .tabla-posiciones tr { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) repeat(6, 1.9rem); align-items: center; }
+  .lamina .tabla-posiciones tbody tr { margin-bottom: 6px; overflow: hidden; border-radius: 12px; }
+  .lamina .tabla-posiciones th { padding: 0.2rem 0; font-size: 0.68rem; letter-spacing: 0; }
+  .lamina .tabla-posiciones th:nth-child(-n+2) { visibility: hidden; }
+  .lamina .tabla-posiciones th.pts, .lamina .tabla-posiciones td.pts { order: 9; }
+  .lamina .tabla-posiciones td { padding-block: 0.75rem; border-radius: 0; font-size: 0.9rem; }
+  .lamina .tabla-posiciones td:first-child { padding-left: 0; border-left: 5px solid rgba(255, 255, 255, 0.28); }
+  .lamina .tabla-posiciones tr.clasifica td:first-child { border-left-color: var(--forma-g); }
+  .lamina .tabla-posiciones td.pts { font-size: 1rem; }
+  .lamina .tabla-posiciones td.izq { padding-inline: 0.2rem; }
+  .lamina .tabla-posiciones .celda-equipo { font-size: 0.95rem; }
+  .lamina .tabla-posiciones .celda-equipo img { flex-shrink: 0; width: 32px; height: 22px; }
+}

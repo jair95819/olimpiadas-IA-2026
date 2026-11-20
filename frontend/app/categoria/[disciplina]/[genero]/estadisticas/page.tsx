@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { api } from '@/lib/api'
-import { tiposDe } from '@/lib/estadisticas'
+import { tiposDe } from '@/lib/competicion/estadisticas'
 
 // Abre la primera tabla del deporte (goles en fútbol, tarjetas amarillas en vóley).
 export default async function Estadisticas({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {

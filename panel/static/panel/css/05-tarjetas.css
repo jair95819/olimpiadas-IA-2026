@@ -1,0 +1,30 @@
+/* Un partido (tarjeta no enlazada) con sus acciones debajo */
+.partidos { display: flex; flex-direction: column; gap: 0.6rem; }
+.partido { border: 2px solid transparent; border-radius: var(--radio); padding: 0.9rem 1.1rem; background: rgba(255, 255, 255, 0.06); color: #fff; }
+.partido-deporte { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.55rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: var(--bosque-950); color: var(--lima); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.partido-meta { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.78rem; font-weight: 600; color: var(--tiza); margin-bottom: 0.6rem; }
+.partido-equipos { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; }
+.marcador { font-family: var(--fuente-titulo); font-size: 2rem; line-height: 1; text-align: center; min-width: 4.5rem; color: var(--lima); }
+.marcador small, .marcador-nota { display: block; margin-top: 0.25rem; font-family: var(--fuente-texto); font-size: 0.72rem; font-weight: 600; color: var(--tiza); }
+.lado { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.lado.derecha { flex-direction: row-reverse; text-align: right; }
+.lado img { width: 40px; height: 27px; object-fit: cover; border-radius: 3px; }
+.lado .nombre { font-weight: 800; text-transform: uppercase; overflow-wrap: anywhere; }
+.lado .ciclo { display: block; font-size: 0.75rem; color: var(--tiza); }
+.lado.pendiente .nombre { opacity: 0.75; font-weight: 600; }
+.lado-ficha { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 27px; border-radius: 3px; border: 1px dashed currentColor; font-size: 0.8rem; font-weight: 800; opacity: 0.7; }
+.gana .nombre { color: var(--lima); }
+.acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.acciones .boton { padding: 0.35rem 1rem; font-size: 0.78rem; }
+@media (max-width: 560px) {
+  .partido { padding-inline: 0.8rem; }
+  .lado, .lado.derecha { flex-direction: column; text-align: center; gap: 0.3rem; }
+  .marcador { min-width: 3.5rem; }
+}
+
+/* Franja de un equipo del capitán */
+.equipo-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0 0 0.6rem; }
+.equipo-titulo .nombre { font-family: var(--fuente-titulo); font-size: 1.5rem; text-transform: uppercase; color: var(--lima); }
+.plantel { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.plantel td { padding: 0.45rem 0.7rem; background: rgba(255, 255, 255, 0.07); border-bottom: 2px solid var(--panel); font-weight: 600; }
+.plantel td:first-child { width: 3rem; font-family: var(--fuente-titulo); color: var(--lima); text-align: right; }

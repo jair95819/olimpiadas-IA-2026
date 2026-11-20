@@ -1,0 +1,37 @@
+/* Fuera de la lámina (la gestión de un partido), las pestañas van a la izquierda, bajo las etiquetas, como en el Livescore */
+main.contenedor > .desliza { margin: 0 0 1rem; }
+main.contenedor > .desliza > nav > :first-child { margin-left: 0; }
+
+/* Filas que se deslizan (pestañas de un partido, deporte de la Mesa): siempre una sola fila. Si no caben (celular) se desliza con el dedo
+   y, hacia el lado donde hay más, la fila se desvanece y una flecha tenue lo avisa (panel.js pone `mas-izq` / `mas-der`). */
+.desliza { position: relative; }
+.desliza > nav { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 0.5rem; margin: -6px 0; padding: 6px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.desliza > nav::-webkit-scrollbar { display: none; }
+.desliza > nav > * { flex: 0 0 auto; white-space: nowrap; }
+.desliza > nav > :first-child { margin-left: auto; } /* si caben, centradas; si no, arrancan en el borde sin cortar la primera */
+.desliza > nav > :last-child { margin-right: auto; }
+.desliza.mas-der:not(.mas-izq) > nav { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+.desliza.mas-izq:not(.mas-der) > nav { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent); }
+.desliza.mas-izq.mas-der > nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.desliza-flecha { position: absolute; top: 0; bottom: 0; z-index: 1; display: none; place-items: center; width: 2.4rem; padding: 0; border: 0; background: none; color: var(--bosque-700); opacity: 0.6; cursor: pointer; }
+.desliza-flecha:hover { opacity: 1; }
+.desliza-flecha::before { content: ''; width: 0.6rem; height: 0.6rem; border: solid currentColor; border-width: 0 3px 3px 0; border-radius: 1px; }
+.desliza-flecha.izq { left: 0; }
+.desliza-flecha.izq::before { transform: rotate(135deg); }
+.desliza-flecha.der { right: 0; }
+.desliza-flecha.der::before { transform: rotate(-45deg); }
+.desliza.mas-izq .desliza-flecha.izq, .desliza.mas-der .desliza-flecha.der { display: grid; }
+@keyframes empuja-der { 50% { translate: 4px 0; } }
+@keyframes empuja-izq { 50% { translate: -4px 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .desliza.mas-der .desliza-flecha.der::before { animation: empuja-der 1.8s ease-in-out infinite; }
+  .desliza.mas-izq .desliza-flecha.izq::before { animation: empuja-izq 1.8s ease-in-out infinite; }
+}
+
+/* Toggle de deporte de la Mesa: una pastilla con las opciones dentro; la elegida va en oscuro */
+.lamina-cabecera .desliza { margin-top: 0.9rem; }
+.desliza > nav.toggle { width: fit-content; max-width: 100%; margin: 0 auto; padding: 4px; gap: 2px; border-radius: 999px; background: var(--superficie); border: 2px solid var(--linea); }
+.toggle a { padding: 0.45rem 1rem; border-radius: 999px; font-size: 0.88rem; font-weight: 700; color: var(--bosque-700); }
+.toggle a:hover { background: rgba(37, 97, 23, 0.1); }
+.toggle a:focus-visible { outline-offset: -2px; }
+.toggle a[aria-current='page'] { background: var(--bosque-950); color: var(--lima); }

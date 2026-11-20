@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { Pestanas } from '@/components/Pestanas'
+import { Pestanas } from '@/components/navegacion/Pestanas'
 import { api, type Genero } from '@/lib/api'
-import { GENERO } from '@/lib/formato'
+import { GENERO } from '@/lib/comun/formato'
 
 export default async function CategoriaLayout({
   children,

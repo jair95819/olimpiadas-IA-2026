@@ -3,8 +3,8 @@ import localFont from 'next/font/local'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Navegacion } from '@/components/Navegacion'
-import './globals.css'
+import { Navegacion } from '@/components/navegacion/Navegacion'
+import './estilos'
 
 // Títulos del póster: Extenda 30 Deca (Canva, sin licencia web). Anton la sustituye; si hay licencia, se cambia aquí.
 const titulos = localFont({ src: './fonts/Anton-latin.woff2', weight: '400', variable: '--fuente-titulo', display: 'swap' })

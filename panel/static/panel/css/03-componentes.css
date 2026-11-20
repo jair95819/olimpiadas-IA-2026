@@ -1,0 +1,30 @@
+/* Pastillas y chips */
+.chip { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.05em; line-height: 1.2; text-transform: uppercase; }
+.chip-deporte { background: var(--bosque-950); color: var(--lima); }
+.chip-fase { padding-block: calc(0.35rem - 2px); border: 2px solid var(--bosque-700); color: var(--bosque-700); }
+a.chip-deporte:hover { background: var(--bosque-700); }
+a.chip-fase:hover { background: var(--bosque-700); color: #fff; }
+a.chip-fase.chip-final:hover { color: var(--negro-final); filter: brightness(1.08); }
+.chip-fecha { padding-inline: 0.2rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--bosque-950); }
+.chip-rol { background: var(--lima); color: var(--bosque-950); }
+.partido-etiquetas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
+.lamina-cabecera .partido-etiquetas { justify-content: center; margin: 0.75rem 0 0; }
+.etapa { display: inline-block; padding: 0.1rem 0.65rem; border: 2px solid var(--lima); border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+.estado { font-weight: 700; }
+.estado.vivo { display: inline-flex; flex-shrink: 0; white-space: nowrap; align-items: center; gap: 0.35rem; background: var(--lima); color: var(--bosque-950); padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.estado.vivo::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--bosque-950); animation: latido 1.4s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .estado.vivo::before { animation: none; } }
+
+/* Botones: pastilla. Principal = lima llena; secundario = contorno lima (sobre oscuro) */
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.5rem 1.2rem; border: 2px solid var(--lima); border-radius: 999px; background: transparent; color: var(--lima); font: inherit; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.boton:hover { background: var(--lima); color: var(--bosque-950); }
+.boton.principal { background: var(--lima); color: var(--bosque-950); }
+.boton.principal:hover { background: var(--crema); border-color: var(--crema); }
+.boton[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
+.volver { display: flex; align-items: center; width: fit-content; margin: 0 0 0.6rem; padding: 0.35rem 0.9rem; border: 2px solid var(--linea); border-radius: 999px; background: var(--superficie); font-size: 0.85rem; font-weight: 700; color: var(--bosque-700); }
+.volver:hover { border-color: var(--bosque-700); }
+.pestanas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0 0; justify-content: center; }
+.pestanas a, .pestanas button { padding: 0.5rem 1.1rem; border-radius: 999px; background: var(--superficie); border: 2px solid var(--linea); font-family: inherit; font-weight: 700; font-size: 0.9rem; color: var(--bosque-700); cursor: pointer; }
+.pestanas a:hover, .pestanas button:hover { border-color: var(--bosque-700); }
+.pestanas a[aria-current='page'], .pestanas button[aria-current='true'] { background: var(--bosque-950); border-color: var(--bosque-950); color: var(--lima); }

@@ -1,0 +1,3 @@
+/* Menú: de 900px para arriba, enlaces en la barra; por debajo, hamburguesa */
+@media (max-width: 899px) { .menu { display: none; } .burger { display: flex; } }
+@media (min-width: 900px) { .cajon, .cajon-fondo { display: none; } }

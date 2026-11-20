@@ -1,17 +1,15 @@
-"""La competición (solo lectura): partidos, fase de grupos y eliminatoria de cada categoría. La comparten el capitán (se abre la categoría de su
-equipo y se resaltan los suyos; cada partido lleva a su detalle de solo lectura) y la Mesa de Control (ve todo; cada partido lleva a su gestión)."""
+"""El armado de la Competición (solo lectura): partidos, fase de grupos, eliminatoria y estadísticas de cada categoría. Lo comparten el capitán (se abre la
+categoría de su equipo y se resaltan los suyos; cada partido lleva a su detalle de solo lectura) y la Mesa de Control (ve todo; cada partido lleva a su
+gestión). Las pantallas están en `panel/views/competicion.py`."""
 
 from django.conf import settings
-from django.shortcuts import render
 
 from torneo.estadisticas import estadisticas
 from torneo.models import FaseGrupo
 from torneo.posiciones import posiciones
 
-from . import roles
+from .consultas import PARTIDOS, categorias, orden_fase
 from .llaves import construir_llave
-from .roles import rol_requerido
-from .views import PARTIDOS, categorias, orden_fase
 
 # (clave, título, secundaria): en el celular las secundarias se ocultan (la diferencia ya resume goles, sets y puntos), como en el Livescore.
 COLUMNAS = {
@@ -25,11 +23,11 @@ COLUMNAS = {
     ],
 }
 # Cuántos de cada grupo pasan a la eliminatoria (los que llevan la franja verde en la tabla): en fútbol los dos primeros de cada grupo y en vóley,
-# que juega todos contra todos, los cuatro (ver frontend/lib/llaves.ts).
+# que juega todos contra todos, los cuatro (ver frontend/lib/competicion/llaves.ts).
 CLASIFICAN = {'futbol': 2, 'voley': 4}
 VISTAS = [('partidos', 'Partidos'), ('tablas', 'Fase de Grupos'), ('eliminatoria', 'Eliminatoria'), ('estadisticas', 'Estadísticas')]
 
-# Las tablas de estadísticas y a qué deportes aplican (como `frontend/lib/estadisticas.ts`): goles y asistencias son del fútbol; las tarjetas existen
+# Las tablas de estadísticas y a qué deportes aplican (como `frontend/lib/competicion/estadisticas.ts`): goles y asistencias son del fútbol; las tarjetas existen
 # también en el vóley (amonestación y penalización). (clave en `torneo.estadisticas`, título, columna del total, texto vacío, deportes)
 TABLAS_ESTADISTICA = [
     ('goles', 'Goles', 'Goles', 'Aún no hay goles registrados.', ('futbol',)),
@@ -107,9 +105,3 @@ def contexto_competicion(request, ruta_partido, suyas=frozenset(), mias=frozense
         if settings.LIVESCORE_URL:
             contexto['url_llaves'] = f'{settings.LIVESCORE_URL}/eliminatoria/{elegida["disciplina"]}/{elegida["genero"]}'
     return contexto
-
-
-@rol_requerido(roles.MESA)
-def competicion_mesa(request):
-    """Cómo va el evento, para la Mesa de Control: toda la competición, y cada partido lleva a su gestión."""
-    return render(request, 'panel/competicion.html', contexto_competicion(request, 'panel:partido'))

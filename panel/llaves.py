@@ -1,7 +1,7 @@
 """Las llaves de la eliminatoria para el celular (Competición), una fase a la vez al estilo de las de la FIFA: botones de fase arriba
 (Semifinal, Final) y, debajo, solo los cruces de la fase elegida; en «Final» va la final y, debajo, el tercer puesto.
 
-Se arma con los partidos reales de cada fase, sin calcular quién clasifica (eso lo hace `frontend/lib/llaves.ts` para el Livescore):
+Se arma con los partidos reales de cada fase, sin calcular quién clasifica (eso lo hace `frontend/lib/competicion/llaves.ts` para el Livescore):
 un cruce sin equipos dice «Por definir» y a la final y al tercer puesto, mientras esperan, «Ganador / Perdedor semifinal N» (o el
 equipo, si esa semifinal ya terminó)."""
 

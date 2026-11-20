@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { cargarCategorias } from '@/lib/categorias'
+import { cargarCategorias } from '@/lib/competicion/categorias'
 
 export const metadata = { title: 'Eliminatoria · Olimpiadas 2026' }
 

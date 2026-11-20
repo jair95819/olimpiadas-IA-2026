@@ -1,0 +1,32 @@
+/* Lámina (Resultados y Tablas): cabecera blanca con borde en zigzag sobre fondo verde con formas, paneles oscuros */
+.lamina { position: relative; overflow: hidden; border-radius: var(--radio); background: var(--lamina); color: #fff; margin-inline: calc(50% - min(48vw, 780px)); } /* la lámina sale del contenedor: casi todo el ancho de la pantalla */
+.lamina-cabecera { position: relative; z-index: 2; background: #fff; text-align: center; padding: 1.25rem 1rem 1.1rem; margin-bottom: 14px; }
+.lamina-cabecera::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 14px; background: conic-gradient(from -45deg at 50% 100%, #fff 90deg, transparent 0) 50% 0 / 28px 14px repeat-x; }
+.lamina-cabecera h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.4rem); }
+.lamina-cabecera .pestanas { justify-content: center; margin: 0.9rem 0 0; }
+.lamina::before, .lamina::after { content: ''; position: absolute; top: 90px; bottom: 0; width: 110px; background: url('/brand/patron-lamina.svg') 0 0 / 110px auto repeat-y; opacity: 0.9; pointer-events: none; }
+.lamina::before { left: 0; }
+.lamina::after { right: 0; transform: scaleX(-1); }
+.lamina-cuerpo { position: relative; z-index: 1; padding: 1.25rem 1rem 1rem; }
+.lamina-pie { position: relative; z-index: 1; text-align: center; padding: 0.75rem 1rem 1.4rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tiza); }
+.lamina .vacio, .lamina .nota { color: var(--tiza); text-align: center; }
+.lamina-cuerpo h2 { margin: 0 0 0.6rem; text-align: center; font-family: var(--fuente-texto); font-weight: 800; font-size: clamp(1.05rem, 3.6vw, 1.55rem); text-transform: uppercase; color: #fff; }
+.lamina-cuerpo section + section { margin-top: 1.75rem; }
+@media (min-width: 900px) { .lamina-cuerpo { padding-inline: 135px; } }
+@media (min-width: 1180px) { .lamina-cuerpo { padding-inline: 110px; } }
+@media (max-width: 899px) { .lamina::before, .lamina::after { display: none; } }
+
+.grupos { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.grupos.anchos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); align-items: start; } /* país: cada deporte lleva tablas y partidos, necesita más ancho */
+.panel-equipo section + section { margin-top: 1rem; }
+.panel-equipo h3 { margin: 1rem 0 0.5rem; font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; color: var(--lima); }
+.lamina-cuerpo .grupo { margin: 0; background: var(--panel); border-radius: 14px; padding: 1rem 1rem 1.1rem; }
+.lamina-cuerpo .grupo h2 { color: var(--lima); }
+.partidos { display: flex; flex-direction: column; gap: 0.6rem; }
+.grupo .partido { background: rgba(255, 255, 255, 0.06); border-color: transparent; color: #fff; }
+.grupo .partido:hover { border-color: var(--lima); }
+.grupo .partido-meta, .grupo .marcador small, .grupo .marcador-nota, .grupo .lado .ciclo, .grupo .estado:not(.vivo) { color: var(--tiza); }
+.grupo .marcador { color: var(--lima); }
+.grupo .lado .nombre { text-transform: uppercase; font-weight: 800; }
+.grupo .gana .nombre { color: var(--lima); }
+.grupo .lado img { width: 40px; height: 27px; box-shadow: none; }

@@ -1,0 +1,19 @@
+/*
+  Panel de Mesa de Control y Capitanes. Mismas reglas que el Livescore (frontend/app/estilos/):
+  barra bosque con borde lima, láminas con cabecera en zigzag, paneles oscuros, pastillas.
+  Los tokens están en tokens.css.
+*/
+* { box-sizing: border-box; }
+html { color-scheme: light; background: var(--fondo); }
+body { position: relative; overflow-x: clip; min-height: 100vh; margin: 0; font-family: var(--fuente-texto); color: var(--tinta); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+body::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fondo) var(--fondo-img) center top / var(--mosaico) repeat-y; background-blend-mode: multiply; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--bosque-700); outline-offset: 2px; border-radius: 4px; }
+.barra :focus-visible, .grupo :focus-visible { outline-color: var(--lima); }
+
+h1, h2, h3 { margin: 0 0 0.5rem; font-family: var(--fuente-titulo); font-weight: 400; text-transform: uppercase; line-height: 1.05; letter-spacing: 0.01em; color: var(--bosque-700); }
+h1 { font-size: clamp(2rem, 6vw, 3rem); }
+h2 { font-size: 1.5rem; }
+.suave { color: var(--tinta-suave); }
+.contenedor { max-width: var(--ancho); margin-inline: auto; padding-inline: 1rem; }
+main.contenedor { padding-block: 1.5rem 3rem; }

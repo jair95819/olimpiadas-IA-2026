@@ -1,0 +1,10 @@
+/* Secciones que se pliegan (los equipos de la Alineación, las fases de los Partidos de la Competición): el título es el resumen, con cuántos hay a
+   la derecha y una flecha que dice si está abierta. Abiertas de entrada; panel.js recuerda lo que se pliegue (`data-recordar`). */
+details.grupo.colapsable > summary { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; list-style: none; }
+details.grupo.colapsable > summary::-webkit-details-marker { display: none; }
+details.grupo.colapsable > summary h2 { flex: 1; min-width: 0; margin: 0; }
+details.grupo.colapsable > summary .resumen { flex-shrink: 0; font-size: 0.78rem; font-weight: 700; color: var(--tiza); }
+details.grupo.colapsable > summary::after { content: ''; flex-shrink: 0; width: 0.55rem; height: 0.55rem; margin-top: -0.25rem; border: solid var(--lima); border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform 0.15s; }
+details.grupo.colapsable[open] > summary { margin-bottom: 0.8rem; padding-bottom: 0.6rem; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+details.grupo.colapsable[open] > summary::after { margin-top: 0.25rem; transform: rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { details.grupo.colapsable > summary::after { transition: none; } }

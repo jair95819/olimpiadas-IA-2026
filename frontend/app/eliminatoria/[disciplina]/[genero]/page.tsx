@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation'
-import { AutoRefresh } from '@/components/AutoRefresh'
-import { BloqueEliminatoria } from '@/components/BloqueEliminatoria'
-import { cargarCategorias } from '@/lib/categorias'
-import { cargarEliminatoria } from '@/lib/eliminatoria'
-import { rutaCategoria } from '@/lib/rutas'
+import { AutoRefresh } from '@/components/comunes/AutoRefresh'
+import { BloqueEliminatoria } from '@/components/llaves/BloqueEliminatoria'
+import { cargarCategorias } from '@/lib/competicion/categorias'
+import { cargarEliminatoria } from '@/lib/competicion/eliminatoria'
+import { rutaCategoria } from '@/lib/comun/rutas'
 
 export async function generateMetadata({ params }: { params: Promise<{ disciplina: string; genero: string }> }) {
   const { disciplina, genero } = await params

@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { IconoDeporte } from '@/components/IconoDeporte'
-import { cargarCategorias, type Categoria } from '@/lib/categorias'
+import { IconoDeporte } from '@/components/iconos/IconoDeporte'
+import { cargarCategorias, type Categoria } from '@/lib/competicion/categorias'
 
 export const metadata = { title: 'Deportes · Olimpiadas 2026' }
 

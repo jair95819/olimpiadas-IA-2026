@@ -1,0 +1,60 @@
+/*
+  Identidad visual. Todo el color y la tipografía salen de aquí.
+  Colores medidos sobre el logo y el póster oficial de la promoción (ver assets/).
+  Estructura tomada del manual del Mundial 26: bloques redondeados, fondo oscuro con lima,
+  títulos pesados en mayúsculas. El logo solo va sobre bosque oscuro o sobre claro: sobre lima se pierde.
+*/
+:root {
+  --bosque-950: #0f2f0a;
+  --bosque-800: #1b4a10;
+  --bosque-700: #256117; /* «OLIMPIADAS» del póster */
+  --bosque-600: #356e1d; /* banda del póster */
+  --hoja: #83ac55;       /* hoja del logo */
+  --azul: #3c7470;       /* banda azulada del póster */
+  --lima: #dae423;       /* «i» y «a» del logo */
+  --lima-titulo: #b6ce20; /* «INGENIERÍA» del póster */
+  --amarilla: #f2c200;    /* tarjeta amarilla */
+  --roja: #d62828;        /* tarjeta roja y autogol */
+  --forma-g: #3fbf5f;     /* bolita de rendimiento: ganó */
+  --forma-e: #f5c518;     /* empató */
+  --forma-p: #e5483f;     /* perdió */
+
+  --fondo: #dcef9c;
+  --superficie: #ffffff;
+  --tinta: #14260c;
+  --tinta-suave: #50644a;
+  --linea: #dfe5c0;
+  --panel: #1e3b20;   /* paneles oscuros de grupos, resultados y tablas */
+  --lamina: #447049;  /* fondo verde de la lámina */
+  --tiza: #d4e6c3;    /* texto secundario sobre oscuro */
+  --crema: #eaffb8;       /* títulos sobre bandas oscuras */
+  --oro: #d4af37;         /* la final: dorado y negro, como la final del Mundial 26 */
+  --oro-claro: #f3d56a;
+  --negro-final: #0b0b0b;
+  --lima-texto: #8fa516;  /* el lima de los títulos del póster, un poco más oscuro para que se lea sobre fondo claro */
+  /* Patrón del brand (pasteles, casi blanco): se multiplica sobre el color de cada sección; se genera con assets/scripts/preparar-patron.cjs.
+     Versión suave para el fondo claro (el título lima tiene que leerse encima) y marcada para las bandas oscuras. */
+  --fondo-img: url('/brand/patron-26-claro.webp');
+  --fondo-banda-img: url('/brand/patron-26.webp');
+  --mosaico: max(100%, 1000px) auto; /* el patrón se escala al ancho; en celular se recorta en vez de encogerse */
+
+  --fuente-titulo: 'Anton', 'Impact', sans-serif;
+  --fuente-texto: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radio: 20px;
+  --radio-chico: 12px;
+  --ancho: 1100px;
+}
+
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+html { background: var(--fondo); }
+body { position: relative; overflow-x: clip; min-height: 100vh; margin: 0; font-family: var(--fuente-texto); color: var(--tinta); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+body::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--fondo) var(--fondo-img) center top / var(--mosaico) repeat-y; background-blend-mode: multiply; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--bosque-700); outline-offset: 2px; border-radius: 4px; }
+.barra :focus-visible, .panel :focus-visible { outline-color: var(--lima); }
+
+h1, h2, h3 { margin: 0 0 0.5rem; font-family: var(--fuente-titulo); font-weight: 400; text-transform: uppercase; line-height: 1.05; letter-spacing: 0.01em; color: var(--bosque-700); }
+h1 { font-size: clamp(2rem, 6vw, 3rem); }
+h2 { font-size: 1.5rem; margin-top: 2.25rem; }
+.suave { color: var(--tinta-suave); }

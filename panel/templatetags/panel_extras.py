@@ -110,6 +110,6 @@ def etiqueta_incidencia(tipo, papel=''):
 
 @register.filter
 def es_final(fase):
-    """La final de la competición: la de dorado y negro, como en el Livescore (`esFinal` en frontend/lib/llaves.ts)."""
+    """La final de la competición: la de dorado y negro, como en el Livescore (`esFinal` en frontend/lib/competicion/llaves.ts)."""
     nombre = fase.nombre.lower()
     return fase.tipo == 'eliminatoria' and 'final' in nombre and 'semi' not in nombre

@@ -1,0 +1,29 @@
+/* Tabla de posiciones: filas oscuras redondeadas, puntos en lima */
+.lamina .tabla-scroll { border: 0; border-radius: 0; }
+.lamina table { background: transparent; border-collapse: separate; border-spacing: 0 6px; border-radius: 0; overflow: visible; }
+.lamina th, .lamina td { text-align: center; border-bottom: 0; }
+.lamina th.izq, .lamina td.izq { text-align: left; }
+.lamina th { background: transparent; color: var(--tiza); padding: 0.2rem 0.7rem; }
+.lamina th.pts { color: var(--lima); }
+.lamina td { background: var(--panel); color: #fff; padding: 0.75rem 0.7rem; font-size: 1.05rem; font-weight: 600; }
+.lamina td:first-child { border-radius: 12px 0 0 12px; font-weight: 800; }
+.lamina td:last-child { border-radius: 0 12px 12px 0; }
+.lamina td.pts { color: var(--lima); font-weight: 800; }
+.celda-equipo { display: flex; align-items: center; gap: 0.4rem; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
+.celda-pais { display: flex; align-items: center; gap: 0.75rem; }
+.celda-pais:hover span { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.celda-equipo img { width: 48px; height: 32px; object-fit: cover; border-radius: 3px; }
+.lamina tr.propia td { background: var(--lima); color: var(--bosque-950); }
+.lamina tr.propia .celda-equipo small { color: var(--bosque-700); }
+.celda-equipo small { font-size: 0.8rem; font-weight: 600; text-transform: none; color: var(--tiza); }
+
+@media (max-width: 560px) {
+  .lamina .opc { display: none; }
+  .lamina-cuerpo { padding-inline: 0.75rem; }
+  .lamina th, .lamina td { padding-inline: 0.3rem; }
+  .lamina td { font-size: 0.95rem; padding-block: 0.65rem; }
+  .lamina th:first-child, .lamina td:first-child { padding-left: 0.6rem; }
+  .celda-equipo, .celda-pais { gap: 0.5rem; }
+  .celda-equipo img { width: 36px; height: 24px; }
+  .celda-equipo small { display: none; }
+}

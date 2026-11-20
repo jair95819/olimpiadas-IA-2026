@@ -8,9 +8,9 @@
   <title>{% block titulo %}Panel{% endblock %} · Olimpiadas 2026</title>
   <link rel="icon" href="{% static 'brand/logo-transparente.png' %}">
   <link rel="stylesheet" href="{% static 'panel/tokens.css' %}">
-  <link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+  {% include "panel/_estilos.html" %}
   <link rel="stylesheet" href="{% static 'panel/cajon.css' %}">
-  <script src="{% static 'panel/panel.js' %}" defer></script>
+  <script type="module" src="{% static 'panel/js/panel.js' %}"></script>
   <script src="{% static 'panel/cajon.js' %}" defer></script>
 </head>
 <body>

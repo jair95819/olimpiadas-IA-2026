@@ -34,7 +34,7 @@ export default async function Inicio() {
         {programados.length ? (
           <>
             <div className="rejilla">{programados.slice(0, 3).map((p) => <PartidoCard key={p.id} partido={p} conDeporte />)}</div>
-            <Link href="/fixture" className="ver-todos">Ver todos</Link>
+            <Link href="/cronograma" className="ver-todos">Ver todos</Link>
           </>
         ) : (
           <p className="vacio">No hay partidos programados.</p>

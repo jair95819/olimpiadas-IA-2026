@@ -3,7 +3,6 @@
 import re
 from datetime import timedelta
 
-from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -12,7 +11,8 @@ from torneo import gestion
 from torneo.models import Alineacion, CambioEnviado, Disciplina, Equipo, FaseGrupo, Jugador, Partido, VerificacionAlineacion
 from torneo.tests import crear_equipo
 
-from .tests import Datos, Usuario
+from .estaticos import css_del_panel, js_del_panel
+from .tests import Datos
 
 
 class MesaBase(Datos):
@@ -984,9 +984,7 @@ class EtiquetasDelPartidoTests(MesaBase):
         self.assertNotIn(reverse('panel:mesa_competicion'), chips)
 
     def test_el_css_centra_los_detalles_y_los_filtros_en_el_celular(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         for pieza in ('.volver { margin-inline: auto; }', '.partido-etiquetas { justify-content: center; }',
                       '.filtros-mesa { justify-content: center; }', '.filtros-derecha { display: contents; }'):
             self.assertIn(pieza, css)
@@ -1010,9 +1008,7 @@ class DeportesEnDesplegableTests(MesaBase):
         self.assertContains(r, '<summary class="filtro-pastilla">Fútbol masculino</summary>')
 
     def test_el_css_oculta_la_fila_y_muestra_la_pastilla_en_el_celular(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         self.assertIn('.solo-celular { display: none; }', css)
         self.assertIn('.filtros-mesa > .desliza { display: none; }', css)
         self.assertNotIn('@media (max-width: 1100px)', css)  # el ícono vale en todos los anchos
@@ -1060,10 +1056,7 @@ class SeccionesColapsablesTests(MesaBase):
         self.assertContains(r, 'class="grupo colapsable"')
 
     def test_el_js_recuerda_lo_plegado_y_el_css_lo_dibuja(self):
-        from pathlib import Path
-
-        base = Path(__file__).resolve().parent / 'static/panel'
-        js, css = (base / 'panel.js').read_text(), (base / 'panel.css').read_text()
+        js, css = js_del_panel(), css_del_panel()
         self.assertIn("details[data-recordar]", js)
         self.assertIn('sessionStorage', js)
         self.assertIn('details.grupo.colapsable > summary', css)
@@ -1109,10 +1102,7 @@ class IconoDeFiltrosTests(MesaBase):
         self.assertEqual(r.context['filtros_activos'], 0)
 
     def test_el_css_del_icono_y_el_js_que_lo_mantiene_abierto(self):
-        from pathlib import Path
-
-        base = Path(__file__).resolve().parent / 'static/panel'
-        css, js = (base / 'panel.css').read_text(), (base / 'panel.js').read_text()
+        css, js = css_del_panel(), js_del_panel()
         for pieza in ('.filtros-chk:checked ~ .filtros-panel { display: flex; }', '.filtros-contador', '.filtros-boton {',
                       '.filtros-derecha { display: contents; }', '.filtros-panel { display: none;'):
             self.assertIn(pieza, css)
@@ -1171,13 +1161,11 @@ class InhabilitadosPorMesaTests(MesaBase):
             self.assertIn('class="cerrar-formulario" data-cerrar-details', html)
 
     def test_el_css_centra_los_botones_y_dibuja_la_x(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         self.assertIn('.plegable-nueva > summary { display: flex; justify-content: center;', css)
         self.assertIn('.form-inhabilitar-boton { grid-column: 1 / -1; padding-bottom: 0.5rem; text-align: center; }', css)
         self.assertIn('.cerrar-formulario { position: absolute; top: 0.4rem; right: 0.5rem;', css)
-        self.assertIn('[data-cerrar-details]', (Path(__file__).resolve().parent / 'static/panel/panel.js').read_text())
+        self.assertIn('[data-cerrar-details]', js_del_panel())
 
     def test_el_formulario_pide_pais_equipo_jugador_y_motivo(self):
         html = self.client.get(reverse('panel:inhabilitados')).content.decode()
@@ -1305,10 +1293,7 @@ class InhabilitadosPorMesaTests(MesaBase):
         self.assertIn('inhabilitado por la mesa (tarjeta roja)', ' '.join(e.exception.messages))
 
     def test_el_css_y_el_js_del_formulario(self):
-        from pathlib import Path
-
-        base = Path(__file__).resolve().parent / 'static/panel'
-        css, js = (base / 'panel.css').read_text(), (base / 'panel.js').read_text()
+        css, js = css_del_panel(), js_del_panel()
         self.assertIn('.form-inhabilitar', css)
         self.assertIn('.etiqueta-motivo', css)
         self.assertIn('[data-inhabilitar]', js)

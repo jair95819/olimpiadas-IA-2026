@@ -1,0 +1,29 @@
+/* ---------------------------------------------------------------------------------------------
+   Capitán
+   --------------------------------------------------------------------------------------------- */
+.lamina-cabecera .bandera { display: block; width: 84px; height: 56px; margin: 0 auto 0.6rem; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--linea); }
+.cta { display: flex; justify-content: center; margin: 1rem 0 0; }
+
+/* Estado de la alineación en una tarjeta: sin registrar, registrada o verificada */
+.aviso-chip.sin_registrar { border-color: var(--amarilla); color: #ffe27a; }
+.aviso-chip.registrada { border-color: var(--lima); color: var(--lima); }
+.aviso-chip.verificada { border-color: var(--forma-g); color: #b6f2c4; }
+.bloque-capitan .aviso-chip { margin-left: 0.5rem; vertical-align: middle; }
+.panel + .bloque-capitan, .bloque-capitan + .bloque-capitan, .bloque-capitan + .partido-detalle { margin-top: 1rem; }
+.bloque-capitan { margin-bottom: 0; }
+.bloque-capitan .boton.grande { margin-top: 0.8rem; }
+.form-cambio { display: grid; gap: 0 1rem; grid-template-columns: 1fr 1fr; align-items: end; }
+.form-cambio .campo select { max-width: none; }
+.form-cambio .boton { grid-column: 1 / -1; justify-self: start; margin-bottom: 0.75rem; }
+@media (max-width: 560px) { .form-cambio { grid-template-columns: 1fr; } }
+
+/* Plantel con estado y botón de inhabilitar */
+.plantel-capitan { border-spacing: 0 4px; border-collapse: separate; }
+.plantel-capitan th { padding: 0.2rem 0.7rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tiza); text-align: right; }
+.plantel-capitan th.izq, .plantel-capitan td.izq { text-align: left; }
+.plantel-capitan td { text-align: right; white-space: nowrap; }
+.plantel-capitan td:first-child { width: 3rem; }
+.plantel-capitan td:last-child { width: 1%; }
+.plantel-capitan tr.baja td { opacity: 0.8; }
+.plantel-capitan form { margin: 0; }
+.plantel-capitan .boton { padding: 0.25rem 0.9rem; font-size: 0.75rem; }

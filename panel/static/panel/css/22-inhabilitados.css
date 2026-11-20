@@ -1,0 +1,28 @@
+/* Inhabilitados de la Mesa: la sección «Por Mesa/Árbitro» con su formulario (país → equipo → jugador, y el motivo) y los que ya están, con «Retirar» */
+.grupo p.ayuda.sin-margen { margin: 0 0 0.9rem; }
+.plegable-nueva { margin: 0 0 1rem; text-align: center; }
+.plegable-nueva > summary { display: flex; justify-content: center; width: fit-content; margin-inline: auto; cursor: pointer; list-style: none; }
+.plegable-nueva > summary::-webkit-details-marker { display: none; }
+.plegable-nueva[open] > summary { margin-bottom: 0.9rem; }
+.form-inhabilitar { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.2rem 0.9rem; align-items: end; padding: 2.2rem 1rem 0.5rem; border-radius: 12px; background: rgba(255, 255, 255, 0.06); text-align: left; }
+/* La × pequeña de la esquina superior derecha: cierra el formulario */
+.cerrar-formulario { position: absolute; top: 0.4rem; right: 0.5rem; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tiza); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.cerrar-formulario:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.form-inhabilitar .campo select { max-width: none; width: 100%; }
+.form-inhabilitar-boton { grid-column: 1 / -1; padding-bottom: 0.5rem; text-align: center; }
+.plantel-mesa td.izq { text-align: left; }
+.plantel-mesa .desde { display: block; font-size: 0.72rem; font-weight: 600; color: var(--tiza); }
+.plantel-mesa td.retirar { width: 1%; text-align: right; white-space: nowrap; }
+.plantel-mesa td.retirar form { margin: 0; }
+.plantel-mesa .boton { padding: 0.25rem 0.9rem; font-size: 0.75rem; }
+.etiqueta-motivo { display: inline-block; padding: 0.1rem 0.7rem; border-radius: 999px; background: var(--roja); color: #fff; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+@media (max-width: 560px) {
+  .plantel-mesa, .plantel-mesa tbody { display: block; }
+  .plantel-mesa tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; margin-bottom: 0.4rem; padding: 0.5rem 0.7rem; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+  .plantel-mesa td { display: block; width: auto; padding: 0; border: 0; background: transparent; }
+  .plantel-mesa td:first-child { flex: 0 0 1.8rem; }
+  .plantel-mesa td.izq:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  .plantel-mesa td.retirar { order: 3; flex: 0 0 auto; width: auto; }
+  .plantel-mesa td.izq:nth-child(3) { order: 4; flex: 0 0 100%; padding-left: 2.4rem; } /* el motivo, debajo del nombre */
+}
+.plantel-capitan .motivo-mesa { font-size: 0.72rem; font-weight: 600; color: var(--tiza); }

@@ -1,0 +1,18 @@
+/* Listas de la Mesa (En vivo, Próximos, Finalizados): 3 a la vista y el resto tras «Ver más» */
+.seccion-nota { margin: -0.3rem 0 0.8rem; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
+.lista-mesa .partido { margin-bottom: 0; }
+details.ver-mas { margin-top: 0.8rem; }
+details.ver-mas > summary { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: fit-content; margin: 0 auto; padding: 0.45rem 1.3rem; border: 2px solid var(--lima); border-radius: 999px; color: var(--lima); font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; list-style: none; cursor: pointer; }
+details.ver-mas > summary::-webkit-details-marker { display: none; }
+details.ver-mas > summary::after { content: ''; width: 0.45rem; height: 0.45rem; margin-top: -0.2rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.ver-mas[open] > summary::after { margin-top: 0.15rem; transform: rotate(-135deg); }
+details.ver-mas > summary:hover { background: var(--lima); color: var(--bosque-950); }
+details.ver-mas[open] > summary { margin-bottom: 0.8rem; }
+details.ver-mas .si-abierto, details.ver-mas[open] .si-cerrado { display: none; }
+details.ver-mas[open] .si-abierto { display: inline; }
+
+/* Alineación validada: el nombre del equipo con un check verde a su derecha (sin validar: un aviso amarillo) */
+.verificacion-equipo { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.9rem; border: 2px solid var(--linea); border-radius: 999px; background: #fff; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bosque-950); }
+.verificacion-equipo:hover { border-color: var(--bosque-700); }
+.check-validada { display: inline-flex; padding: 3px; border-radius: 50%; background: var(--forma-g); color: #fff; vertical-align: middle; }
+.boton.reabrir { margin: 0 0 0.8rem; padding: 0.3rem 0.9rem; font-size: 0.75rem; }

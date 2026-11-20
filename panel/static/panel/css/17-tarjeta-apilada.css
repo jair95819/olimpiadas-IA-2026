@@ -1,0 +1,18 @@
+/* Tarjeta de partido: los dos equipos apilados (bandera, país completo y ciclo) y a la derecha «VS» o el tanteo de cada uno en su fila.
+   Los nombres se parten en varias líneas si hace falta, nunca se recortan. */
+.partido .partido-equipos { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.9rem; row-gap: 0.7rem; }
+.partido .lado, .partido .lado.derecha { flex-direction: row; text-align: left; gap: 0.6rem; }
+.partido .lado img, .partido .lado-ficha { flex-shrink: 0; }
+.partido .lado > div { min-width: 0; flex: 1; }
+.partido .lado .nombre { display: block; font-size: 1rem; line-height: 1.2; overflow-wrap: break-word; }
+.partido .lado .ciclo { white-space: normal; }
+.partido .marcador { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; align-items: center; min-width: 2.2rem; }
+.partido .marcador > span { text-align: center; }
+.partido .marcador-unico { grid-row: 1 / span 2; font-family: var(--fuente-texto); font-size: 0.95rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.partido .marcador-nota { grid-column: 1 / -1; margin-top: -0.2rem; text-align: right; font-size: 0.72rem; font-weight: 600; }
+
+/* Competición (capitán): los partidos de grupos lado a lado; semifinal, tercer puesto y final apiladas abajo */
+.fases-grupo, .fases-eliminatoria { display: flex; flex-direction: column; gap: 1.25rem; }
+.partidos.lado-a-lado { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0.6rem; }
+.partidos.lado-a-lado .partido { margin-bottom: 0; }
+.fases-grupo + .fases-eliminatoria { margin-top: 2rem; }

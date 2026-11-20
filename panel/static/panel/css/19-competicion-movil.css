@@ -1,0 +1,61 @@
+/* ---------------------------------------------------------------------------------------------
+   Competición del capitán en el celular, al estilo de la FIFA
+   --------------------------------------------------------------------------------------------- */
+
+/* Fase de Grupos (bajo 560px), con la estructura de las tablas de la FIFA pero en el panel verde oscuro de siempre: a la izquierda de cada fila una
+   franja verde si el equipo clasifica (gris si no), luego bandera y abreviatura, las columnas y los puntos al final. */
+@media (max-width: 560px) {
+  .lamina-cuerpo .grupo.tabla-grupo h2 { text-align: center; }
+  .tabla-grupo .tabla-scroll { overflow: visible; }
+  .tabla-grupo .tabla-posiciones, .tabla-grupo .tabla-posiciones thead, .tabla-grupo .tabla-posiciones tbody { display: block; }
+  .tabla-grupo .tabla-posiciones tr { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) repeat(6, 1.9rem); align-items: center; }
+  .tabla-grupo .tabla-posiciones tbody tr { margin-bottom: 6px; overflow: hidden; border-radius: 12px; }
+  .tabla-grupo .tabla-posiciones th { padding: 0.2rem 0; font-size: 0.68rem; letter-spacing: 0; }
+  .tabla-grupo .tabla-posiciones th:nth-child(-n+2) { visibility: hidden; }
+  .tabla-grupo .tabla-posiciones th.pts, .tabla-grupo .tabla-posiciones td.pts { order: 9; }
+  .tabla-grupo .tabla-posiciones td { padding-block: 0.75rem; border-radius: 0; font-size: 0.9rem; }
+  .tabla-grupo .tabla-posiciones td:first-child { padding-left: 0; border-left: 5px solid rgba(255, 255, 255, 0.28); border-radius: 0; }
+  .tabla-grupo .tabla-posiciones tr.clasifica td:first-child { border-left-color: var(--forma-g); }
+  .tabla-grupo .tabla-posiciones td.pts { font-size: 1rem; }
+  .tabla-grupo .tabla-posiciones td.izq { padding-inline: 0.2rem; }
+  .tabla-grupo .celda-equipo { gap: 0.45rem; font-size: 0.95rem; }
+}
+
+/* Llaves de la eliminatoria (bajo 760px), una fase a la vez como las de la FIFA pero con los colores del evento: botones de fase arriba y,
+   debajo, solo los cruces de la elegida (panel.js). La final va en dorado sobre negro, como en el Livescore, y el tercer puesto debajo.
+   Arriba de ese ancho se listan los partidos como siempre. */
+.llave-movil { display: none; }
+@media (max-width: 760px) {
+  .llave-movil { display: block; }
+  .fases-eliminatoria.con-llave { display: none; }
+}
+.llave-chips { margin: 0 0 1.25rem; justify-content: center; }
+.llave-fase { display: flex; flex-direction: column; align-items: center; gap: 1.75rem; }
+.llave-fase[hidden] { display: none; }
+.llave-bloque { width: min(100%, 20rem); }
+.llave-titulo { margin: 0 0 0.6rem; text-align: center; font-family: var(--fuente-texto); font-size: 0.95rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lima); }
+.llave-titulo.es-final { color: var(--oro-claro); }
+.llave-cruce { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 0.7rem; padding: 0.75rem 0.85rem 0.85rem; border: 2px solid rgba(255, 255, 255, 0.14); border-radius: 14px; background: var(--panel); color: #fff; }
+.llave-bloque > .llave-cruce:last-child { margin-bottom: 0; }
+a.llave-cruce:hover { border-color: var(--lima); }
+.llave-estado { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.72rem; font-weight: 600; color: var(--tiza); }
+.llave-estado strong { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
+.llave-estado .en-vivo { padding: 0.05rem 0.6rem; border-radius: 999px; background: var(--lima); color: var(--bosque-950); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.llave-equipos { display: flex; flex-direction: column; gap: 0.4rem; }
+.llave-eq { display: flex; align-items: center; gap: 0.6rem; min-width: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-size: 1rem; font-weight: 800; }
+.llave-eq img, .llave-sin-bandera { flex-shrink: 0; width: 34px; height: 23px; border-radius: 3px; object-fit: cover; }
+.llave-sin-bandera { border: 1px dashed var(--tiza); }
+.llave-eq .codigo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; letter-spacing: 0.04em; }
+.llave-eq .tanteo { margin-left: auto; padding-bottom: 1px; border-bottom: 3px solid transparent; font-variant-numeric: tabular-nums; }
+.llave-eq.gana .tanteo { border-bottom-color: var(--forma-g); }
+.llave-eq.perdio { opacity: 0.55; }
+.llave-eq.mia { background: var(--lima); color: var(--bosque-950); }
+.llave-eq.espera { color: var(--tiza); font-size: 0.85rem; font-weight: 600; }
+.llave-campeon { margin-top: 0.1rem; padding: 0.4rem 0.6rem; border-radius: 10px; background: rgba(214, 170, 52, 0.16); text-align: center; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--oro-claro); }
+/* La final: dorado sobre negro */
+.llave-cruce.es-final { border-color: var(--oro); background: var(--negro-final); }
+.llave-cruce.es-final .llave-estado { color: var(--oro-claro); }
+.llave-cruce.es-final .llave-eq { background: rgba(255, 255, 255, 0.08); }
+.llave-cruce.es-final .llave-eq.mia { background: var(--oro); color: var(--negro-final); }
+.llave-cruce.es-final .tanteo { color: var(--oro); }
+.llave-cruce.es-final .llave-eq.gana .tanteo { border-bottom-color: var(--oro); }

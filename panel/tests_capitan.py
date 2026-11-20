@@ -8,11 +8,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from torneo import gestion
-from torneo.models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Jugador, Partido, VerificacionAlineacion
+from torneo.models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Jugador, Partido
 from torneo.tests import crear_equipo
 
 from . import roles
 from .models import Capitan
+from .estaticos import css_del_panel, js_del_panel
 from .tests import Datos, Usuario
 
 
@@ -220,9 +221,7 @@ class MiEquipoTests(CapitanBase):
         self.assertIn('<summary class="filtro-pastilla">Todos los deportes</summary>', r.content.decode())
 
     def test_el_css_muestra_la_lista_solo_en_escritorio_y_el_desplegable_solo_en_el_celular(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         self.assertIn('.solo-celular { display: none; }', css)  # escritorio: sin desplegable
         self.assertIn('.solo-escritorio { display: none; }', css)  # celular: sin lista
         self.assertNotIn('.lamina-cabecera .filtro-desplegable.centrado { display: block', css)  # no le gana a `.solo-celular`
@@ -589,9 +588,7 @@ class CompeticionTests(CapitanBase):
         self.assertEqual(html.count('<abbr class="abrev"'), 1)
 
     def test_el_css_muestra_bandera_y_abreviatura_en_el_celular(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         self.assertIn('.celda-equipo.con-abrev .nombre-pais { display: none; }', css)
         self.assertIn('.celda-equipo.con-abrev img { display: block;', css)
 
@@ -609,9 +606,7 @@ class CompeticionTests(CapitanBase):
         self.assertEqual([f['clasifica'] for f in tabla['filas']], [False, False, False])
 
     def test_el_css_de_los_grupos_en_el_celular_lleva_franja_abreviatura_y_puntos_al_final(self):
-        from pathlib import Path
-
-        css = (Path(__file__).resolve().parent / 'static/panel/panel.css').read_text()
+        css = css_del_panel()
         for pieza in ('.tabla-grupo .tabla-posiciones tr.clasifica td:first-child { border-left-color: var(--forma-g); }',
                       'grid-template-columns: 2.6rem minmax(0, 1fr) repeat(6, 1.9rem)',
                       '.tabla-grupo .tabla-posiciones th.pts, .tabla-grupo .tabla-posiciones td.pts { order: 9; }'):
@@ -732,10 +727,7 @@ class CompeticionTests(CapitanBase):
         self.assertNotIn('llave', self.client.get(reverse('panel:competicion'), {'vista': 'tablas'}).context)
 
     def test_el_css_y_el_js_de_las_llaves_existen(self):
-        from pathlib import Path
-
-        base = Path(__file__).resolve().parent / 'static/panel'
-        css, js = (base / 'panel.css').read_text(), (base / 'panel.js').read_text()
+        css, js = css_del_panel(), js_del_panel()
         for pieza in ('@media (max-width: 760px)', '.llave-cruce.es-final', '.llave-eq.gana .tanteo', '.llave-fase[hidden]'):
             self.assertIn(pieza, css)
         self.assertIn('data-llave-fase', js)

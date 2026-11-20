@@ -11,6 +11,7 @@ from torneo.models import Alineacion, CambioEnviado, Disciplina, FaseGrupo, Juga
 from torneo.tests import crear_equipo
 
 from . import roles
+from .estaticos import archivos
 from .models import Capitan
 
 Usuario = get_user_model()
@@ -361,6 +362,41 @@ class AdminTemaTests(Datos):
         self.client.force_login(self.admin)
         r = self.client.get(reverse('admin:auth_user_change', args=[self.capi.pk]))
         self.assertContains(r, 'Equipos que capitanea')
+
+
+class EstaticosDelPanelTests(TestCase):
+    """El panel carga un CSS por tema y un módulo de JS por tema: nada se queda sin cargar y el orden de los estilos (la cascada) es el de los números."""
+
+    def test_la_plantilla_carga_todos_los_css_en_orden(self):
+        plantilla = (RAIZ / 'panel/templates/panel/_estilos.html').read_text()
+        cargados = re.findall(r"static 'panel/css/([^']+)'", plantilla)
+        self.assertEqual(cargados, [p.name for p in archivos('css')])  # ni falta ni sobra ninguno, y van en orden
+
+    def test_los_css_llevan_numero_y_estan_en_la_pagina(self):
+        for p in archivos('css'):
+            self.assertRegex(p.name, r'^\d\d-[a-z-]+\.css$')
+        self.client.force_login(self.admin if hasattr(self, 'admin') else Usuario.objects.create_superuser('a', password='x'))
+        html = self.client.get(reverse('panel:mesa')).content.decode()
+        self.assertIn('/static/panel/css/01-base.css', html)
+        self.assertLess(html.index('01-base.css'), html.index('22-inhabilitados.css'))
+
+    def test_el_js_es_un_modulo_y_se_carga_una_vez(self):
+        usuario = Usuario.objects.create_superuser('b', password='x')
+        self.client.force_login(usuario)
+        html = self.client.get(reverse('panel:mesa')).content.decode()
+        self.assertIn('<script type="module" src="/static/panel/js/panel.js"></script>', html)
+        self.assertNotIn('/static/panel/panel.js', html)
+
+    def test_cada_modulo_de_js_lo_importa_alguien(self):
+        importados = set()
+        for p in archivos('js'):
+            importados |= set(re.findall(r"from '\./([a-z]+)\.js'", p.read_text()))
+        modulos = {p.stem for p in archivos('js')} - {'panel'}
+        self.assertEqual(modulos - importados, set(), 'Hay módulos que nadie importa.')
+
+    def test_ya_no_existen_los_archivos_monoliticos(self):
+        self.assertFalse((RAIZ / 'panel/static/panel/panel.css').exists())
+        self.assertFalse((RAIZ / 'panel/static/panel/panel.js').exists())
 
 
 class IdentidadTests(TestCase):

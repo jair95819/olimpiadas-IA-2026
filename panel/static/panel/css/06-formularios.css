@@ -1,0 +1,31 @@
+/* Tablas de filas editables (incidencias, parciales) */
+.tabla-scroll { overflow-x: auto; border-radius: var(--radio-chico); }
+table.filas { width: 100%; border-collapse: collapse; }
+table.filas th { padding: 0.45rem 0.4rem; min-width: 5rem; max-width: 10rem; text-align: left; vertical-align: bottom; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+table.filas td { padding: 0.25rem 0.3rem; vertical-align: top; }
+table.filas td input, table.filas td select { min-width: 5rem; }
+table.filas td select { width: 100%; max-width: 11rem; }
+table.filas td input[type='number'] { max-width: 6rem; }
+table.filas .errorlist { margin-bottom: 0.2rem; }
+
+/* Formularios */
+.campo { margin: 0 0 0.75rem; }
+.campo label { display: block; margin-bottom: 0.25rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tiza); }
+input, select, textarea { width: 100%; max-width: 100%; padding: 0.5rem 0.75rem; border: 2px solid var(--linea); border-radius: var(--radio-chico); background: #fff; color: var(--tinta); font: inherit; font-weight: 600; }
+input:focus, select:focus, textarea:focus { border-color: var(--lima); outline: 0; box-shadow: 0 0 0 3px rgba(218, 228, 35, 0.35); }
+select { width: auto; min-width: 8rem; }
+.campo select, .campo textarea, .campo input { width: 100%; max-width: 26rem; }
+.campo input[type='checkbox'] { width: auto; }
+.errorlist { margin: 0 0 0.35rem; padding: 0; list-style: none; font-size: 0.82rem; font-weight: 700; color: #ffb3a8; }
+.campo.con-error input, .campo.con-error select, .campo.con-error textarea { border-color: var(--roja); }
+.lamina-cuerpo > form > .errorlist, .lamina-cuerpo .errorlist.general { padding: 0.7rem 1rem; margin-bottom: 1rem; border-left: 6px solid var(--roja); border-radius: 0 var(--radio-chico) var(--radio-chico) 0; background: #fff; color: var(--roja); }
+
+/* Jugador de la alineación: nombre y su rol (titular, suplente, no convocado) */
+.jugador-fila { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; margin-bottom: 0.35rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); }
+.jugador-fila .dorsal { font-family: var(--fuente-titulo); color: var(--lima); text-align: right; }
+.jugador-fila label { margin: 0; font-size: 0.95rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: #fff; }
+.jugador-fila select { min-width: 9.5rem; padding-block: 0.3rem; }
+
+/* Barra de guardar: se queda pegada abajo, para guardar sin volver a subir en el celular */
+.guardar { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: center; margin-top: 1.5rem; padding: 0.75rem 1rem; border-radius: var(--radio) var(--radio) 0 0; background: var(--bosque-950); border-top: 4px solid var(--lima); }
+.guardar .boton { min-width: 14rem; padding-block: 0.65rem; font-size: 0.95rem; }

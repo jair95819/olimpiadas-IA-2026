@@ -1,0 +1,79 @@
+/* ---------------------------------------------------------------------------------------------
+   Validación de jugadores: lector de códigos de barras
+   --------------------------------------------------------------------------------------------- */
+.escaner label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lima); }
+.escaner-campo { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.escaner-campo input { flex: 1 1 14rem; padding: 0.9rem 1.1rem; border-width: 3px; border-color: var(--lima); font-family: var(--fuente-titulo); font-size: 1.8rem; font-weight: 400; letter-spacing: 0.08em; }
+.escaner-campo .boton { padding-inline: 1.6rem; }
+.escaner .nota { margin: 0.6rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--tiza); }
+.resultado-escaneo { display: flex; align-items: center; gap: 0.9rem; margin-top: 1rem; padding: 1rem 1.2rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.08); font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
+.resultado-escaneo + .resultado-escaneo { margin-top: 0.5rem; font-size: 0.95rem; }
+.resultado-icono { flex-shrink: 0; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; font-size: 1.5rem; line-height: 1; }
+.resultado-escaneo.success { background: rgba(63, 191, 95, 0.25); color: #d9f7e0; }
+.resultado-escaneo.success .resultado-icono { background: var(--forma-g); color: var(--bosque-950); }
+.resultado-escaneo.error { background: rgba(214, 40, 40, 0.3); color: #ffe0dc; }
+.resultado-escaneo.error .resultado-icono { background: var(--roja); color: #fff; }
+.resultado-escaneo.warning { background: rgba(242, 194, 0, 0.22); color: #fff1b8; }
+.resultado-escaneo.espera { color: var(--tiza); font-size: 1rem; font-weight: 600; }
+
+.aviso-listo { border-left-color: var(--forma-g); margin-bottom: 1rem; }
+.aviso-listo a { margin-left: 0.5rem; font-weight: 800; color: var(--bosque-700); text-decoration: underline; text-underline-offset: 3px; }
+
+.validacion-equipos { margin-top: 1rem; }
+.progreso { height: 0.6rem; margin: 0.2rem 0 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.progreso span { display: block; height: 100%; border-radius: 999px; background: var(--lima); transition: width 0.25s; }
+.validables { list-style: none; margin: 0; padding: 0; }
+.validables li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.6rem; padding: 0.45rem 0.7rem; margin-bottom: 0.3rem; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+.validables li.ok { background: rgba(63, 191, 95, 0.2); }
+.validables li.mal { background: rgba(214, 40, 40, 0.18); }
+.validables .dorsal { font-family: var(--fuente-titulo); color: var(--lima); text-align: right; }
+.validables .jugador-nombre { font-weight: 700; }
+.validables .jugador-nombre small { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tiza); }
+.validable-estado { font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
+.marca-ok { color: #b6f2c4; font-weight: 800; }
+.pendiente { color: var(--tiza); font-weight: 700; }
+.quitar-validacion { margin: 0; }
+.quitar-validacion button { width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tiza); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.quitar-validacion button:hover { background: var(--roja); color: #fff; }
+.validables li:not(.ok) .quitar-validacion { display: none; }
+.vacio-fila { display: block !important; color: var(--tiza); }
+.ultimos h2 { margin: 1.5rem 0 0.5rem; }
+.lista-ultimos { list-style: none; margin: 0; padding: 0; }
+.lista-ultimos li { padding: 0.35rem 0; font-size: 0.9rem; border-bottom: 1px solid var(--linea); }
+.lista-ultimos li span { display: inline-block; min-width: 4.2rem; font-weight: 700; color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.jugador-fila .marca-ok { margin-left: 0.4rem; font-size: 0.75rem; }
+
+/* Cámara del lector */
+.camara { margin-top: 1rem; padding: 0.8rem; border-radius: var(--radio-chico); background: rgba(255, 255, 255, 0.07); text-align: center; }
+.camara-video { width: 100%; max-width: 560px; min-height: 120px; margin: 0 auto; overflow: hidden; border-radius: 12px; background: #000; }
+.camara-video video { width: 100% !important; border-radius: 12px; }
+.camara-estado { margin: 0.6rem 0; font-size: 0.85rem; font-weight: 600; color: var(--tiza); }
+.camara[hidden], .camara [hidden] { display: none; }
+
+/* Celular (bajo 560px): lo ancho se acomoda en vez de cortarse */
+@media (max-width: 560px) {
+  /* Las columnas secundarias (goles a favor y en contra, sets y puntos; partidos, goles y asistencias del plantel) se ocultan */
+  .tabla-posiciones .opc, .plantel-capitan .opc { display: none; }
+  /* El plantel del capitán, en filas: número, nombre y botón; el aviso de «Inhabilitado» baja a su propia línea */
+  .plantel-capitan, .plantel-capitan tbody { display: block; }
+  .plantel-capitan thead { display: none; }
+  .plantel-capitan tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; margin-bottom: 0.3rem; padding: 0.4rem 0.6rem; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+  .plantel-capitan td { display: block; width: auto; padding: 0; border: 0; background: transparent; white-space: normal; }
+  .plantel-capitan td:first-child { flex: 0 0 1.8rem; width: auto; }
+  .plantel-capitan td.izq:nth-child(2) { flex: 1 1 0; min-width: 0; }
+  .plantel-capitan td:last-child { flex: 0 0 auto; width: auto; }
+  .plantel-capitan tr:not(.baja) td.estado { display: none; }
+  .plantel-capitan tr.baja td.estado { order: 5; flex: 0 0 100%; padding-left: 2.3rem; }
+  .plantel-capitan .boton { padding: 0.25rem 0.7rem; font-size: 0.7rem; }
+  /* Tablas de posiciones: menos aire para que quepan las columnas que quedan */
+  .lamina-cuerpo .grupo { padding-inline: 0.6rem; }
+  .tabla-posiciones th, .tabla-posiciones td { padding-inline: 0.2rem; }
+  .tabla-posiciones th { font-size: 0.65rem; letter-spacing: 0; }
+  .tabla-posiciones td { font-size: 0.9rem; }
+  .tabla-posiciones .celda-equipo { gap: 0.3rem; font-size: 0.9rem; }
+  .tabla-posiciones td.izq { padding-inline: 0.7rem; }
+  /* El rol de cada jugador en la alineación: el selector más angosto deja lugar al nombre */
+  .jugador-fila { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 0.4rem; padding-inline: 0.4rem; }
+  .jugador-fila select { min-width: 6.8rem; padding-inline: 0.5rem; font-size: 0.85rem; }
+  .jugador-fila label { font-size: 0.9rem; }
+}

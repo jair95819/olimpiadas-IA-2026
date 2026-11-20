@@ -1,0 +1,28 @@
+/* Lámina: cabecera blanca con borde en zigzag sobre fondo verde con formas, paneles oscuros */
+.lamina { position: relative; overflow: hidden; border-radius: var(--radio); background: var(--lamina); color: #fff; margin-inline: calc(50% - min(48vw, 780px)); }
+.lamina.angosta { max-width: 520px; margin-inline: auto; }
+.lamina-cabecera { position: relative; z-index: 2; background: #fff; text-align: center; padding: 1.25rem 1rem 1.1rem; margin-bottom: 14px; }
+.lamina-cabecera::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 14px; background: conic-gradient(from -45deg at 50% 100%, #fff 90deg, transparent 0) 50% 0 / 28px 14px repeat-x; }
+.lamina-cabecera h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.4rem); }
+.lamina-cabecera .subtitulo { margin: 0.25rem 0 0; font-weight: 700; color: var(--tinta-suave); }
+.lamina-cabecera .logo { display: block; height: 64px; width: auto; margin: 0 auto 0.5rem; }
+@media (min-width: 700px) { .lamina-cabecera .volver { position: absolute; top: 1.1rem; left: 1.1rem; margin: 0; } }
+.lamina::before, .lamina::after { content: ''; position: absolute; top: 90px; bottom: 0; width: 110px; background: url('../brand/patron-lamina.svg') 0 0 / 110px auto repeat-y; opacity: 0.9; pointer-events: none; }
+.lamina::before { left: 0; }
+.lamina::after { right: 0; transform: scaleX(-1); }
+.lamina.angosta::before, .lamina.angosta::after { display: none; }
+.lamina-cuerpo { position: relative; z-index: 1; padding: 1.25rem 1rem 1rem; }
+.lamina-pie { position: relative; z-index: 1; text-align: center; padding: 0.75rem 1rem 1.4rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tiza); }
+.lamina .vacio, .lamina .nota { color: var(--tiza); text-align: center; }
+.lamina-cuerpo section + section { margin-top: 1.75rem; }
+@media (min-width: 900px) { .lamina-cuerpo { padding-inline: 135px; } }
+@media (min-width: 1180px) { .lamina-cuerpo { padding-inline: 110px; } }
+@media (max-width: 899px) { .lamina::before, .lamina::after { display: none; } }
+
+/* Panel oscuro dentro de la lámina */
+.lamina-cuerpo .grupo, .grupo { background: var(--panel); border-radius: 14px; padding: 1rem 1rem 1.1rem; color: #fff; }
+.grupo h2, .grupo h3 { margin: 0 0 0.6rem; font-size: clamp(1.1rem, 3.6vw, 1.5rem); color: var(--lima); }
+.grupo p.ayuda { margin: 0.6rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--tiza); }
+.grupo p.ayuda a { color: var(--lima); text-decoration: underline; text-underline-offset: 3px; }
+.grupos { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; }
+.seccion-titulo { margin: 0 0 0.6rem; text-align: center; font-family: var(--fuente-titulo); font-weight: 400; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: 0.02em; text-transform: uppercase; color: #fff; }

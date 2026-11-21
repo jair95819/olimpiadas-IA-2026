@@ -24,7 +24,7 @@ class EscanerPantallaTests(MesaBase):
 
     def test_la_pantalla_trae_el_campo_del_lector_y_las_zonas_que_se_actualizan(self):
         r = self.client.get(self.validacion)
-        self.assertContains(r, 'Escanea el DNI o el código de estudiante')
+        self.assertContains(r, 'DNI o código de estudiante')
         self.assertContains(r, 'data-escaner')
         self.assertContains(r, 'data-escaner-input')
         self.assertNotContains(r, 'autofocus')  # el campo se enfoca con JS, salvo en celulares (abriría el teclado)
@@ -65,7 +65,7 @@ class EscanerPantallaTests(MesaBase):
         self.assertContains(self.escanear('20231234'), 'Ana Dos (País 1, n.º 2) validado.')
         Alineacion.objects.filter(jugador=self.a2).update(validado_en=None)
         self.assertContains(self.escanear('N-20231234'), 'Ana Dos (País 1, n.º 2) validado.')
-        self.assertContains(self.escanear('N-20231235'), 'no coincide con ningún jugador')
+        self.assertContains(self.escanear('N-20231235'), 'Jugador N-20231235 no válido.')
 
     def test_validar_a_un_jugador(self):
         r = self.escanear('70000001')
@@ -81,7 +81,7 @@ class EscanerPantallaTests(MesaBase):
     def test_uno_tras_otro_hasta_completar_la_alineacion(self):
         self.escanear('70000001')
         r = self.escanear('U0002')
-        self.assertContains(r, 'La alineación de País 1 está completa: lista para jugar.')
+        self.assertContains(r, 'Alineación de País 1 completa.')
         self.assertContains(r, 'Alineación validada')
         self.assertTrue(VerificacionAlineacion.objects.filter(equipo=self.a).exists())
         self.assertNotContains(r, 'Las dos alineaciones están validadas')
@@ -96,13 +96,12 @@ class EscanerPantallaTests(MesaBase):
     def test_un_jugador_fuera_de_la_alineacion_no_ingresa(self):
         r = self.escanear('70000012')
         self.assertContains(r, 'data-resultado="error"')
-        self.assertContains(r, 'Beto Dos (País 2) es del plantel, pero no está en la alineación enviada')
-        self.assertContains(r, 'capitán debe ajustar')
+        self.assertContains(r, 'Jugador 70000012 no apto.')
         self.assertFalse(Alineacion.objects.filter(partido=self.propio, jugador=self.b2).exists())
 
     def test_un_codigo_desconocido_o_vacio(self):
-        self.assertContains(self.escanear('55555555'), 'no coincide con ningún jugador')
-        self.assertContains(self.escanear('   '), 'Escanea o escribe')
+        self.assertContains(self.escanear('55555555'), 'Jugador 55555555 no válido.')
+        self.assertContains(self.escanear('   '), 'Escribe un DNI o código.')
         self.assertFalse(Alineacion.objects.filter(validado_en__isnull=False).exists())
 
     def test_los_sin_dni_ni_codigo_se_marcan(self):
@@ -114,7 +113,7 @@ class EscanerPantallaTests(MesaBase):
     def test_quitar_la_validacion_de_un_jugador(self):
         self.escanear('70000001')
         r = self.client.post(self.accion, {'accion': 'quitar_validacion', 'jugador': self.a1.id, 'next': self.validacion}, follow=True)
-        self.assertContains(r, 'Se quitó la validación de Ana Uno')
+        self.assertContains(r, 'Validación de Ana Uno quitada.')
         self.assertFalse(self.releer().alineacion.get(jugador=self.a1).validado)
 
     def test_no_se_quita_la_validacion_a_un_jugador_de_otro_partido(self):
@@ -126,7 +125,7 @@ class EscanerPantallaTests(MesaBase):
         self.escanear('70000001')
         self.escanear('U0002')
         r = self.client.post(self.accion, {'accion': 'quitar_verificacion', 'lado': 'A', 'next': self.validacion}, follow=True)
-        self.assertContains(r, 'reabierta: hay que volver a escanear')
+        self.assertContains(r, 'Alineación de País 1 reabierta.')
         self.assertFalse(VerificacionAlineacion.objects.exists())
         self.assertFalse(Alineacion.objects.filter(validado_en__isnull=False).exists())
 

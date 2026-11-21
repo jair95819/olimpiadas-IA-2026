@@ -17,13 +17,13 @@
     {% csrf_token %}
     <input type="hidden" name="accion" value="escanear">
     <input type="hidden" name="next" value="{{ aqui }}">
-    <label for="codigo">Escanea el DNI o el código de estudiante</label>
+    <label for="codigo">DNI o código de estudiante</label>
     <div class="escaner-campo">
-      <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-escaner-input placeholder="Escanea o escribe el código…">
+      <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-escaner-input placeholder="Escanea o escribe…">
       <button type="submit" class="boton principal">Validar</button>
       <button type="button" class="boton" data-camara data-libreria="{% static 'panel/vendor/html5-qrcode-2.3.8.min.js' %}">Usar la cámara</button>
     </div>
-    <p class="nota">Cada escaneo valida a un jugador y deja listo el siguiente. Si el código no se lee, escríbelo a mano: el DNI (8 números) o el código de estudiante (solo cuentan los números).</p>
+    <p class="nota">Si no se lee, escríbelo a mano.</p>
   </form>
 
   {# La cámara vive fuera de las zonas que se actualizan, para que no se reinicie con cada lectura #}
@@ -46,7 +46,7 @@
 
 <div data-region="equipos">
   {% if todo_validado %}
-    <div class="aviso aviso-listo"><strong>Las dos alineaciones están validadas.</strong> El partido está listo para jugar.
+    <div class="aviso aviso-listo"><strong>Las dos alineaciones están validadas.</strong>
       {% if p.estado == 'programado' %}<a href="{% url 'panel:partido' p.pk %}">Ir a iniciar el partido →</a>{% endif %}</div>
   {% endif %}
 
@@ -58,9 +58,9 @@
       {% if l.verificacion %}
         <button type="submit" form="reabrir-{{ l.lado }}" class="boton reabrir">Reabrir alineación</button>
       {% elif not l.total %}
-        <p class="verificacion">Todavía no hay alineación enviada: el capitán debe registrarla.</p>
+        <p class="verificacion">Sin alineación enviada.</p>
       {% else %}
-        <p class="verificacion">Faltan {{ l.pendientes }} por validar{% if l.sin_id %} · <strong>{{ l.sin_id }} sin DNI ni código</strong> (no se pueden validar){% endif %}.</p>
+        <p class="verificacion">Faltan {{ l.pendientes }}{% if l.sin_id %} · <strong>{{ l.sin_id }} sin DNI ni código</strong>{% endif %}.</p>
       {% endif %}
 
       <ul class="validables">

@@ -134,7 +134,7 @@ class EscaneoTests(FutbolBase):
     def test_dos_jugadores_con_los_mismos_numeros_se_rechazan(self):
         Jugador.objects.filter(pk=self.a3.pk).update(codigo='N-20231234')
         Jugador.objects.filter(pk=self.b1.pk).update(codigo='20231234')
-        with self.assertRaisesMessage(ValidationError, 'más de un jugador'):
+        with self.assertRaisesMessage(ValidationError, 'Jugador N-20231234 no válido.'):
             gestion.escanear(self.p, 'N-20231234', self.mesa)
 
     def test_leer_dos_veces_no_cambia_nada(self):
@@ -150,36 +150,32 @@ class EscaneoTests(FutbolBase):
     def test_un_jugador_del_plantel_que_no_esta_en_la_alineacion_no_ingresa(self):
         with self.assertRaises(ValidationError) as e:
             gestion.escanear(self.p, '70000012', self.mesa)
-        mensaje = ' '.join(e.exception.messages)
-        self.assertIn('B2', mensaje)
-        self.assertIn('no está en la alineación enviada', mensaje)
-        self.assertIn('no puede ingresar al encuentro', mensaje)
-        self.assertIn('capitán debe ajustar', mensaje)
+        self.assertEqual(e.exception.messages, ['Jugador 70000012 no apto.'])
         self.assertFalse(Alineacion.objects.filter(partido=self.p, jugador=self.b2).exists())
 
     def test_un_codigo_que_no_es_de_nadie(self):
-        with self.assertRaisesMessage(ValidationError, 'no coincide con ningún jugador'):
+        with self.assertRaisesMessage(ValidationError, 'Jugador 99999999 no válido.'):
             gestion.escanear(self.p, '99999999', self.mesa)
 
     def test_un_jugador_de_otro_equipo_que_no_juega_tampoco(self):
         otro = Jugador.objects.create(equipo=crear_equipo(self.futbol, 9), nombre='Ajeno', dorsal=1, dni='70000099')
-        with self.assertRaisesMessage(ValidationError, 'no coincide con ningún jugador'):
+        with self.assertRaisesMessage(ValidationError, f'Jugador {otro.dni} no válido.'):
             gestion.escanear(self.p, otro.dni, self.mesa)
 
     def test_un_codigo_vacio(self):
         for texto in ('', '   ', None):
-            with self.subTest(texto), self.assertRaisesMessage(ValidationError, 'Escanea o escribe'):
+            with self.subTest(texto), self.assertRaisesMessage(ValidationError, 'Escribe un DNI o código.'):
                 gestion.escanear(self.p, texto, self.mesa)
 
     def test_un_codigo_que_coincide_con_dos_jugadores_se_rechaza(self):
         Jugador.objects.filter(pk=self.b1.pk).update(codigo='U0001')  # el mismo código de estudiante que A1
-        with self.assertRaisesMessage(ValidationError, 'más de un jugador'):
+        with self.assertRaisesMessage(ValidationError, 'Jugador U0001 no válido.'):
             gestion.escanear(self.p, 'U0001', self.mesa)
         self.assertFalse(self.validado(self.a1))
 
     def test_un_inhabilitado_no_ingresa(self):
         Jugador.objects.filter(pk=self.a1.pk).update(habilitado=False)
-        with self.assertRaisesMessage(ValidationError, 'inhabilitado'):
+        with self.assertRaisesMessage(ValidationError, 'Jugador 70000001 no apto.'):
             gestion.escanear(self.p, '70000001', self.mesa)
         self.assertFalse(self.validado(self.a1))
 
@@ -272,7 +268,7 @@ class ValidadosBloqueadosTests(FutbolBase):
         (aviso,) = form.avisos()
         self.assertIn('A2', aviso)
         self.assertNotIn('A1', aviso)
-        self.assertIn('no podrá validarlos', aviso)
+        self.assertIn('No se podrán validar', aviso)
 
     def test_con_un_solo_equipo_no_se_toca_al_rival(self):
         form = AlineacionForm(self.p, self.datos(a2='titular'), equipos=[self.a])  # B1 ya estaba convocado

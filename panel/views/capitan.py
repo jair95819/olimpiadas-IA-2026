@@ -186,12 +186,12 @@ def partido(request, pk):
     if request.method == 'POST':
         if not editable:
             messages.error(
-                request, 'La alineación ya está validada por la Mesa de Control: no se puede cambiar.' if verificada
-                else 'El partido terminó: la alineación ya no se puede cambiar.',
+                request, 'Alineación validada: no se puede cambiar.' if verificada
+                else 'Partido terminado: no se puede cambiar.',
             )
             return redirect(request.path)
         if formulario.guardar():
-            messages.success(request, 'Alineación guardada. La Mesa de Control validará a tus jugadores escaneando su DNI o código.')
+            messages.success(request, 'Alineación guardada.')
             for aviso in formulario.avisos():
                 messages.warning(request, aviso)
             return redirect(request.path)

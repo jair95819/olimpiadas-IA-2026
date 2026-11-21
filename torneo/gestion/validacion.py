@@ -44,9 +44,9 @@ def escanear(partido, codigo, usuario=None):
     """Valida al jugador cuyo DNI o código de estudiante es `codigo`, entre los dos equipos del partido.
 
     El código de estudiante se compara por sus dígitos (el prefijo «N-» no cuenta). Lanza ValidationError, sin tocar nada,
-    si el código no coincide con nadie o con más de uno, si el jugador es del plantel
-    pero no está en la alineación enviada (no puede ingresar al encuentro: su capitán debe ajustar la alineación) o si está
-    inhabilitado. Cuando el último jugador de un equipo queda validado, la alineación de ese equipo queda validada.
+    con un mensaje corto: «Jugador <código> no válido» si no coincide con nadie o con más de uno, y «Jugador <código> no apto»
+    si es del plantel pero no está en la alineación enviada o está inhabilitado. Cuando el último jugador de un equipo queda
+    validado, la alineación de ese equipo queda validada.
     """
     if partido.estado == Partido.Estado.FINALIZADO:
         raise ValidationError('El partido ya terminó.')
@@ -54,7 +54,7 @@ def escanear(partido, codigo, usuario=None):
         raise ValidationError('Este partido no tiene alineaciones que validar.')
     leido = (codigo or '').strip()
     if not leido:
-        raise ValidationError('Escanea o escribe un DNI o un código de estudiante.')
+        raise ValidationError('Escribe un DNI o código.')
     digitos = _solo_digitos(leido)
     con_verificador = re.fullmatch(r'(\d{8})[-_ /]\d', leido)
     dnis = {leido, digitos if len(digitos) == 8 else None, con_verificador.group(1) if con_verificador else None} - {None}
@@ -64,24 +64,14 @@ def escanear(partido, codigo, usuario=None):
         j for j in Jugador.objects.filter(equipo__in=(partido.equipo_a, partido.equipo_b)).select_related('equipo__pais')
         if _coincide(j, leido, digitos, dnis)
     ]
-    if not encontrados:
-        raise ValidationError(f'«{leido}» no coincide con ningún jugador de este partido: no puede ingresar al encuentro.')
-    if len(encontrados) > 1:
-        raise ValidationError(f'«{leido}» coincide con más de un jugador: revisa sus datos en el administrador.')
+    if len(encontrados) != 1:  # nadie, o más de uno: el código no identifica a un jugador
+        raise ValidationError(f'Jugador {leido} no válido.')
     jugador = encontrados[0]
     equipo = jugador.equipo
 
     convocado = Alineacion.objects.filter(partido=partido, jugador=jugador).first()
-    if convocado is None:
-        raise ValidationError(
-            f'{jugador.nombre} ({equipo.pais}) es del plantel, pero no está en la alineación enviada: no puede ingresar al '
-            'encuentro. Su capitán debe ajustar la alineación para reemplazarlo o incluirlo.'
-        )
-    if not jugador.disponible:
-        raise ValidationError(
-            f'{jugador.nombre} ({equipo.pais}) está inhabilitado y no puede ingresar al encuentro ({jugador.inhabilitacion.lower()}). '
-            'Su capitán debe reemplazarlo.'
-        )
+    if convocado is None or not jugador.disponible:
+        raise ValidationError(f'Jugador {leido} no apto.')
     if convocado.validado:
         return Escaneo(jugador, equipo, ya=True)
 

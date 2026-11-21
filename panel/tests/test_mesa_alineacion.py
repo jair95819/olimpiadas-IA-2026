@@ -27,7 +27,7 @@ class AlineacionPantallaTests(MesaBase):
         self.a1.save()
         r = self.formulario()
         (aviso,) = [str(m) for m in r.context['messages'] if m.level_tag == 'warning']
-        self.assertIn('Sin DNI ni código registrado', aviso)
+        self.assertIn('Sin DNI ni código', aviso)
         self.assertIn('Ana Dos', aviso)  # A2 no tiene ninguno
         self.assertIn('Beto Uno', aviso)
         self.assertNotIn('Ana Uno', aviso)  # A1 sí

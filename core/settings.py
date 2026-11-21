@@ -152,6 +152,7 @@ STATICFILES_DIRS = [
 
 # Acceso: un solo login (/panel/entrar/) para los tres roles; cada uno cae en su pantalla.
 
+AUTHENTICATION_BACKENDS = ['panel.backends.UsuarioOCorreoBackend']  # usuario o correo
 LOGIN_URL = 'panel:entrar'
 LOGIN_REDIRECT_URL = 'panel:inicio'
 LOGOUT_REDIRECT_URL = 'panel:entrar'

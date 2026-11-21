@@ -12,9 +12,9 @@
   <div class="lamina-cuerpo">
     <form method="post" class="grupo">
       {% csrf_token %}
-      {% if form.errors %}<p class="errorlist" role="alert">Usuario o contraseña incorrectos. Revisa mayúsculas y vuelve a intentar.</p>{% endif %}
+      {% if form.errors %}<p class="errorlist" role="alert">Usuario, correo o contraseña incorrectos.</p>{% endif %}
       <div class="campo">
-        <label for="{{ form.username.id_for_label }}">Usuario</label>
+        <label for="{{ form.username.id_for_label }}">Usuario o correo</label>
         <input type="text" name="username" id="{{ form.username.id_for_label }}" autocomplete="username" autocapitalize="none" autofocus required>
       </div>
       <div class="campo">

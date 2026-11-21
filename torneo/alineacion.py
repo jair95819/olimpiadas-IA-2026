@@ -117,4 +117,4 @@ class AlineacionForm(forms.Form):
         nombres = ', '.join(a.jugador.nombre for a in convocados)
         if not nombres:
             return []
-        return [f'Sin DNI ni código registrado: {nombres}. La Mesa de Control no podrá validarlos escaneando; avisa a la organización.']
+        return [f'Sin DNI ni código: {nombres}. No se podrán validar.']

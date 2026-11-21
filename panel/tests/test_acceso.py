@@ -76,7 +76,34 @@ class AccesoTests(Datos):
 
     def test_clave_incorrecta_avisa(self):
         r = self.client.post(reverse('panel:entrar'), {'username': 'mesa', 'password': 'mala'})
-        self.assertContains(r, 'Usuario o contraseña incorrectos')
+        self.assertContains(r, 'Usuario, correo o contraseña incorrectos')
+
+    def test_entra_con_el_correo_sin_importar_mayusculas(self):
+        Usuario.objects.filter(pk=self.mesa.pk).update(email='Mesa@Olimpiadas.pe')
+        for escrito in ('mesa@olimpiadas.pe', ' MESA@OLIMPIADAS.PE '):
+            with self.subTest(escrito):
+                self.client.logout()
+                self.assertRedirects(self.entrar(escrito), reverse('panel:inicio'), fetch_redirect_response=False)
+                self.assertRedirects(self.client.get(reverse('panel:inicio')), reverse('panel:mesa'))
+
+    def test_el_correo_con_clave_mala_o_desconocido_no_entra(self):
+        Usuario.objects.filter(pk=self.mesa.pk).update(email='mesa@olimpiadas.pe')
+        r = self.client.post(reverse('panel:entrar'), {'username': 'mesa@olimpiadas.pe', 'password': 'mala'})
+        self.assertContains(r, 'Usuario, correo o contraseña incorrectos')
+        self.assertContains(self.entrar('otro@olimpiadas.pe'), 'Usuario, correo o contraseña incorrectos')
+
+    def test_un_correo_compartido_no_entra_pero_el_usuario_si(self):
+        Usuario.objects.filter(pk__in=(self.mesa.pk, self.capi.pk)).update(email='comun@olimpiadas.pe')
+        self.assertContains(self.entrar('comun@olimpiadas.pe'), 'Usuario, correo o contraseña incorrectos')
+        self.assertRedirects(self.entrar('mesa'), reverse('panel:inicio'), fetch_redirect_response=False)
+
+    def test_un_usuario_inactivo_no_entra_con_su_correo(self):
+        Usuario.objects.filter(pk=self.mesa.pk).update(email='mesa@olimpiadas.pe', is_active=False)
+        self.assertContains(self.entrar('mesa@olimpiadas.pe'), 'Usuario, correo o contraseña incorrectos')
+
+    def test_un_usuario_con_arroba_sigue_entrando_por_su_usuario(self):
+        Usuario.objects.create_user('ana@ciclo', password='x')
+        self.assertRedirects(self.entrar('ana@ciclo'), reverse('panel:inicio'), fetch_redirect_response=False)
 
     def test_respeta_next(self):
         url = reverse('panel:marcador', args=[self.propio.pk])

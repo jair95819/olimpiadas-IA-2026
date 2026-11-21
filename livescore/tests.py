@@ -1,4 +1,6 @@
-from django.test import TestCase
+from django.conf import settings
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from torneo.models import Alineacion, Ciclo, Disciplina, Equipo, FaseGrupo, Jugador, Pais, Partido
@@ -13,7 +15,16 @@ def equipo(disciplina, n, genero='masculino'):
     )
 
 
-class ApiLivescoreTests(TestCase):
+SIN_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}}
+CON_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+
+
+@override_settings(CACHES=SIN_CACHE)
+class ApiTestCase(TestCase):
+    """La API guarda copias unos segundos; estos tests cambian datos y vuelven a pedir, así que corren sin esa caché."""
+
+
+class ApiLivescoreTests(ApiTestCase):
     @classmethod
     def setUpTestData(cls):
         cls.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
@@ -149,7 +160,7 @@ class ApiLivescoreTests(TestCase):
         self.assertNotIn('access-control-allow-origin', r.headers)
 
 
-class ApiPosicionesTests(TestCase):
+class ApiPosicionesTests(ApiTestCase):
     def test_tabla_de_grupo_publica_y_eliminatoria_sin_tabla(self):
         futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
         grupo = FaseGrupo.objects.create(disciplina=futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
@@ -168,7 +179,7 @@ class ApiPosicionesTests(TestCase):
         self.assertEqual(self.client.get(f'/api/livescore/fases/{final.id}/posiciones/').status_code, 404)
 
 
-class ApiEstadisticasTests(TestCase):
+class ApiEstadisticasTests(ApiTestCase):
     def setUp(self):
         self.futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
         self.fase = FaseGrupo.objects.create(disciplina=self.futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
@@ -213,7 +224,7 @@ class ApiEstadisticasTests(TestCase):
 
 
 
-class ApiBanderasTests(TestCase):
+class ApiBanderasTests(ApiTestCase):
     def test_el_pais_trae_el_archivo_de_su_bandera_y_ningun_enlace_externo(self):
         futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
         e = equipo(futbol, 1)
@@ -222,3 +233,37 @@ class ApiBanderasTests(TestCase):
         pais = self.client.get('/api/livescore/equipos/').json()[0]['pais']
         self.assertEqual(pais['bandera'], 'banderas/portugal.webp')
         self.assertNotIn('bandera_url', pais)
+
+
+@override_settings(CACHES=CON_CACHE)
+class ApiCacheTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_la_segunda_peticion_sale_de_la_copia(self):
+        Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        self.assertEqual(len(self.client.get('/api/livescore/disciplinas/').json()), 1)
+        Disciplina.objects.create(nombre='Vóley', tipo='voley')
+        self.assertEqual(len(self.client.get('/api/livescore/disciplinas/').json()), 1)
+        cache.clear()
+        self.assertEqual(len(self.client.get('/api/livescore/disciplinas/').json()), 2)
+
+    def test_cada_direccion_con_sus_filtros_tiene_su_copia(self):
+        futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        FaseGrupo.objects.create(disciplina=futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        FaseGrupo.objects.create(disciplina=futbol, genero='femenino', nombre='Final', tipo='eliminatoria')
+        self.assertEqual(len(self.client.get('/api/livescore/fases/?genero=masculino').json()), 1)
+        self.assertEqual(len(self.client.get('/api/livescore/fases/?genero=femenino').json()), 1)
+        self.assertEqual(len(self.client.get('/api/livescore/fases/').json()), 2)
+
+    def test_los_errores_no_se_guardan(self):
+        self.assertEqual(self.client.get('/api/livescore/fases/999/posiciones/').status_code, 404)
+        futbol = Disciplina.objects.create(nombre='Fútbol', tipo='futbol')
+        fase = FaseGrupo.objects.create(disciplina=futbol, genero='masculino', nombre='Grupo A', tipo='grupo')
+        self.assertEqual(self.client.get(f'/api/livescore/fases/{fase.id}/posiciones/').status_code, 200)
+
+    def test_la_estadistica_tambien_se_guarda(self):
+        r = self.client.get('/api/livescore/estadisticas/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(f'max-age={settings.API_CACHE_SEGUNDOS}', r['Cache-Control'])

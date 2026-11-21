@@ -181,7 +181,7 @@ class InhabilitadosPorMesaTests(MesaBase):
         self.a1.inhabilitar_por_mesa('roja')
         with self.assertRaises(ValidationError) as e:
             gestion.escanear(self.propio, '70000001', self.mesa)
-        self.assertIn('inhabilitado por la mesa (tarjeta roja)', ' '.join(e.exception.messages))
+        self.assertEqual(e.exception.messages, ['Jugador 70000001 no apto.'])
 
     def test_el_css_y_el_js_del_formulario(self):
         css, js = css_del_panel(), js_del_panel()

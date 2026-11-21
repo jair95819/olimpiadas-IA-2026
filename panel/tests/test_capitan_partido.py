@@ -55,7 +55,7 @@ class AlineacionDelCapitanTests(CapitanBase):
         self.assertContains(r, 'Ya no se puede cambiar')
         self.assertNotContains(r, 'Guardar alineación')
         r = self.client.post(self.url, self.datos(a1='suplente', a2='titular'), follow=True)
-        self.assertContains(r, 'ya está validada')
+        self.assertContains(r, 'Alineación validada')
         self.assertEqual(self.convocados_de_a(), {self.a1.id})
         self.assertTrue(self.releer().alineacion.get(jugador=self.a1).titular)
 
@@ -75,7 +75,7 @@ class AlineacionDelCapitanTests(CapitanBase):
     def test_terminado_ya_no_se_edita(self):
         Partido.objects.filter(pk=self.propio.pk).update(estado='finalizado')
         r = self.client.post(self.url, self.datos(a1='titular'), follow=True)
-        self.assertContains(r, 'terminó')
+        self.assertContains(r, 'Partido terminado')
         self.assertEqual(self.convocados_de_a(), set())
 
     def test_quien_tiene_incidencias_no_sale_de_la_alineacion(self):

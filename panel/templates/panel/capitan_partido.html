@@ -28,12 +28,11 @@
     {% else %}<span class="aviso-chip sin_registrar">Sin registrar</span>{% endif %}
   </h2>
   {% if verificada %}
-    <p class="verificacion ok"><strong>Validada</strong> por la Mesa de Control a las {{ verificada.verificada_en|date:"H:i" }}: todos tus jugadores pasaron el escaneo. Ya no se puede cambiar.</p>
+    <p class="verificacion ok"><strong>Validada</strong> por la Mesa a las {{ verificada.verificada_en|date:"H:i" }}. Ya no se puede cambiar.</p>
   {% elif not editable %}
-    <p class="verificacion">El partido terminó: la alineación ya no se puede cambiar.</p>
+    <p class="verificacion">Partido terminado: no se puede cambiar.</p>
   {% else %}
-    <p class="verificacion">Elige titulares y suplentes entre tus jugadores disponibles. La Mesa de Control valida a cada uno escaneando su DNI o código de estudiante:
-      el que no coincida no puede ingresar al encuentro y tendrás que reemplazarlo aquí. Un jugador ya validado no se puede cambiar.</p>
+    <p class="verificacion">Elige titulares y suplentes. La Mesa los valida con DNI o código.</p>
   {% endif %}
 
   <form method="post">

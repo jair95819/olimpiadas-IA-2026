@@ -18,10 +18,10 @@
     <details class="grupo colapsable" open data-recordar="alineacion-{{ p.pk }}-{{ e.equipo.pk }}">
       <summary><h2>{{ e.equipo.pais }} <span class="etapa">{{ e.equipo.ciclo }}</span></h2><span class="resumen">{{ e.convocados }} convocado{{ e.convocados|pluralize }}{% if e.verificada %} · Validada ✓{% endif %}</span></summary>
       {% if e.verificada %}
-        <p class="verificacion ok"><strong>Validada</strong> a las {{ e.verificacion.verificada_en|date:"H:i" }}: todos sus jugadores pasaron el escaneo. Está bloqueada.</p>
+        <p class="verificacion ok"><strong>Validada</strong> a las {{ e.verificacion.verificada_en|date:"H:i" }}.</p>
       {% else %}
         <p class="verificacion">{{ e.convocados }} convocado{{ e.convocados|pluralize }} · {{ e.validados }} validado{{ e.validados|pluralize }}.
-          Se validan en <a href="{% url 'panel:validacion' p.pk %}">Validación</a>; un jugador validado ya no se puede cambiar.</p>
+          <a href="{% url 'panel:validacion' p.pk %}">Validar</a></p>
       {% endif %}
 
       {% for campo in e.campos %}

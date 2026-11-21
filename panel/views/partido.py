@@ -135,19 +135,19 @@ def _a_escanear(request, partido):
     quien = f'{r.jugador.nombre} ({r.equipo.pais}, n.º {r.jugador.dorsal or "–"})'
     if r.ya:
         return f'{quien} ya estaba validado.'
-    return f'{quien} validado.' + (f' La alineación de {r.equipo.pais} está completa: lista para jugar.' if r.completo else '')
+    return f'{quien} validado.' + (f' Alineación de {r.equipo.pais} completa.' if r.completo else '')
 
 
 def _a_quitar_validacion(request, partido):
     jugador = get_object_or_404(Jugador, pk=_entero(request.POST.get('jugador'), 'jugador', True), equipo__in=(partido.equipo_a, partido.equipo_b))
     gestion.quitar_validacion(partido, jugador)
-    return f'Se quitó la validación de {jugador.nombre}: su capitán puede reemplazarlo.'
+    return f'Validación de {jugador.nombre} quitada.'
 
 
 def _a_quitar_verificacion(request, partido):
     equipo = _equipo_del_lado(partido, request.POST.get('lado'))
     gestion.quitar_verificacion(partido, equipo)
-    return f'Alineación de {equipo.pais} reabierta: hay que volver a escanear a sus jugadores.'
+    return f'Alineación de {equipo.pais} reabierta.'
 
 
 def _cambio(request, partido):

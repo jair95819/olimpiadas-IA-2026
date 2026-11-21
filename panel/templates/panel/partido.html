@@ -282,7 +282,7 @@
     <h2>Alineaciones sin validar</h2>
     <p>
       {% for e in sin_validar %}<strong>{{ e.pais }}</strong>{% if not forloop.last %} y {% endif %}{% endfor %}
-      todavía no {{ sin_validar|length|pluralize:"tiene,tienen" }} su alineación validada: sus jugadores no pasaron el escaneo del DNI o código.
+      sin alineación validada.
     </p>
     <div class="dialogo-botones">
       <a class="boton principal" href="{% url 'panel:validacion' p.pk %}">Ir a validar</a>

@@ -79,8 +79,8 @@ async function atenderLecturas() {
       if (!r.ok) throw new Error(`código ${r.status}`)
       reemplazarRegiones(new DOMParser().parseFromString(await r.text(), 'text/html'))
       sonar(document.querySelector('[data-resultado]')?.dataset.resultado === 'success')
-    } catch (err) {
-      avisar(`No se pudo validar «${codigo}» (${err.message}). Revisa la conexión y vuelve a escanearlo.`)
+    } catch {
+      avisar(`«${codigo}» no se validó: reintenta.`)
       sonar(false)
     }
   }
@@ -113,10 +113,10 @@ function cargarLibreria(url) {
 
 function textoDeError(err) {
   const nombre = err?.name || ''
-  if (nombre === 'NotAllowedError' || /permission/i.test(String(err))) return 'No diste permiso para usar la cámara. Actívalo en el navegador y vuelve a intentarlo.'
-  if (nombre === 'NotFoundError' || /no cameras|requested device not found/i.test(String(err))) return 'No se encontró ninguna cámara en este equipo.'
-  if (nombre === 'NotReadableError') return 'La cámara está en uso por otra aplicación.'
-  return `No se pudo abrir la cámara (${err?.message || err}).`
+  if (nombre === 'NotAllowedError' || /permission/i.test(String(err))) return 'Sin permiso para la cámara.'
+  if (nombre === 'NotFoundError' || /no cameras|requested device not found/i.test(String(err))) return 'No hay cámara.'
+  if (nombre === 'NotReadableError') return 'Cámara en uso.'
+  return 'No se pudo abrir la cámara.'
 }
 
 /** Una lectura de la cámara: se manda como si la hubiera escrito el lector. La cámara repite la lectura varias veces por segundo
@@ -135,14 +135,14 @@ async function encenderCamara(boton) {
   const estado = panel.querySelector('[data-camara-estado]')
   panel.hidden = false
   if (!window.isSecureContext) {
-    estado.textContent = 'La cámara solo se puede usar desde una conexión segura (https) o desde este mismo equipo (localhost). Abre el panel con https:// o usa un lector de código de barras.'
+    estado.textContent = 'La cámara pide https o localhost.'
     return
   }
   if (!navigator.mediaDevices?.getUserMedia) {
-    estado.textContent = 'Este navegador no permite usar la cámara.'
+    estado.textContent = 'Sin soporte de cámara.'
     return
   }
-  estado.textContent = 'Abriendo la cámara…'
+  estado.textContent = 'Abriendo…'
   boton.disabled = true
   try {
     await cargarLibreria(boton.dataset.libreria)
@@ -166,7 +166,7 @@ async function encenderCamara(boton) {
       await lector.start(camaras[camaras.length - 1].id, configuracion, alDecodificar, () => {})
     }
     camaraActiva = true
-    estado.textContent = 'Cámara lista: acerca el código de barras. Cada lectura valida a un jugador y la cámara sigue encendida para el siguiente.'
+    estado.textContent = 'Lista: acerca el código.'
     boton.hidden = true
     panel.querySelector('[data-camara-detener]').hidden = false
     document.activeElement?.blur?.()

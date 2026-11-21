@@ -1,4 +1,7 @@
+from django.conf import settings
 from django.db.models import Prefetch
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import cache_page
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
@@ -11,7 +14,11 @@ from torneo.posiciones import SinTabla, posiciones
 
 from . import serializers
 
+# Copia de unos segundos de cada respuesta (ver API_CACHE_SEGUNDOS en settings): solo se guardan los GET con 200.
+en_cache = method_decorator(cache_page(settings.API_CACHE_SEGUNDOS), name='dispatch')
 
+
+@en_cache
 class LecturaPublica(viewsets.ReadOnlyModelViewSet):
     """Base de los endpoints del Livescore: públicos, sin sesión y solo GET."""
 
@@ -82,6 +89,7 @@ class PartidoViewSet(LecturaPublica):
         return qs
 
 
+@en_cache
 class EstadisticasViewSet(viewsets.ViewSet):
     """Goleadores, asistentes y tarjetas de una categoría (?disciplina=&genero=). Público, de solo lectura."""
 

@@ -179,6 +179,19 @@ REST_FRAMEWORK = {
 }
 
 
+# Caché de la API pública del Livescore. Todos los espectadores piden lo mismo cada pocos segundos: una copia de
+# API_CACHE_SEGUNDOS por dirección ahorra la base y el cálculo de posiciones y estadísticas (0 = sin caché).
+# En memoria de cada proceso (sin Redis): con 2 procesos, cada respuesta se calcula como mucho 2 veces por ventana.
+
+API_CACHE_SEGUNDOS = int(os.environ.get('API_CACHE_SEGUNDOS', 2))
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'OPTIONS': {'MAX_ENTRIES': 1000},
+    },
+}
+
+
 # Dirección pública del Livescore: el panel del capitán enlaza ahí al cartel de llaves. Vacío = sin enlace.
 
 LIVESCORE_URL = os.environ.get('LIVESCORE_URL', '').rstrip('/')
